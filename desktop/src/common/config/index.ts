@@ -257,6 +257,14 @@ export class Config extends EventEmitter {
         return this.combinedData?.useNativeTitleBar ?? false;
     }
 
+    get sidebarFilterEnabled() {
+        return this.combinedData?.sidebarFilterEnabled ?? defaultPreferences.sidebarFilterEnabled ?? true;
+    }
+
+    get sidebarChannelLimit() {
+        return this.combinedData?.sidebarChannelLimit ?? defaultPreferences.sidebarChannelLimit ?? 15;
+    }
+
     getWindowsSystemDarkMode = () => {
         return !policyConfigLoader.getAppsUseLightTheme();
     };

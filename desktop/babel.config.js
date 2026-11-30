@@ -8,8 +8,8 @@ module.exports = (api) => {
         presets: [
             ['@babel/preset-env', {
                 targets: {
-                    browsers: ['Electron >= 29.0'],
-                    node: '20.9',
+                    browsers: ['Electron >= 45.0'],
+                    node: '24',
                 },
             }],
             '@babel/preset-react',

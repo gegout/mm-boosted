@@ -27,6 +27,7 @@ import {
     DOWNLOADS_DROPDOWN_MENU_FULL_HEIGHT,
     DOWNLOADS_DROPDOWN_MENU_FULL_WIDTH,
     TAB_BAR_HEIGHT,
+    DROPDOWN_IDLE_DESTROY_MS,
 } from 'common/utils/constants';
 import downloadsManager from 'main/downloadsManager';
 import performanceMonitor from 'main/performanceMonitor';
@@ -44,6 +45,7 @@ export class DownloadsDropdownMenuView {
     private item?: DownloadedItem;
     private coordinates?: CoordinatesToJsonType;
     private windowBounds?: Electron.Rectangle;
+    private destroyTimeout?: NodeJS.Timeout;
 
     constructor() {
         this.open = false;
@@ -69,12 +71,52 @@ export class DownloadsDropdownMenuView {
             throw new Error('Cannot initialize downloadsDropdownMenuView, missing MainWindow');
         }
         this.bounds = this.getBounds(this.windowBounds.width, DOWNLOADS_DROPDOWN_MENU_FULL_WIDTH, DOWNLOADS_DROPDOWN_MENU_FULL_HEIGHT);
+
+        // The renderer is created lazily on first open (ensureView) and freed
+        // again once the menu has been closed for a while.
+    };
+
+    private ensureView = () => {
+        if (this.view && !this.view.webContents.isDestroyed?.()) {
+            return this.view;
+        }
+        log.debug('ensureView: creating downloads menu renderer');
         this.view = new WebContentsView({webPreferences: {preload: getLocalPreload('internalAPI.js')}});
         this.view.setBackgroundColor('#00000000');
         performanceMonitor.registerView('DownloadsDropdownMenuView', this.view.webContents);
         ThemeManager.registerMainWindowView(this.view.webContents);
         this.view.webContents.loadURL('mattermost-desktop://renderer/downloadsDropdownMenu.html');
+        this.view.setBounds(this.getBounds(this.windowBounds?.width ?? 0, 0, 0));
         MainWindow.get()?.contentView.addChildView(this.view);
+        return this.view;
+    };
+
+    private scheduleDestroy = () => {
+        this.cancelDestroy();
+        this.destroyTimeout = setTimeout(this.destroyView, DROPDOWN_IDLE_DESTROY_MS);
+        this.destroyTimeout.unref?.();
+    };
+
+    private cancelDestroy = () => {
+        if (this.destroyTimeout) {
+            clearTimeout(this.destroyTimeout);
+            this.destroyTimeout = undefined;
+        }
+    };
+
+    private destroyView = () => {
+        this.destroyTimeout = undefined;
+        if (!this.view || this.open) {
+            return;
+        }
+        log.debug('destroyView: freeing idle downloads menu renderer');
+        const view = this.view;
+        this.view = undefined;
+        MainWindow.get()?.contentView.removeChildView(view);
+        if (!view.webContents.isDestroyed?.()) {
+            performanceMonitor.unregisterView(view.webContents.id);
+            view.webContents.close?.();
+        }
     };
 
     /**
@@ -110,19 +152,21 @@ export class DownloadsDropdownMenuView {
     private handleOpen = (event: IpcMainEvent, payload: DownloadsMenuOpenEventPayload = {} as DownloadsMenuOpenEventPayload) => {
         log.debug('handleOpen');
 
-        if (!(this.bounds && this.view && this.windowBounds)) {
+        if (!(this.bounds && this.windowBounds)) {
             return;
         }
 
         const {item, coordinates} = payload;
 
+        this.cancelDestroy();
+        const view = this.ensureView();
         this.open = true;
         this.coordinates = coordinates;
         this.item = item;
         this.bounds = this.getBounds(this.windowBounds.width, DOWNLOADS_DROPDOWN_MENU_FULL_WIDTH, DOWNLOADS_DROPDOWN_MENU_FULL_HEIGHT);
-        this.view.setBounds(this.bounds);
-        MainWindow.get()?.contentView.addChildView(this.view);
-        this.view.webContents.focus();
+        view.setBounds(this.bounds);
+        MainWindow.get()?.contentView.addChildView(view);
+        view.webContents.focus();
         this.updateDownloadsDropdownMenu();
     };
 
@@ -140,6 +184,7 @@ export class DownloadsDropdownMenuView {
         ipcMain.emit(UPDATE_DOWNLOADS_DROPDOWN_MENU_ITEM);
         this.view?.setBounds(this.getBounds(this.windowBounds?.width ?? 0, 0, 0));
         MainWindow.sendToRenderer(CLOSE_DOWNLOADS_DROPDOWN_MENU);
+        this.scheduleDestroy();
     };
 
     private handleToggle = (event: IpcMainEvent, payload: DownloadsMenuOpenEventPayload) => {

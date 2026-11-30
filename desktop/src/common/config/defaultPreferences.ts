@@ -58,6 +58,8 @@ const defaultPreferences: ConfigV4 = {
     themeSyncing: true,
     useNativeTitleBar: false,
     trustedEmbeddedMediaOrigins: [],
+    sidebarFilterEnabled: true,
+    sidebarChannelLimit: 15,
 };
 
 export default defaultPreferences;

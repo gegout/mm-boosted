@@ -256,6 +256,45 @@ const definition: (intl: IntlShape) => Promise<SettingsDefinition> = async (intl
                         defaultValue: (await window.desktop.getLocalConfiguration()).viewLimit,
                     },
                 },
+                {
+                    id: 'sidebarFilterEnabled',
+                    component: CheckSetting,
+                    props: {
+                        label: (
+                            <FormattedMessage
+                                id='renderer.components.settingsPage.sidebarFilterEnabled'
+                                defaultMessage='Show only my direct messages and most recent channels'
+                            />
+                        ),
+                        subLabel: (
+                            <FormattedMessage
+                                id='renderer.components.settingsPage.sidebarFilterEnabled.description'
+                                defaultMessage='If enabled, the channel sidebar only shows the direct and group messages you are part of, plus your most recently active channels. Other channels you are a member of are hidden.'
+                            />
+                        ),
+                    },
+                },
+                {
+                    id: 'sidebarChannelLimit',
+                    component: NumberSetting,
+                    props: {
+                        label: (
+                            <FormattedMessage
+                                id='renderer.components.settingsPage.sidebarChannelLimit'
+                                defaultMessage='Number of recent channels to show'
+                            />
+                        ),
+                        subLabel: (
+                            <FormattedMessage
+                                id='renderer.components.settingsPage.sidebarChannelLimit.description'
+                                defaultMessage='How many of your most recently active channels stay visible in the sidebar. Direct and group messages are always shown.'
+                            />
+                        ),
+                        min: 1,
+                        max: 500,
+                        defaultValue: (await window.desktop.getLocalConfiguration()).sidebarChannelLimit ?? 15,
+                    },
+                },
             ],
         },
         notifications: {

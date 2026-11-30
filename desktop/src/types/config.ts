@@ -68,6 +68,8 @@ export type ConfigV4 = {
     skippedVersions?: string[];
     useNativeTitleBar?: boolean;
     trustedEmbeddedMediaOrigins?: TrustedEmbeddedMediaOrigin[];
+    sidebarFilterEnabled?: boolean;
+    sidebarChannelLimit?: number;
 }
 
 export type ConfigV3 = Omit<ConfigV4,

@@ -9,6 +9,7 @@ import Joi from 'joi';
 import type {Theme} from '@mattermost/desktop-api';
 
 import popoutMenu from 'app/popoutMenu';
+import SidebarFilter from 'app/views/sidebarFilter';
 import WebContentsEventManager from 'app/views/webContentEvents';
 import type BaseWindow from 'app/windows/baseWindow';
 import AppState from 'common/appState';
@@ -107,7 +108,7 @@ export class WebContentsManager {
         });
     };
 
-    createView = (view: MattermostView, parentWindow: BaseWindow): MattermostWebContentsView => {
+    createView = (view: MattermostView, parentWindow: BaseWindow, deferLoad = false): MattermostWebContentsView => {
         const webContentsView = new MattermostWebContentsView(view, {webPreferences: {spellcheck: Config.useSpellChecker}}, parentWindow.browserWindow);
         webContentsView.getWebContentsView().webContents.on('focus', () => {
             this.focusedWebContentsView = view.id;
@@ -115,11 +116,26 @@ export class WebContentsManager {
         webContentsView.getWebContentsView().webContents.on('blur', () => {
             this.focusedWebContentsView = undefined;
         });
-        webContentsView.load(view.getLoadingURL());
+        if (!deferLoad) {
+            webContentsView.load(view.getLoadingURL());
+        }
 
         this.addViewToMap(webContentsView);
         WebContentsEventManager.addWebContentsEventListeners(webContentsView.getWebContentsView().webContents);
+        SidebarFilter.registerView(view.serverId, webContentsView.getWebContentsView().webContents);
         return webContentsView;
+    };
+
+    /**
+     * Starts loading every view whose load was deferred at creation.
+     */
+    loadDeferredViews = () => {
+        this.webContentsViews.forEach((view) => {
+            if (!view.isDestroyed() && !view.hasLoadStarted()) {
+                log.debug('loadDeferredViews: loading', view.id);
+                view.load();
+            }
+        });
     };
 
     removeView = (viewId: string) => {

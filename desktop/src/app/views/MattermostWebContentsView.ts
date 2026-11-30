@@ -64,6 +64,7 @@ export class MattermostWebContentsView extends EventEmitter {
     private maxRetries: number;
     private altPressStatus: boolean;
     private lastPath?: string;
+    private loadStarted: boolean;
 
     constructor(view: MattermostView, options: WebContentsViewConstructorOptions, parentWindow: BrowserWindow) {
         super();
@@ -81,6 +82,7 @@ export class MattermostWebContentsView extends EventEmitter {
             ...options.webPreferences,
         };
         this.atRoot = true;
+        this.loadStarted = false;
         this.webContentsView = new WebContentsView(this.options);
         this.cachedWebContentsId = this.webContentsView.webContents.id;
         LocalNetworkAccessManager.registerWebContents(this.webContentsView.webContents);
@@ -182,7 +184,17 @@ export class MattermostWebContentsView extends EventEmitter {
         this.webContents?.send(BROWSER_HISTORY_STATUS_UPDATED, canGoBack, canGoForward);
     };
 
+    /**
+     * True once load() has been called at least once. Views for servers other
+     * than the current one are created without loading (see TabManager), to
+     * keep startup to a single server renderer.
+     */
+    hasLoadStarted = () => {
+        return this.loadStarted;
+    };
+
     load = (someURL?: URL | string) => {
+        this.loadStarted = true;
         if (this.isDestroyed()) {
             return;
         }

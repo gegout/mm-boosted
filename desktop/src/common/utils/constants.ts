@@ -13,6 +13,9 @@ export const MAX_SERVER_RETRIES = 3;
 
 export const MAX_LOADING_SCREEN_SECONDS = 4 * SECOND;
 
+// Keep an unused dropdown renderer alive this long after it closes, then free it.
+export const DROPDOWN_IDLE_DESTROY_MS = 60 * 1000;
+
 export const TAB_BAR_HEIGHT = 40;
 export const TAB_BAR_PADDING = 4;
 export const THREE_DOT_MENU_WIDTH = 40;

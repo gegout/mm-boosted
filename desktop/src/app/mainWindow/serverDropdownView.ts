@@ -28,7 +28,7 @@ import {
 import Config from 'common/config';
 import {Logger} from 'common/log';
 import ServerManager from 'common/servers/serverManager';
-import {TAB_BAR_HEIGHT, THREE_DOT_MENU_WIDTH, THREE_DOT_MENU_WIDTH_MAC, MENU_SHADOW_WIDTH} from 'common/utils/constants';
+import {TAB_BAR_HEIGHT, THREE_DOT_MENU_WIDTH, THREE_DOT_MENU_WIDTH_MAC, MENU_SHADOW_WIDTH, DROPDOWN_IDLE_DESTROY_MS} from 'common/utils/constants';
 import {ipcValidate} from 'common/Validator';
 import performanceMonitor from 'main/performanceMonitor';
 import ThemeManager from 'main/themeManager';
@@ -46,6 +46,7 @@ export class ServerDropdownView {
     private isOpen: boolean;
     private bounds: Electron.Rectangle;
     private buttonX?: number;
+    private destroyTimeout?: NodeJS.Timeout;
 
     private windowBounds?: Electron.Rectangle;
 
@@ -85,16 +86,55 @@ export class ServerDropdownView {
 
     private init = () => {
         log.info('init');
+
+        // The renderer process for this dropdown is only created when the
+        // dropdown is first opened (see ensureView), and freed again when it
+        // has been closed for a while. That keeps it off the startup path.
+        this.setOrderedServers();
+        this.windowBounds = MainWindow.getBounds();
+    };
+
+    private ensureView = () => {
+        if (this.view && !this.view.webContents.isDestroyed?.()) {
+            return this.view;
+        }
+        log.debug('ensureView: creating dropdown renderer');
         this.view = new WebContentsView({webPreferences: {preload: getLocalPreload('internalAPI.js')}});
         this.view.setBackgroundColor('#00000000');
         performanceMonitor.registerView('ServerDropdownView', this.view.webContents);
         ThemeManager.registerMainWindowView(this.view.webContents);
         this.view.webContents.loadURL('mattermost-desktop://renderer/dropdown.html');
-
-        this.setOrderedServers();
-        this.windowBounds = MainWindow.getBounds();
-        this.updateDropdown();
+        this.view.setBounds(this.getBounds(0, 0));
         MainWindow.get()?.contentView.addChildView(this.view);
+        return this.view;
+    };
+
+    private scheduleDestroy = () => {
+        this.cancelDestroy();
+        this.destroyTimeout = setTimeout(this.destroyView, DROPDOWN_IDLE_DESTROY_MS);
+        this.destroyTimeout.unref?.();
+    };
+
+    private cancelDestroy = () => {
+        if (this.destroyTimeout) {
+            clearTimeout(this.destroyTimeout);
+            this.destroyTimeout = undefined;
+        }
+    };
+
+    private destroyView = () => {
+        this.destroyTimeout = undefined;
+        if (!this.view || this.isOpen) {
+            return;
+        }
+        log.debug('destroyView: freeing idle dropdown renderer');
+        const view = this.view;
+        this.view = undefined;
+        MainWindow.get()?.contentView.removeChildView(view);
+        if (!view.webContents.isDestroyed?.()) {
+            performanceMonitor.unregisterView(view.webContents.id);
+            view.webContents.close?.();
+        }
     };
 
     private updateDropdown = () => {
@@ -137,15 +177,14 @@ export class ServerDropdownView {
         if (!this.bounds) {
             return;
         }
-        if (!this.view) {
-            return;
-        }
-        this.updateDropdown();
-        this.view.setBounds(this.bounds);
-        MainWindow.get()?.contentView.addChildView(this.view);
-        this.view.webContents.focus();
-        MainWindow.sendToRenderer(OPEN_SERVERS_DROPDOWN);
+        this.cancelDestroy();
+        const view = this.ensureView();
         this.isOpen = true;
+        this.updateDropdown();
+        view.setBounds(this.bounds);
+        MainWindow.get()?.contentView.addChildView(view);
+        view.webContents.focus();
+        MainWindow.sendToRenderer(OPEN_SERVERS_DROPDOWN);
     };
 
     private handleClose = () => {
@@ -154,6 +193,7 @@ export class ServerDropdownView {
         this.view?.setBounds(this.getBounds(0, 0));
         MainWindow.sendToRenderer(CLOSE_SERVERS_DROPDOWN);
         this.isOpen = false;
+        this.scheduleDestroy();
     };
 
     private handleModalOpen = (isServerModal: boolean) => {

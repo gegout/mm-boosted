@@ -239,6 +239,8 @@ describe('common/Validator', () => {
             enableSentry: true,
             enableSessionAttributes: true,
             useNativeTitleBar: false,
+            sidebarFilterEnabled: true,
+            sidebarChannelLimit: 15,
             trustedEmbeddedMediaOrigins: [
                 {
                     serverOrigin: 'https://chat.example.com',

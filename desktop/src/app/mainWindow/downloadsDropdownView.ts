@@ -21,7 +21,7 @@ import {
     MAIN_WINDOW_RESIZED,
 } from 'common/communication';
 import {Logger} from 'common/log';
-import {TAB_BAR_HEIGHT, DOWNLOADS_DROPDOWN_WIDTH, DOWNLOADS_DROPDOWN_HEIGHT, DOWNLOADS_DROPDOWN_FULL_WIDTH} from 'common/utils/constants';
+import {TAB_BAR_HEIGHT, DOWNLOADS_DROPDOWN_WIDTH, DOWNLOADS_DROPDOWN_HEIGHT, DOWNLOADS_DROPDOWN_FULL_WIDTH, DROPDOWN_IDLE_DESTROY_MS} from 'common/utils/constants';
 import downloadsManager from 'main/downloadsManager';
 import performanceMonitor from 'main/performanceMonitor';
 import ThemeManager from 'main/themeManager';
@@ -36,6 +36,7 @@ export class DownloadsDropdownView {
     private windowBounds?: Electron.Rectangle;
     private item?: DownloadedItem;
     private view?: WebContentsView;
+    private destroyTimeout?: NodeJS.Timeout;
 
     constructor() {
         MainWindow.on(MAIN_WINDOW_CREATED, this.init);
@@ -58,12 +59,52 @@ export class DownloadsDropdownView {
             throw new Error('Cannot initialize, no main window');
         }
         this.bounds = this.getBounds(this.windowBounds.width, DOWNLOADS_DROPDOWN_FULL_WIDTH, DOWNLOADS_DROPDOWN_HEIGHT);
+
+        // The renderer is created lazily on first open (ensureView) and freed
+        // again once the dropdown has been closed for a while.
+    };
+
+    private ensureView = () => {
+        if (this.view && !this.view.webContents.isDestroyed?.()) {
+            return this.view;
+        }
+        log.debug('ensureView: creating downloads dropdown renderer');
         this.view = new WebContentsView({webPreferences: {preload: getLocalPreload('internalAPI.js')}});
         this.view.setBackgroundColor('#00000000');
         performanceMonitor.registerView('DownloadsDropdownView', this.view.webContents);
         ThemeManager.registerMainWindowView(this.view.webContents);
         this.view.webContents.loadURL('mattermost-desktop://renderer/downloadsDropdown.html');
+        this.view.setBounds(this.getBounds(this.windowBounds?.width ?? 0, 0, 0));
         MainWindow.get()?.contentView.addChildView(this.view);
+        return this.view;
+    };
+
+    private scheduleDestroy = () => {
+        this.cancelDestroy();
+        this.destroyTimeout = setTimeout(this.destroyView, DROPDOWN_IDLE_DESTROY_MS);
+        this.destroyTimeout.unref?.();
+    };
+
+    private cancelDestroy = () => {
+        if (this.destroyTimeout) {
+            clearTimeout(this.destroyTimeout);
+            this.destroyTimeout = undefined;
+        }
+    };
+
+    private destroyView = () => {
+        this.destroyTimeout = undefined;
+        if (!this.view || downloadsManager.getIsOpen()) {
+            return;
+        }
+        log.debug('destroyView: freeing idle downloads dropdown renderer');
+        const view = this.view;
+        this.view = undefined;
+        MainWindow.get()?.contentView.removeChildView(view);
+        if (!view.webContents.isDestroyed?.()) {
+            performanceMonitor.unregisterView(view.webContents.id);
+            view.webContents.close?.();
+        }
     };
 
     /**
@@ -98,14 +139,17 @@ export class DownloadsDropdownView {
     private handleOpen = () => {
         log.debug('handleOpen', {bounds: this.bounds});
 
-        if (!(this.bounds && this.view)) {
+        if (!this.bounds) {
             return;
         }
 
-        this.view.setBounds(this.bounds);
-        MainWindow.get()?.contentView.addChildView(this.view);
-        this.view.webContents.focus();
+        this.cancelDestroy();
+        const view = this.ensureView();
+        view.setBounds(this.bounds);
+        MainWindow.get()?.contentView.addChildView(view);
+        view.webContents.focus();
         downloadsManager.onOpen();
+        this.updateDownloadsDropdown();
         MainWindow.sendToRenderer(OPEN_DOWNLOADS_DROPDOWN);
     };
 
@@ -115,6 +159,7 @@ export class DownloadsDropdownView {
         this.view?.setBounds(this.getBounds(this.windowBounds?.width ?? 0, 0, 0));
         downloadsManager.onClose();
         MainWindow.sendToRenderer(CLOSE_DOWNLOADS_DROPDOWN);
+        this.scheduleDestroy();
     };
 
     private handleModalOpen = (isServerModal: boolean) => {

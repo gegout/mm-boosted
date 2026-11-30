@@ -51,7 +51,11 @@ import type {UniqueView} from 'types/config';
 
 const log = new Logger('TabManager');
 
+// How long after startup the non-current servers start loading in the background.
+const DEFERRED_SERVER_LOAD_MS = 20 * 1000;
+
 export class TabManager extends EventEmitter {
+    private deferredLoadTimeout?: NodeJS.Timeout;
     private activeTabs: Map<string, string>;
     private tabOrder: Map<string, string[]>;
     private currentVisibleTab?: string;
@@ -221,7 +225,16 @@ export class TabManager extends EventEmitter {
 
             const isFirstTab = !this.tabOrder.get(view.serverId)?.length;
 
-            const webContentsView = WebContentsManager.createView(view, mainWindow);
+            // Only the current server loads right away. Other servers' views
+            // are created empty and load on first activation, or after a
+            // grace period so unread badges still catch up in the background.
+            const deferLoad = view.serverId !== ServerManager.getCurrentServerId();
+            const webContentsView = deferLoad ?
+                WebContentsManager.createView(view, mainWindow, true) :
+                WebContentsManager.createView(view, mainWindow);
+            if (deferLoad) {
+                this.scheduleDeferredLoads();
+            }
             this.setupTab(view, webContentsView);
 
             // Set this tab as active if it's the first tab for the server
@@ -365,6 +378,17 @@ export class TabManager extends EventEmitter {
         }
     };
 
+    private scheduleDeferredLoads = () => {
+        if (this.deferredLoadTimeout) {
+            return;
+        }
+        this.deferredLoadTimeout = setTimeout(() => {
+            this.deferredLoadTimeout = undefined;
+            WebContentsManager.loadDeferredViews();
+        }, DEFERRED_SERVER_LOAD_MS);
+        this.deferredLoadTimeout.unref?.();
+    };
+
     private setActiveTab = (viewId: string) => {
         const mainWindow = MainWindow.get();
         if (!mainWindow) {
@@ -380,6 +404,10 @@ export class TabManager extends EventEmitter {
         mainWindow.webContents.send(SET_ACTIVE_VIEW, view.serverId, viewId);
         this.activeTabs.set(view.serverId, viewId);
         this.emit(ACTIVE_TAB_CHANGED, view.serverId, viewId);
+
+        if (!view.hasLoadStarted()) {
+            view.load();
+        }
 
         // If the tab is in error state, do not show the view, the error screen will be on the window instead
         if (view.isErrored()) {

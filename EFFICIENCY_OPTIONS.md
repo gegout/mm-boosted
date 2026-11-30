@@ -1,5 +1,9 @@
 # Mattermost Desktop: efficiency options
 
+> **Status (2026-11-30):** A1 (deferred server load), A3 option 2 (lazy dropdowns) and the
+> babel-target part of B1/B4 are implemented. A sidebar filter feature was added on top.
+> See `desktop/FORK_NOTES.md` for details and for why a Rust rewrite was skipped.
+
 Based on a read of `desktop/` at commit `cc65013` (2026-11-30). No code was changed.
 Numbers below are from the repo itself. Anything marked *estimate* is unmeasured.
 

@@ -44,6 +44,7 @@ jest.mock('electron', () => {
             webContents: {
                 loadURL: jest.fn(),
                 focus: jest.fn(),
+                send: jest.fn(),
                 session: {
                     webRequest: {
                         onHeadersReceived: jest.fn(),
@@ -119,6 +120,7 @@ describe('main/views/DownloadsDropdownView', () => {
             MainWindow.getBounds.mockReturnValue({width: 800, height: 600, x: 0, y: 0});
             downloadsDropdownView = new DownloadsDropdownView();
             downloadsDropdownView.init();
+            downloadsDropdownView.handleOpen();
             MainWindow.get.mockReturnValue(mainWindow);
         });
 

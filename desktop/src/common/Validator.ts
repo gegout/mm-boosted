@@ -209,6 +209,8 @@ const configDataSchemaV4 = Joi.object<ConfigV4>({
         serverOrigin: originOnlyStringSchema.required(),
         embeddedOrigin: originOnlyStringSchema.required(),
     })).default([]),
+    sidebarFilterEnabled: Joi.boolean().default(true),
+    sidebarChannelLimit: Joi.number().integer().min(1).max(500).default(15),
 });
 
 // eg. data['community.mattermost.com'] = { data: 'certificate data', issuerName: 'COMODO RSA Domain Validation Secure Server CA'};

@@ -128,6 +128,7 @@ describe('TabManager', () => {
         currentURL: 'https://test.com',
         serverId: 'test-server-id',
         isErrored: jest.fn(() => false),
+        hasLoadStarted: jest.fn(() => true),
         needsLoadingScreen: jest.fn(() => false),
     };
     const mockView = {
@@ -136,6 +137,7 @@ describe('TabManager', () => {
         title: 'Test Tab',
         type: ViewType.TAB,
         isErrored: jest.fn(() => false),
+        hasLoadStarted: jest.fn(() => true),
         toUniqueView: jest.fn(() => ({
             id: 'test-view-id',
             serverId: 'test-server-id',
@@ -327,6 +329,7 @@ describe('TabManager', () => {
                 id: 'test-view',
                 serverId: 'test-server',
                 isErrored: jest.fn(() => false),
+                hasLoadStarted: jest.fn(() => true),
                 getWebContentsView: jest.fn().mockImplementation(() => ({
                     webContents: {
                         focus: jest.fn(),
@@ -368,6 +371,7 @@ describe('TabManager', () => {
                 id: 'test-view',
                 serverId: 'test-server',
                 isErrored: jest.fn(() => false),
+                hasLoadStarted: jest.fn(() => true),
                 needsLoadingScreen: jest.fn(() => false),
                 getWebContentsView: jest.fn(() => mockWebContentsView),
                 focus: jest.fn(),
@@ -387,6 +391,7 @@ describe('TabManager', () => {
                 id: 'test-view',
                 serverId: 'test-server',
                 isErrored: jest.fn(() => true),
+                hasLoadStarted: jest.fn(() => true),
                 getWebContentsView: jest.fn(),
                 focus: jest.fn(),
             };
@@ -407,6 +412,7 @@ describe('TabManager', () => {
                 id: 'test-view',
                 serverId: 'test-server',
                 isErrored: jest.fn(() => false),
+                hasLoadStarted: jest.fn(() => true),
                 needsLoadingScreen: jest.fn(() => true),
                 getWebContentsView: jest.fn(() => mockWebContentsView),
                 focus: jest.fn(),
@@ -525,6 +531,24 @@ describe('TabManager', () => {
             ViewManager.mockViewManager.emit(VIEW_CREATED, 'new-tab-id');
 
             expect(tabManager.activeTabs.get('test-server-id')).toBe('new-tab-id');
+        });
+
+        it('should defer loading for a server that is not the current one', () => {
+            const tabManager = new TabManager();
+            const mockTabView = {
+                id: 'new-tab-id',
+                serverId: 'other-server-id',
+                type: ViewType.TAB,
+            };
+
+            ViewManager.getView.mockReturnValue(mockTabView);
+            ServerManager.getCurrentServerId.mockReturnValue('test-server-id');
+
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'new-tab-id');
+
+            expect(WebContentsManager.createView).toHaveBeenCalledWith(mockTabView, MainWindow.window, true);
+            expect(tabManager.deferredLoadTimeout).toBeDefined();
+            clearTimeout(tabManager.deferredLoadTimeout);
         });
 
         it('should set first tab as active for its own server', () => {
@@ -822,6 +846,7 @@ describe('TabManager', () => {
                     serverId: 'test-server-id',
                     type: ViewType.TAB,
                     isErrored: jest.fn(() => false),
+                    hasLoadStarted: jest.fn(() => true),
                 };
             });
             WebContentsManager.getView.mockReturnValue(mockWebContentsView);
@@ -883,6 +908,7 @@ describe('TabManager', () => {
                     setBounds: jest.fn(),
                 })),
                 isErrored: jest.fn(() => false),
+                hasLoadStarted: jest.fn(() => true),
                 focus: jest.fn(),
                 setBounds: jest.fn(),
                 needsLoadingScreen: jest.fn(() => false),
@@ -904,6 +930,7 @@ describe('TabManager', () => {
                     serverId: 'test-server-id',
                     type: ViewType.TAB,
                     isErrored: jest.fn(() => false),
+                    hasLoadStarted: jest.fn(() => true),
                 };
             });
             WebContentsManager.getView.mockReturnValue(mockWebContentsView);
@@ -943,6 +970,7 @@ describe('TabManager', () => {
                     serverId: 'test-server-id',
                     type: ViewType.TAB,
                     isErrored: jest.fn(() => false),
+                    hasLoadStarted: jest.fn(() => true),
                 };
             });
             WebContentsManager.getView.mockReturnValue(mockWebContentsView);
@@ -965,6 +993,7 @@ describe('TabManager', () => {
             const mockWebContentsView = Object.assign(new EventEmitter(), {
                 id: 'test-tab-id',
                 isErrored: jest.fn(() => false),
+                hasLoadStarted: jest.fn(() => true),
                 focus: jest.fn(),
                 needsLoadingScreen: jest.fn(() => false),
                 getWebContentsView: jest.fn(() => ({
@@ -993,6 +1022,7 @@ describe('TabManager', () => {
                     serverId: 'test-server-id',
                     type: ViewType.TAB,
                     isErrored: jest.fn(() => false),
+                    hasLoadStarted: jest.fn(() => true),
                     toUniqueView: jest.fn(() => ({
                         id,
                         serverId: 'test-server-id',
@@ -1042,6 +1072,7 @@ describe('TabManager', () => {
                 on: jest.fn(),
                 id: 'new-tab-id',
                 isErrored: jest.fn(() => false),
+                hasLoadStarted: jest.fn(() => true),
                 getWebContentsView: jest.fn(() => ({
                     webContents: {focus: jest.fn(), on: jest.fn()},
                     setBounds: jest.fn(),
@@ -1062,6 +1093,7 @@ describe('TabManager', () => {
                     serverId: 'test-server-id',
                     type: ViewType.TAB,
                     isErrored: jest.fn(() => false),
+                    hasLoadStarted: jest.fn(() => true),
                 };
             });
             WebContentsManager.getView.mockReturnValue(mockWebContentsView);
@@ -1131,6 +1163,7 @@ describe('TabManager', () => {
                     serverId: 'test-server-id',
                     type: ViewType.TAB,
                     isErrored: jest.fn(() => false),
+                    hasLoadStarted: jest.fn(() => true),
                 };
             });
             WebContentsManager.getView.mockReturnValue(null);
@@ -1151,6 +1184,7 @@ describe('TabManager', () => {
                 on: jest.fn(),
                 id: 'new-tab-id',
                 isErrored: jest.fn(() => false),
+                hasLoadStarted: jest.fn(() => true),
                 getWebContentsView: jest.fn(() => ({
                     webContents: {focus: jest.fn(), on: jest.fn()},
                     setBounds: jest.fn(),
@@ -1172,6 +1206,7 @@ describe('TabManager', () => {
                     serverId: 'test-server-id',
                     type: ViewType.TAB,
                     isErrored: jest.fn(() => false),
+                    hasLoadStarted: jest.fn(() => true),
                 };
             });
             WebContentsManager.getView.mockReturnValue(mockWebContentsView);
@@ -1192,6 +1227,7 @@ describe('TabManager', () => {
                 on: jest.fn(),
                 id: 'new-tab-id',
                 isErrored: jest.fn(() => false),
+                hasLoadStarted: jest.fn(() => true),
                 getWebContentsView: jest.fn(() => ({
                     webContents: {focus: jest.fn(), on: jest.fn()},
                     setBounds: jest.fn(),
@@ -1212,6 +1248,7 @@ describe('TabManager', () => {
                     serverId: 'test-server-id',
                     type: ViewType.TAB,
                     isErrored: jest.fn(() => false),
+                    hasLoadStarted: jest.fn(() => true),
                 };
             });
             WebContentsManager.getView.mockReturnValue(mockWebContentsView);
