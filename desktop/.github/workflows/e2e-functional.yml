@@ -1,0 +1,985 @@
+name: Electron Playwright Tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        type: string
+        description: "Desktop Version. It can be a branch name or a tag or a commit SHA"
+        required: true
+      instance_details:
+        type: string
+        description: "JSON array of platform details"
+        required: false
+      MM_TEST_USER_NAME:
+        description: "The admin username of the test instance"
+        required: false
+        type: string
+      MM_TEST_PASSWORD:
+        description: "The admin password of the test instance"
+        required: false
+        type: string
+      MM_SERVER_VERSION:
+        type: string
+        description: "The server version to test against"
+        required: true
+      run_type:
+        type: string
+        description: "Run type for test reporting (PR / MASTER). Matterwick sends MASTER for master pushes; PR-label runs leave this blank (default PR)."
+        required: false
+        default: ""
+      pr_number:
+        type: string
+        description: "PR number, used to remove the E2E label from the PR after tests complete. Dispatchers should set this for PR runs."
+        required: false
+
+# Least-privilege default. Jobs that need more (status checks, PR writes) grant it explicitly
+# at the job level so that jobs running untrusted PR code do not inherit write scopes.
+permissions:
+  contents: read
+
+# Cancel superseded PR runs. Master runs are keyed by SHA and never cancelled,
+# so a newer merge cannot cancel the previous commit's results.
+concurrency:
+  group: e2e-functional-${{ inputs.pr_number || github.sha }}
+  cancel-in-progress: ${{ inputs.pr_number != '' }}
+
+jobs:
+  # TSIO reporting model (PR / master / release):
+  #   1 workflow run  →  1 composite_identity (gh_run_id + resolved commit SHA + name)
+  #   →  1 TSIO report group aggregating every platform leg + both policy legs.
+  # Matterwick sets run_type=MASTER for master pushes; PR runs default to desktop-pr.
+  prepare-matrix:
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.instance_details != '' }}
+    runs-on: ubuntu-latest
+    outputs:
+      platforms: ${{ steps.generate.outputs.platforms }}
+      linux: ${{ steps.generate.outputs.linux }}
+      macos: ${{ steps.generate.outputs.macos }}
+      windows: ${{ steps.generate.outputs.windows }}
+      linux-shard-count: ${{ steps.generate.outputs.linux-shard-count }}
+      macos-shard-count: ${{ steps.generate.outputs.macos-shard-count }}
+      windows-shard-count: ${{ steps.generate.outputs.windows-shard-count }}
+      linux-runner: ${{ steps.generate.outputs.linux-runner }}
+      macos-runner: ${{ steps.generate.outputs.macos-runner }}
+      windows-runner: ${{ steps.generate.outputs.windows-runner }}
+      desktop-sha: ${{ steps.resolve-sha.outputs.sha }}
+      tsio-composite-identity: ${{ steps.tsio-identity.outputs.composite-identity-json }}
+      tsio-total-reports-expected: ${{ steps.tsio-identity.outputs.total-reports-expected }}
+    steps:
+      # Checkout first so generate can load e2e/utils/github-actions.js for shard counts.
+      - name: e2e/checkout-desktop-version
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.version_name }}
+
+      - id: resolve-sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - id: generate
+        env:
+          INSTANCE_DETAILS: ${{ inputs.instance_details }}
+        run: |
+          # Matterwick still dispatches macos-latest; pin explicitly so the job
+          # does not drift when GitHub retargets that label to macOS 26.
+          # Normalize platform to canonical linux|macos|windows (derive from runner
+          # when needed) so job names and e2e/<os> statuses stay consistent.
+          platforms=$(echo "${INSTANCE_DETAILS}" | jq -c '
+            map(
+              (if .runner == "macos-latest" then .runner = "macos-26" else . end) |
+              . as $row |
+              ($row.platform // $row.os // "") as $raw |
+              (
+                if $raw == "linux" or $raw == "macos" or $raw == "windows" then $raw
+                elif (($row.runner // "") | test("^(ubuntu|linux)")) then "linux"
+                elif (($row.runner // "") | test("^(macos|darwin)")) then "macos"
+                elif (($row.runner // "") | test("^windows")) then "windows"
+                else null
+                end
+              ) as $canon |
+              if $canon == null then empty
+              else ($row | .platform = $canon | del(.os))
+              end
+            )
+          ')
+          if [ "$(echo "${platforms}" | jq 'length')" -eq 0 ]; then
+            echo "No supported platforms in instance_details (need linux|macos|windows)" >&2
+            exit 1
+          fi
+          echo "platforms=${platforms}" >> "$GITHUB_OUTPUT"
+          PLATFORMS="${platforms}" node --input-type=commonjs <<'NODE'
+          const fs = require('fs');
+          const {prepareE2eMatrix} = require('./e2e/utils/github-actions.js');
+          const matrix = prepareE2eMatrix(JSON.parse(process.env.PLATFORMS));
+          const lines = [
+            `linux=${JSON.stringify(matrix.linux)}`,
+            `macos=${JSON.stringify(matrix.macos)}`,
+            `windows=${JSON.stringify(matrix.windows)}`,
+            `linux-shard-count=${matrix.linuxShardCount}`,
+            `macos-shard-count=${matrix.macosShardCount}`,
+            `windows-shard-count=${matrix.windowsShardCount}`,
+            `linux-runner=${matrix.linuxRunner}`,
+            `macos-runner=${matrix.macosRunner}`,
+            `windows-runner=${matrix.windowsRunner}`,
+            `total-reports-expected=${matrix.totalReportsExpected}`,
+          ];
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join('\n')}\n`);
+          NODE
+
+      - id: tsio-identity
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          MM_SHA: ${{ steps.resolve-sha.outputs.sha }}
+          MM_BRANCH: ${{ inputs.version_name }}
+          PR_NUMBER: ${{ inputs.pr_number }}
+          RUN_TYPE: ${{ inputs.run_type || 'PR' }}
+          TOTAL_REPORTS_EXPECTED: ${{ steps.generate.outputs.total-reports-expected }}
+        run: |
+          echo "total-reports-expected=${TOTAL_REPORTS_EXPECTED}" >> "$GITHUB_OUTPUT"
+          NAME="desktop-$(echo "${RUN_TYPE}" | tr '[:upper:]' '[:lower:]')"
+          if [ -n "${PR_NUMBER}" ]; then
+            COMPOSITE_IDENTITY=$(jq -nc \
+              --arg repo "${GITHUB_REPOSITORY}" --arg sha "${MM_SHA}" --arg run_id "${GITHUB_RUN_ID}" \
+              --arg name "${NAME}" --arg attempt "${GITHUB_RUN_ATTEMPT}" --arg branch "${MM_BRANCH}" --arg pr "${PR_NUMBER}" \
+              '{repository:$repo, commit_sha:$sha, gh_run_id:$run_id, name:$name, gh_run_attempt:$attempt, branch:$branch, gh_pr_number:$pr}')
+          else
+            COMPOSITE_IDENTITY=$(jq -nc \
+              --arg repo "${GITHUB_REPOSITORY}" --arg sha "${MM_SHA}" --arg run_id "${GITHUB_RUN_ID}" \
+              --arg name "${NAME}" --arg attempt "${GITHUB_RUN_ATTEMPT}" --arg branch "${MM_BRANCH}" \
+              '{repository:$repo, commit_sha:$sha, gh_run_id:$run_id, name:$name, gh_run_attempt:$attempt, branch:$branch}')
+          fi
+          echo "composite-identity-json=${COMPOSITE_IDENTITY}" >> "$GITHUB_OUTPUT"
+
+  update-initial-status:
+    name: Set pending E2E OS statuses
+    runs-on: ubuntu-24.04
+    needs:
+      - prepare-matrix
+    permissions:
+      contents: read
+      statuses: write
+    steps:
+      # Best-effort: a transient status-API hiccup here must never block the
+      # actual test matrix from running.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        continue-on-error: true
+        with:
+          ref: ${{ inputs.version_name }}
+          persist-credentials: false
+          sparse-checkout: |
+            e2e/utils/github-actions.js
+          sparse-checkout-cone-mode: false
+
+      - name: Post pending e2e/linux|macos|windows (+ policy)
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        continue-on-error: true
+        env:
+          PLATFORMS: ${{ needs.prepare-matrix.outputs.platforms }}
+          DESKTOP_SHA: ${{ needs.prepare-matrix.outputs.desktop-sha }}
+        with:
+          script: |
+            const {updateInitialOsStatuses} = require('./e2e/utils/github-actions.js');
+            await updateInitialOsStatuses({
+              github,
+              context,
+              sha: process.env.DESKTOP_SHA,
+              platforms: JSON.parse(process.env.PLATFORMS || '[]'),
+              includePolicy: true,
+            });
+
+  e2e-linux-install:
+    needs:
+      - prepare-matrix
+      - update-initial-status
+    name: E2E Linux install
+    if: ${{ needs.prepare-matrix.outputs.linux != '[]' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/e2e-install.yml
+    with:
+      runs-on: ${{ needs.prepare-matrix.outputs.linux-runner }}
+      DESKTOP_VERSION: ${{ inputs.version_name }}
+
+  e2e-windows-install:
+    needs:
+      - prepare-matrix
+      - update-initial-status
+    name: E2E Windows install
+    if: ${{ needs.prepare-matrix.outputs.windows != '[]' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/e2e-install.yml
+    with:
+      runs-on: ${{ needs.prepare-matrix.outputs.windows-runner }}
+      DESKTOP_VERSION: ${{ inputs.version_name }}
+
+  e2e-linux:
+    needs:
+      - prepare-matrix
+      - update-initial-status
+      - e2e-linux-install
+    name: E2E Linux (${{ matrix.shardDisplay }})
+    if: ${{ needs.prepare-matrix.outputs.linux != '[]' }}
+    strategy:
+      matrix:
+        include: ${{ fromJson(needs.prepare-matrix.outputs.linux) }}
+      fail-fast: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: ./.github/workflows/e2e-functional-template.yml
+    with:
+      runs-on: ${{ matrix.runner }}
+      DESKTOP_VERSION: ${{ inputs.version_name }}
+      MM_TEST_SERVER_URL: ${{ matrix.url }}
+      MM_SERVER_VERSION: ${{ inputs.MM_SERVER_VERSION }}
+      MM_TEST_USER_NAME: ${{ inputs.MM_TEST_USER_NAME }}
+      MM_TEST_PASSWORD: ${{ inputs.MM_TEST_PASSWORD }}
+      TYPE: ${{ inputs.run_type || 'PR' }}
+      shard: ${{ matrix.shard }}
+      tsio-config: ${{ format('{{"composite_identity":{0},"total_reports_expected":"{1}"}}', needs.prepare-matrix.outputs.tsio-composite-identity, needs.prepare-matrix.outputs.tsio-total-reports-expected) }}
+    secrets: inherit
+
+  e2e-macos:
+    needs:
+      - prepare-matrix
+      - update-initial-status
+    name: E2E macOS (${{ matrix.shardDisplay }})
+    if: ${{ needs.prepare-matrix.outputs.macos != '[]' }}
+    strategy:
+      matrix:
+        include: ${{ fromJson(needs.prepare-matrix.outputs.macos) }}
+      fail-fast: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: ./.github/workflows/e2e-functional-template.yml
+    with:
+      runs-on: ${{ matrix.runner }}
+      DESKTOP_VERSION: ${{ inputs.version_name }}
+      MM_TEST_SERVER_URL: ${{ matrix.url }}
+      MM_SERVER_VERSION: ${{ inputs.MM_SERVER_VERSION }}
+      MM_TEST_USER_NAME: ${{ inputs.MM_TEST_USER_NAME }}
+      MM_TEST_PASSWORD: ${{ inputs.MM_TEST_PASSWORD }}
+      TYPE: ${{ inputs.run_type || 'PR' }}
+      shard: ${{ matrix.shard }}
+      tsio-config: ${{ format('{{"composite_identity":{0},"total_reports_expected":"{1}"}}', needs.prepare-matrix.outputs.tsio-composite-identity, needs.prepare-matrix.outputs.tsio-total-reports-expected) }}
+    secrets: inherit
+
+  e2e-windows:
+    needs:
+      - prepare-matrix
+      - update-initial-status
+      - e2e-windows-install
+    name: E2E Windows (${{ matrix.shardDisplay }})
+    if: ${{ needs.prepare-matrix.outputs.windows != '[]' }}
+    strategy:
+      matrix:
+        include: ${{ fromJson(needs.prepare-matrix.outputs.windows) }}
+      fail-fast: false
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+    uses: ./.github/workflows/e2e-functional-template.yml
+    with:
+      runs-on: ${{ matrix.runner }}
+      DESKTOP_VERSION: ${{ inputs.version_name }}
+      MM_TEST_SERVER_URL: ${{ matrix.url }}
+      MM_SERVER_VERSION: ${{ inputs.MM_SERVER_VERSION }}
+      MM_TEST_USER_NAME: ${{ inputs.MM_TEST_USER_NAME }}
+      MM_TEST_PASSWORD: ${{ inputs.MM_TEST_PASSWORD }}
+      TYPE: ${{ inputs.run_type || 'PR' }}
+      shard: ${{ matrix.shard }}
+      tsio-config: ${{ format('{{"composite_identity":{0},"total_reports_expected":"{1}"}}', needs.prepare-matrix.outputs.tsio-composite-identity, needs.prepare-matrix.outputs.tsio-total-reports-expected) }}
+    secrets: inherit
+
+  # Flip e2e/<os> as soon as that OS's shards finish. always() still runs after a
+  # failed or timed-out shard; !cancelled() skips superseded (cancelled) PR runs.
+  # Separate needs (not one matrix job) so e2e/linux does not wait on macOS.
+  e2e-linux-status:
+    name: Post e2e/linux
+    needs:
+      - prepare-matrix
+      - e2e-linux
+    if: ${{ always() && !cancelled() && needs.prepare-matrix.outputs.linux != '[]' }}
+    permissions:
+      contents: read
+      id-token: write
+      statuses: write
+    uses: ./.github/workflows/e2e-post-os-status.yml
+    with:
+      os: linux
+      DESKTOP_VERSION: ${{ inputs.version_name }}
+      tsio-composite-identity: ${{ needs.prepare-matrix.outputs.tsio-composite-identity }}
+      tsio-total-reports-expected: ${{ needs.prepare-matrix.outputs.tsio-total-reports-expected }}
+      min-reports: ${{ needs.prepare-matrix.outputs.linux-shard-count }}
+      upstream-jobs-succeeded: ${{ needs.e2e-linux.result == 'success' }}
+
+  e2e-macos-status:
+    name: Post e2e/macos
+    needs:
+      - prepare-matrix
+      - e2e-macos
+    if: ${{ always() && !cancelled() && needs.prepare-matrix.outputs.macos != '[]' }}
+    permissions:
+      contents: read
+      id-token: write
+      statuses: write
+    uses: ./.github/workflows/e2e-post-os-status.yml
+    with:
+      os: macos
+      DESKTOP_VERSION: ${{ inputs.version_name }}
+      tsio-composite-identity: ${{ needs.prepare-matrix.outputs.tsio-composite-identity }}
+      tsio-total-reports-expected: ${{ needs.prepare-matrix.outputs.tsio-total-reports-expected }}
+      min-reports: ${{ needs.prepare-matrix.outputs.macos-shard-count }}
+      upstream-jobs-succeeded: ${{ needs.e2e-macos.result == 'success' }}
+
+  e2e-windows-status:
+    name: Post e2e/windows
+    needs:
+      - prepare-matrix
+      - e2e-windows
+    if: ${{ always() && !cancelled() && needs.prepare-matrix.outputs.windows != '[]' }}
+    permissions:
+      contents: read
+      id-token: write
+      statuses: write
+    uses: ./.github/workflows/e2e-post-os-status.yml
+    with:
+      os: windows
+      DESKTOP_VERSION: ${{ inputs.version_name }}
+      tsio-composite-identity: ${{ needs.prepare-matrix.outputs.tsio-composite-identity }}
+      tsio-total-reports-expected: ${{ needs.prepare-matrix.outputs.tsio-total-reports-expected }}
+      min-reports: ${{ needs.prepare-matrix.outputs.windows-shard-count }}
+      upstream-jobs-succeeded: ${{ needs.e2e-windows.result == 'success' }}
+
+  e2e-policy-status:
+    name: Post e2e/<os>-policy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs:
+      - prepare-matrix
+      - e2e-policy-macos
+      - e2e-policy-windows
+    if: ${{ always() && !cancelled() }}
+    permissions:
+      contents: read
+      id-token: write
+      statuses: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.version_name }}
+          persist-credentials: false
+          sparse-checkout: |
+            e2e/utils/tsio-report-status.js
+            e2e/utils/cmt-channel-notify.js
+            e2e/utils/cmt-triage-verdict.js
+            e2e/utils/github-actions.js
+          sparse-checkout-cone-mode: false
+      - name: Flip e2e/macos-policy and e2e/windows-policy
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TSIO_COMPOSITE_IDENTITY: ${{ needs.prepare-matrix.outputs.tsio-composite-identity }}
+          TSIO_TOTAL_REPORTS_EXPECTED: ${{ needs.prepare-matrix.outputs.tsio-total-reports-expected }}
+          TSIO_POLL_ATTEMPTS: 24
+          TSIO_POLL_DELAY_MS: 5000
+          UPSTREAM_JOBS_SUCCEEDED: ${{ needs.e2e-policy-macos.result == 'success' && needs.e2e-policy-windows.result == 'success' }}
+        with:
+          script: |
+            const {E2E_POLICY_OS_LIST} = require('./e2e/utils/github-actions.js');
+            const {reportUrl, status, stats} = await require('./e2e/utils/tsio-report-status.js')({
+              core, context, github,
+              compositeIdentity: JSON.parse(process.env.TSIO_COMPOSITE_IDENTITY),
+              totalReportsExpected: parseInt(process.env.TSIO_TOTAL_REPORTS_EXPECTED, 10),
+              upstreamJobsSucceeded: process.env.UPSTREAM_JOBS_SUCCEEDED === 'true',
+              perOsCommitStatuses: true,
+              expectedOs: null,
+              expectedPolicyOs: E2E_POLICY_OS_LIST,
+              failOnTestFailures: true,
+              notifyChannel: false,
+              readyWhenPolicy: true,
+              minReports: E2E_POLICY_OS_LIST.length,
+            });
+            core.info(`TSIO policy ${reportUrl}: ${status} (${JSON.stringify(stats)})`);
+
+  # Per-OS E2E commit statuses (e2e/linux, e2e/macos, e2e/windows) plus
+  # e2e/macos-policy and e2e/windows-policy for the dedicated policy legs.
+  #
+  # Uses e2e/utils/tsio-report-status.js, not test-system-io-summary — summary
+  # only reads /api/v1/orchestration/status, which report-upload never
+  # populates (see that file's header comment).
+  # Channel notify lives here for PRs; master alerts are deferred to
+  # master-e2e-verdict so AI triage can judge them first. Merge statuses
+  # are posted by the per-OS jobs.
+  tsio-summary:
+    name: TSIO summary
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs:
+      - prepare-matrix
+      - e2e-linux
+      - e2e-macos
+      - e2e-windows
+      - e2e-policy-macos
+      - e2e-policy-windows
+    if: ${{ always() && !cancelled() }}
+    outputs:
+      report-url: ${{ steps.summary.outputs.report-url }}
+      stats: ${{ steps.summary.outputs.stats }}
+      detail: ${{ steps.summary.outputs.detail }}
+    permissions:
+      contents: read
+      actions: read
+      id-token: write
+      statuses: write
+      # Master alerts name the merged PR for the head commit (best-effort lookup).
+      pull-requests: read
+    steps:
+      # tsio-report-status.js is repo code, not fetched by github-script itself.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.version_name }}
+          persist-credentials: false
+          sparse-checkout: |
+            e2e/utils/tsio-report-status.js
+            e2e/utils/cmt-channel-notify.js
+            e2e/utils/cmt-triage-verdict.js
+            e2e/utils/github-actions.js
+          sparse-checkout-cone-mode: false
+
+      - name: Render TSIO summary + channel notify (does not flip per-OS statuses)
+        id: summary
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TSIO_COMPOSITE_IDENTITY: ${{ needs.prepare-matrix.outputs.tsio-composite-identity }}
+          TSIO_TOTAL_REPORTS_EXPECTED: ${{ needs.prepare-matrix.outputs.tsio-total-reports-expected }}
+          # Uploads (esp. screenshots) can finish minutes after Playwright; give TSIO
+          # time to attach all legs before we snapshot the group for the channel post.
+          TSIO_POLL_ATTEMPTS: 36
+          TSIO_POLL_DELAY_MS: 5000
+          UPSTREAM_JOBS_SUCCEEDED: ${{ (needs.e2e-linux.result == 'success' || needs.e2e-linux.result == 'skipped') && (needs.e2e-macos.result == 'success' || needs.e2e-macos.result == 'skipped') && (needs.e2e-windows.result == 'success' || needs.e2e-windows.result == 'skipped') && (needs.e2e-policy-macos.result == 'success' || needs.e2e-policy-macos.result == 'skipped') && (needs.e2e-policy-windows.result == 'success' || needs.e2e-policy-windows.result == 'skipped') }}
+          PLATFORMS: ${{ needs.prepare-matrix.outputs.platforms }}
+          # PR → MM_DESKTOP_E2E_WEBHOOK_URL; master → MM_E2E_MASTER_HEALTH_WEBHOOK_URL;
+          # CMT/RC uses MM_E2E_RELEASE_WEBHOOK_URL (compatibility-matrix-testing.yml).
+          # Routing is by compositeIdentity.name in cmt-channel-notify.js.
+          MATTERMOST_E2E_WEBHOOK_URL: ${{ secrets.MM_DESKTOP_E2E_WEBHOOK_URL }}
+          MATTERMOST_MASTER_HEALTH_WEBHOOK_URL: ${{ secrets.MM_E2E_MASTER_HEALTH_WEBHOOK_URL }}
+        with:
+          script: |
+            const {canonicalizeOs, E2E_POLICY_OS_LIST} = require('./e2e/utils/github-actions.js');
+            const compositeIdentity = JSON.parse(process.env.TSIO_COMPOSITE_IDENTITY);
+            const platforms = JSON.parse(process.env.PLATFORMS || '[]');
+            const expectedOs = [...new Set(
+              platforms.map((p) => canonicalizeOs(p.platform || p.os, p.runner)).filter(Boolean),
+            )];
+            // Master channel alerts wait for AI triage: master-e2e-verdict
+            // posts them once tsio-triage has judged the failures (silent
+            // when cleared, red only when blocking). PR alerts post here.
+            // Outputs are set before rethrowing so the verdict job still
+            // gets the settled TSIO snapshot on a red run.
+            const pickDetail = (d) => ({
+              status: d?.status,
+              test_stats: d?.test_stats,
+              reports: (d?.reports || []).map((r) => ({id: r.id, gh_job_name: r.gh_job_name, display_name: r.display_name, status: r.status})),
+            });
+            let result;
+            try {
+              result = await require('./e2e/utils/tsio-report-status.js')({
+                core, context, github,
+                compositeIdentity,
+                totalReportsExpected: parseInt(process.env.TSIO_TOTAL_REPORTS_EXPECTED, 10),
+                upstreamJobsSucceeded: process.env.UPSTREAM_JOBS_SUCCEEDED === 'true',
+                perOsCommitStatuses: false,
+                expectedOs,
+                expectedPolicyOs: E2E_POLICY_OS_LIST,
+                failOnTestFailures: true,
+                notifyChannel: compositeIdentity.name !== 'desktop-master',
+              });
+            } catch (error) {
+              core.setOutput('report-url', error.reportUrl || '');
+              core.setOutput('stats', JSON.stringify(error.stats || {}));
+              core.setOutput('detail', JSON.stringify(pickDetail(error.detail)));
+              throw error;
+            }
+            core.setOutput('report-url', result.reportUrl || '');
+            core.setOutput('stats', JSON.stringify(result.stats || {}));
+            core.setOutput('detail', JSON.stringify(pickDetail(result.detail)));
+            core.info(`TSIO report ${result.reportUrl}: ${result.status} (${JSON.stringify(result.stats)})`);
+
+
+
+  # Is this red E2E run the PR's fault? The job asks Test System IO for the past
+  # executions of exactly the tests that failed, applies history rules (broken on
+  # trunk, flaky on trunk, recurring on other PRs, owned by the PR's own diff) and
+  # escalates only what the rules cannot settle to a second judge that must cite
+  # evidence a reviewer can open.
+  #
+  # Deliberately its own job rather than a step in tsio-summary: that job checks
+  # out the branch under test and loads its helper files into github-script, so it
+  # must never hold pull-requests: write. This job checks out only the triage
+  # composite action, from the dispatch ref, and runs a single SHA-pinned action
+  # through it.
+  #
+  # It needs tsio-summary only for ordering — that job polls until every leg has
+  # joined the group, so by the time this runs the group is settled.
+  #
+  # It runs on master as well as on PRs. On master the question changes from "is
+  # this the PR's fault" to "is master noisy or actually broken", and only
+  # intermittency clears a failure: a test that failed in the previous master run
+  # too is a streak, not a flake, and stays red. A master run has no PR to comment
+  # on, so the story lands in the job summary.
+  #
+  # Enforce by default: each leg narrows to its own OS report, writes its line on
+  # the e2e/<os> status, "(4 cleared by triage) 99.7% passed (...)", and turns it
+  # green when every failure is attributable to master or other PRs. Setting the
+  # E2E_TRIAGE_MODE variable to report-only keeps the status's state instead, so
+  # a red check stays red.
+  tsio-triage:
+    name: Triage E2E failures (${{ matrix.platform }})
+    runs-on: ubuntu-24.04
+    needs:
+      - prepare-matrix
+      - tsio-summary
+      # The e2e/triage summary also reads the policy lanes, so their final
+      # statuses must be posted before triage computes it.
+      - e2e-policy-status
+      # Enforce writes the same e2e/<os> contexts these jobs flip, and GitHub keeps the
+      # latest status per context: triage must come last or the raw failure overwrites
+      # a cleared lane.
+      - e2e-linux-status
+      - e2e-macos-status
+      - e2e-windows-status
+    # prepare-matrix is skipped when instance_details is empty and can finish
+    # without an identity when preparation fails, so guard on the identity itself.
+    # The summary judges the whole group, so it can pass while one OS status is red
+    # (master run 41776677247: summary 0 failed, e2e/macos 1 failed). Any red status
+    # job brings triage in too, or that check stays red without a verdict.
+    if: >-
+      always()
+      && needs.prepare-matrix.outputs.tsio-composite-identity != ''
+      && (needs.tsio-summary.result != 'success'
+        || needs.e2e-linux-status.result == 'failure'
+        || needs.e2e-macos-status.result == 'failure'
+        || needs.e2e-windows-status.result == 'failure'
+        || needs.e2e-policy-status.result == 'failure')
+    permissions:
+      contents: read
+      statuses: write
+      pull-requests: read
+      # Triage reads the run's failed jobs before it asks for an automatic re-run.
+      actions: read
+    # Per-lane triage writes only its own e2e/<platform> context (triage-status-context: 'off'),
+    # so failing OS legs can run in parallel without holding a SHA lock or serializing on
+    # max-parallel: 1. consolidate-triage computes e2e/triage once at the end under the SHA lock.
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.prepare-matrix.outputs.platforms) }}
+    steps:
+      # Skip passing OS legs right away (~5s) using live commit statuses (fail-closed on API error
+      # or missing status so a green-but-incomplete summary never slips through).
+      - name: Check lane status
+        id: lane-status
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ needs.prepare-matrix.outputs.desktop-sha }}
+          CONTEXT: e2e/${{ matrix.platform }}
+        run: |
+          NEEDS_TRIAGE=true
+          if [ -n "$SHA" ] && RAW=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${SHA}/statuses?per_page=100" --paginate 2>/dev/null) && STATUSES=$(jq -s 'add // []' <<<"$RAW" 2>/dev/null); then
+            STATE=$(jq -r --arg ctx "$CONTEXT" '([.[] | select(.context == $ctx)] | first | .state) // "missing"' <<<"$STATUSES" 2>/dev/null || echo "missing")
+            if [ "$STATE" = "success" ]; then
+              NEEDS_TRIAGE=false
+            fi
+          fi
+          echo "needs-triage=${NEEDS_TRIAGE}" >> "$GITHUB_OUTPUT"
+
+      # The triage composite is a local action, so it has to be in the workspace before
+      # the composite step runs. Only that directory is checked out, from the dispatch
+      # ref like this workflow file: the composite that runs is the one shipped with
+      # the workflow, not the branch under test (tsio-summary checks out version_name
+      # for its helper scripts; this job must not).
+      - name: Checkout triage action
+        if: steps.lane-status.outputs.needs-triage == 'true'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/actions/e2e-triage/
+          sparse-checkout-cone-mode: false
+      # Answers cache restore, toolkit e2e/triage and answers cache save for this lane.
+      # See .github/actions/e2e-triage/action.yml.
+      - name: e2e/triage
+        id: triage
+        if: steps.lane-status.outputs.needs-triage == 'true'
+        continue-on-error: true
+        uses: ./.github/actions/e2e-triage
+        with:
+          platform: ${{ matrix.platform }}
+          runner: ${{ matrix.runner }}
+          lane-job-filter: ${{ matrix.platform }},${{ matrix.runner }}
+          triage-status-context: 'off'
+          composite-identity: ${{ needs.prepare-matrix.outputs.tsio-composite-identity }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
+          # Triage must never change the outcome of the E2E run itself.
+          mode: ${{ vars.E2E_TRIAGE_MODE || 'enforce' }}
+          # A lane red only on infrastructure (a dead job, missing reports) asks for one
+          # automatic re-run of the failed jobs; e2e-tests-rerun.yml carries it out.
+          rerun-attempts: '1'
+          # Each failed test with triage's label, so the master alert can name it.
+          findings-file: e2e-triage-findings.json
+
+      - name: Upload triage findings
+        if: always() && steps.lane-status.outputs.needs-triage == 'true' && hashFiles('e2e-triage-findings.json') != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-triage-findings-${{ matrix.platform }}-a${{ github.run_attempt }}
+          path: e2e-triage-findings.json
+          retention-days: 1
+
+      # master-e2e-verdict folds these per-OS verdicts into the post-merge
+      # channel alert. Skipped for passing OSes so they never upload empty "unknown" verdicts.
+      - name: e2e/record-triage-verdict
+        if: always() && steps.lane-status.outputs.needs-triage == 'true'
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          VERDICT: ${{ steps.triage.outputs.verdict }}
+          BLOCKING: ${{ steps.triage.outputs.blocking }}
+          EXONERATED: ${{ steps.triage.outputs.exonerated }}
+          # Tells a status red only for tests that passed on a retry (cleared) from one red outside the tests (not judged).
+          DESCRIPTION: ${{ steps.triage.outputs.description }}
+          RERUN: ${{ steps.triage.outputs.rerun }}
+        run: |
+          # Each failed test with triage's label, so the alert can name it (the same record CMT keeps).
+          FINDINGS='[]'
+          RECORDED=false
+          if [ -f e2e-triage-findings.json ] && FROM_FILE=$(jq -c '
+              if (.schema == 2 or .schema == 3) then [.findings[] | {title, full_title, file, label, blocking, explanation: .ai.explanation}]
+              else error("unknown findings schema") end' e2e-triage-findings.json 2>/dev/null); then
+            FINDINGS="${FROM_FILE}"
+            RECORDED=true
+          fi
+          jq -n \
+            --arg platform "${PLATFORM}" \
+            --arg verdict "${VERDICT}" \
+            --arg blocking "${BLOCKING}" \
+            --arg exonerated "${EXONERATED}" \
+            --arg description "${DESCRIPTION}" \
+            --argjson rerun "$([ "${RERUN}" = "true" ] && echo true || echo false)" \
+            --argjson findings "${FINDINGS}" \
+            --argjson findingsRecorded "${RECORDED}" \
+            '{platform: $platform, verdict: $verdict, blocking: $blocking, exonerated: $exonerated, description: $description, rerun: $rerun, findings: $findings, findingsRecorded: $findingsRecorded}' \
+            > "e2e-triage-verdict-${PLATFORM}.json"
+
+      # The file name is per OS too: the verdict job downloads every lane into one folder with
+      # merge-multiple, where files that share a name overwrite each other.
+      - name: e2e/upload-triage-verdict
+        if: always() && steps.lane-status.outputs.needs-triage == 'true' && hashFiles(format('e2e-triage-verdict-{0}.json', matrix.platform)) != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-triage-verdict-${{ matrix.platform }}-a${{ github.run_attempt }}
+          path: e2e-triage-verdict-${{ matrix.platform }}.json
+          retention-days: 1
+
+  # Consolidates parallel per-OS findings, settles e2e/triage once under the SHA lock,
+  # and emits Human + Agent summaries (including Attempt-2 all-pass cleanup).
+  consolidate-triage:
+    name: Consolidate E2E triage
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    needs:
+      - prepare-matrix
+      - tsio-summary
+      - e2e-policy-status
+      - e2e-linux-status
+      - e2e-macos-status
+      - e2e-windows-status
+      - tsio-triage
+    if: >-
+      always() && !cancelled()
+      && needs.prepare-matrix.outputs.tsio-composite-identity != ''
+      && (needs.tsio-triage.result != 'skipped' || github.run_attempt != '1')
+    permissions:
+      contents: read
+      statuses: write
+    concurrency:
+      group: e2e-triage-${{ needs.prepare-matrix.outputs.desktop-sha || github.run_id }}
+      cancel-in-progress: false
+    steps:
+      - name: Download triage findings
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-triage-findings-*-a${{ github.run_attempt }}
+          path: triage-findings
+      - name: Consolidate E2E triage
+        uses: mattermost/mattermost-test-automation-toolkit/actions/e2e-test-triage/consolidate@main
+        with:
+          composite-identity: ${{ needs.prepare-matrix.outputs.tsio-composite-identity }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          triage-status-context: e2e/triage
+          only-if-exists: ${{ needs.tsio-triage.result == 'skipped' }}
+          triage-lanes: e2e/linux,e2e/macos,e2e/windows,e2e/macos-policy,e2e/windows-policy
+          findings-dir: triage-findings
+          summary-file: triage-summary.json
+          write-summary: 'true'
+      - name: Upload consolidated triage summary
+        if: always() && hashFiles('triage-summary.json') != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-triage-summary-a${{ github.run_attempt }}
+          path: triage-summary.json
+          retention-days: 7
+
+  # Post-merge channel alert, driven by the triage verdicts above instead of
+  # raw TSIO conclusions: silent when triage cleared every failure (flaky /
+  # failed in master / Infra failure) — the same failure-only posture as a
+  # green run — red only when a lane still blocks, yellow when triage could
+  # not settle it. tsio-summary defers the master notify to this job; the
+  # commit statuses are unaffected (they are posted by tsio-summary, the
+  # per-OS jobs, and triage itself in enforce mode).
+  master-e2e-verdict:
+    name: Master E2E verdict
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    needs:
+      - prepare-matrix
+      - e2e-linux
+      - e2e-macos
+      - e2e-windows
+      - e2e-policy-macos
+      - e2e-policy-windows
+      - tsio-summary
+      - tsio-triage
+      # Read for hasFailures: an OS status can be red while the summary passed.
+      - e2e-linux-status
+      - e2e-macos-status
+      - e2e-windows-status
+      - e2e-policy-status
+    if: >-
+      always() && !cancelled()
+      && needs.prepare-matrix.outputs.tsio-composite-identity != ''
+      && fromJson(needs.prepare-matrix.outputs.tsio-composite-identity).name == 'desktop-master'
+    permissions:
+      contents: read
+      # Master alerts name the merged PR for the head commit (best-effort lookup).
+      pull-requests: read
+    steps:
+      # Master verdict formatter always comes from the workflow dispatch ref (master).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            e2e/utils/tsio-report-status.js
+            e2e/utils/cmt-channel-notify.js
+            e2e/utils/cmt-triage-verdict.js
+            e2e/utils/github-actions.js
+          sparse-checkout-cone-mode: false
+
+      - name: e2e/download-triage-verdicts
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-triage-verdict-*-a${{ github.run_attempt }}
+          merge-multiple: true
+          path: e2e-triage-verdicts
+
+      - name: e2e/download-rerun-markers
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: e2e-triage-rerun-attempt-${{ github.run_attempt }}-of-*
+          path: e2e-rerun-markers
+
+      - name: e2e/post-master-verdict
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          TSIO_COMPOSITE_IDENTITY: ${{ needs.prepare-matrix.outputs.tsio-composite-identity }}
+          DETAIL: ${{ needs.tsio-summary.outputs.detail }}
+          REPORT_URL: ${{ needs.tsio-summary.outputs.report-url }}
+          STATS: ${{ needs.tsio-summary.outputs.stats }}
+          UPSTREAM_JOBS_SUCCEEDED: ${{ (needs.e2e-linux.result == 'success' || needs.e2e-linux.result == 'skipped') && (needs.e2e-macos.result == 'success' || needs.e2e-macos.result == 'skipped') && (needs.e2e-windows.result == 'success' || needs.e2e-windows.result == 'skipped') && (needs.e2e-policy-macos.result == 'success' || needs.e2e-policy-macos.result == 'skipped') && (needs.e2e-policy-windows.result == 'success' || needs.e2e-policy-windows.result == 'skipped') }}
+          MATTERMOST_MASTER_HEALTH_WEBHOOK_URL: ${{ secrets.MM_E2E_MASTER_HEALTH_WEBHOOK_URL }}
+          STATUS_RESULTS: '{"linux": "${{ needs.e2e-linux-status.result }}", "macos": "${{ needs.e2e-macos-status.result }}", "windows": "${{ needs.e2e-windows-status.result }}", "policy": "${{ needs.e2e-policy-status.result }}"}'
+          TSIO_BASE_URL: https://test-io.test.mattermost.com
+        with:
+          script: |
+            const fs = require('fs');
+            const path = require('path');
+            const {notifyCmtChannel} = require('./e2e/utils/cmt-channel-notify.js');
+            const {redStatusNotCleared} = require('./e2e/utils/cmt-triage-verdict.js');
+            const {resolveMasterMergeContext} = require('./e2e/utils/tsio-report-status.js');
+
+            const compositeIdentity = JSON.parse(process.env.TSIO_COMPOSITE_IDENTITY);
+
+            let detail = {};
+            let stats = {};
+            try {
+              detail = JSON.parse(process.env.DETAIL || '{}');
+              stats = JSON.parse(process.env.STATS || '{}');
+            } catch {
+              core.warning('Could not parse TSIO summary outputs; the alert falls back to job results');
+            }
+
+            let triageLanes = [];
+            try {
+              triageLanes = fs.readdirSync('e2e-triage-verdicts')
+                .filter((file) => file.endsWith('.json'))
+                .map((file) => JSON.parse(fs.readFileSync(path.join('e2e-triage-verdicts', file), 'utf8')));
+            } catch (error) {
+              core.info(`No triage verdict artifacts: ${error.message}`);
+            }
+
+            let hasRerunMarker = false;
+            try {
+              hasRerunMarker = fs.readdirSync('e2e-rerun-markers', {recursive: true}).some((file) => String(file).endsWith('.json'));
+            } catch {
+              hasRerunMarker = false;
+            }
+            if (hasRerunMarker && triageLanes.some((lane) => lane.rerun === true)) {
+              core.info('Automatic re-run request published by triage; deferring master channel alert until the re-run finishes.');
+              return;
+            }
+            const mergeContext = await resolveMasterMergeContext({github, context, compositeIdentity, core});
+            let statusResults = {};
+            try {
+              statusResults = JSON.parse(process.env.STATUS_RESULTS || '{}');
+            } catch {
+              core.warning('Could not parse the status job results; the alert reads TSIO alone');
+            }
+            const hasFailures = redStatusNotCleared(statusResults, triageLanes) || (stats.failed || 0) > 0 || (detail.reports || []).some((report) => report.status === 'failed');
+            await notifyCmtChannel({
+              core,
+              baseUrl: process.env.TSIO_BASE_URL,
+              compositeIdentity,
+              detail,
+              reportUrl: process.env.REPORT_URL || '',
+              upstreamJobsSucceeded: process.env.UPSTREAM_JOBS_SUCCEEDED === 'true',
+              hasFailures,
+              webhookUrl: process.env.MATTERMOST_MASTER_HEALTH_WEBHOOK_URL || '',
+              mergedPr: mergeContext.mergedPr,
+              headCommit: mergeContext.headCommit,
+              triageLanes,
+              statusResults,
+            });
+
+  remove-e2e-label:
+    name: Remove E2E label from PR
+    runs-on: ubuntu-24.04
+    permissions:
+      issues: write
+      pull-requests: write
+    needs:
+      - e2e-linux
+      - e2e-macos
+      - e2e-windows
+      - e2e-policy-macos
+      - e2e-policy-windows
+      - tsio-summary
+    if: always()
+    steps:
+      - name: e2e/remove-label-from-pr
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        continue-on-error: true # Label might have been removed manually
+        with:
+          github-token: ${{ github.token }}
+          script: |
+            // Use pr_number if provided directly by the dispatcher (e.g. Matterwick)
+            let prNumber = parseInt(process.env.PR_NUMBER) || null;
+
+            // Fall back to looking up the PR by head branch when pr_number was not passed
+            if (!prNumber) {
+              const run = await github.rest.actions.getWorkflowRun({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                run_id: context.runId,
+              });
+              const branchName = run.data.head_branch;
+              if (branchName) {
+                const headOwner = run.data.head_repository?.owner?.login || context.repo.owner;
+                const prs = await github.rest.pulls.list({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  state: 'open',
+                  head: `${headOwner}:${branchName}`,
+                });
+                if (prs.data && prs.data.length > 0) {
+                  const matchingPr = prs.data.find((pr) => pr.head && pr.head.sha === run.data.head_sha);
+                  prNumber = (matchingPr || prs.data[0]).number;
+                }
+              }
+            }
+
+            if (prNumber) {
+              try {
+                await github.rest.issues.removeLabel({
+                  issue_number: prNumber,
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  name: 'E2E/Run',
+                });
+              } catch (error) {
+                if (error.status !== 404) {
+                  throw error;
+                }
+                console.log('E2E/Run label already removed');
+              }
+            } else {
+              console.log('Label removal skipped - could not find associated PR');
+            }
+        env:
+          PR_NUMBER: ${{ inputs.pr_number }}
+
+  e2e-policy-macos:
+    name: policy-tests-macos
+    needs:
+      - prepare-matrix
+      - update-initial-status
+    if: ${{ needs.prepare-matrix.outputs.macos != '[]' }}
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    uses: ./.github/workflows/e2e-policy.yml
+    with:
+      platform: macos
+      runs-on: macos-26
+      DESKTOP_VERSION: ${{ inputs.version_name }}
+      MM_SERVER_VERSION: ${{ inputs.MM_SERVER_VERSION }}
+      MM_TEST_USER_NAME: ${{ inputs.MM_TEST_USER_NAME }}
+      MM_TEST_PASSWORD: ${{ inputs.MM_TEST_PASSWORD }}
+      instance_details: ${{ inputs.instance_details }}
+      tsio-config: ${{ format('{{"composite_identity":{0},"total_reports_expected":"{1}"}}', needs.prepare-matrix.outputs.tsio-composite-identity, needs.prepare-matrix.outputs.tsio-total-reports-expected) }}
+    secrets: inherit
+
+  e2e-policy-windows:
+    name: policy-tests-windows
+    needs:
+      - prepare-matrix
+      - update-initial-status
+      - e2e-windows-install
+    if: ${{ needs.prepare-matrix.outputs.windows != '[]' }}
+    permissions:
+      contents: read
+      id-token: write
+      actions: read
+    uses: ./.github/workflows/e2e-policy.yml
+    with:
+      platform: windows
+      # Pinned to windows-2022 (not -2025) because the 2025 image ships
+      # Visual Studio 18 / "2026", which current node-gyp doesn't recognise.
+      runs-on: windows-2022
+      DESKTOP_VERSION: ${{ inputs.version_name }}
+      MM_SERVER_VERSION: ${{ inputs.MM_SERVER_VERSION }}
+      MM_TEST_USER_NAME: ${{ inputs.MM_TEST_USER_NAME }}
+      MM_TEST_PASSWORD: ${{ inputs.MM_TEST_PASSWORD }}
+      instance_details: ${{ inputs.instance_details }}
+      tsio-config: ${{ format('{{"composite_identity":{0},"total_reports_expected":"{1}"}}', needs.prepare-matrix.outputs.tsio-composite-identity, needs.prepare-matrix.outputs.tsio-total-reports-expected) }}
+    secrets: inherit
