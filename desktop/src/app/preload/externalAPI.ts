@@ -55,7 +55,9 @@ import {
     POPOUT_CLOSED,
     WINDOW_CLOSE,
     UPDATE_POPOUT_TITLE_TEMPLATE,
+    SIDEBAR_FILTER_UPDATE,
 } from 'common/communication';
+import {SIDEBAR_FILTER_CSS, markSidebarChannels, sanitizeHiddenNames} from 'common/utils/sidebarFilter';
 
 import type {ExternalAPI} from 'types/externalAPI';
 
@@ -203,6 +205,101 @@ ipcRenderer.on('exit-fullscreen', () => {
         document.exitFullscreen();
     }
 });
+
+// --- mm-boosted: sidebar filter ------------------------------------------------
+// The main process sends the names of the channels to hide. Entries are marked
+// here, in the page, and one constant rule hides marked entries. When the list
+// changes only the entries that changed are touched, so the page is never
+// restyled as a whole.
+const SIDEBAR_CONTAINER_ID = 'SidebarContainer';
+let hiddenChannels = new Set<string>();
+let sidebarObserver: MutationObserver | undefined;
+let sidebarMarkQueued = false;
+
+const markSidebar = () => {
+    sidebarMarkQueued = false;
+    markSidebarChannels(document.getElementById(SIDEBAR_CONTAINER_ID) ?? document, hiddenChannels);
+};
+
+const queueSidebarMark = () => {
+    if (!sidebarMarkQueued) {
+        sidebarMarkQueued = true;
+        queueMicrotask(markSidebar);
+    }
+};
+
+// React re-renders the sidebar whenever channels, unreads or categories change.
+// Re-mark after any change inside it, and when the sidebar itself is (re)created.
+const onSidebarMutations = (records: MutationRecord[]) => {
+    for (const record of records) {
+        const target = record.target as Element;
+        if (target.nodeType === Node.ELEMENT_NODE && target.closest(`#${SIDEBAR_CONTAINER_ID}`)) {
+            queueSidebarMark();
+            return;
+        }
+        for (const node of record.addedNodes) {
+            const element = node as Element;
+            if (element.nodeType === Node.ELEMENT_NODE && (element.id === SIDEBAR_CONTAINER_ID || element.querySelector(`#${SIDEBAR_CONTAINER_ID}`))) {
+                queueSidebarMark();
+                return;
+            }
+        }
+    }
+};
+
+ipcRenderer.on(SIDEBAR_FILTER_UPDATE, (_, names: unknown) => {
+    hiddenChannels = new Set(sanitizeHiddenNames(names));
+    if (hiddenChannels.size && !sidebarObserver && document.documentElement) {
+        sidebarObserver = new MutationObserver(onSidebarMutations);
+        sidebarObserver.observe(document.documentElement, {childList: true, subtree: true});
+    } else if (!hiddenChannels.size && sidebarObserver) {
+        sidebarObserver.disconnect();
+        sidebarObserver = undefined;
+    }
+    markSidebar();
+});
+
+// --- mm-boosted: stop the text cursor blinking when nobody is typing ----------
+// A focused text field keeps its cursor blinking for as long as the window has
+// focus, which makes the renderer, the compositor and the GPU process draw two
+// frames a second around the clock. Like GTK applications do by default, stop
+// the blink after ten seconds without a key press or click (the cursor stays
+// visible, steady) and start it again on the next one.
+const CARET_IDLE_ATTRIBUTE = 'data-mmb-caret-idle';
+const CARET_IDLE_TIMEOUT_MS = 10 * 1000;
+let caretIdleTimer: ReturnType<typeof setTimeout> | undefined;
+
+const onCaretActivity = () => {
+    const root = document.documentElement;
+    if (!root) {
+        return;
+    }
+    if (root.hasAttribute(CARET_IDLE_ATTRIBUTE)) {
+        root.removeAttribute(CARET_IDLE_ATTRIBUTE);
+    }
+    clearTimeout(caretIdleTimer);
+    caretIdleTimer = setTimeout(() => {
+        document.documentElement?.setAttribute(CARET_IDLE_ATTRIBUTE, '');
+    }, CARET_IDLE_TIMEOUT_MS);
+};
+
+for (const type of ['keydown', 'mousedown', 'focusin', 'input']) {
+    window.addEventListener(type, onCaretActivity, {capture: true, passive: true});
+}
+window.addEventListener('DOMContentLoaded', onCaretActivity, {once: true});
+
+// Only text-entry elements are named, so toggling the attribute restyles those
+// elements and nothing else.
+const CARET_IDLE_CSS = `html[${CARET_IDLE_ATTRIBUTE}] :is(textarea, input, [contenteditable]) { caret-animation: manual !important; }`;
+
+const insertBoostedCSS = () => {
+    webFrame.insertCSS(`${SIDEBAR_FILTER_CSS}\n${CARET_IDLE_CSS}`);
+};
+if (document.documentElement) {
+    insertBoostedCSS();
+} else {
+    window.addEventListener('DOMContentLoaded', insertBoostedCSS, {once: true});
+}
 
 // mattermost-webapp is SPA. So cache is not cleared due to no navigation.
 // We needed to manually clear cache to free memory in long-term-use.

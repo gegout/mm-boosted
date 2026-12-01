@@ -72,6 +72,7 @@ export const FOCUS_THREE_DOT_MENU = 'focus-three-dot-menu';
 export const LOADSCREEN_END = 'loadscreen-end';
 
 export const OPEN_SERVERS_DROPDOWN = 'open-servers-dropdown';
+export const PREPARE_SERVERS_DROPDOWN = 'prepare-servers-dropdown';
 export const CLOSE_SERVERS_DROPDOWN = 'close-servers-dropdown';
 export const UPDATE_SERVERS_DROPDOWN = 'update-servers-dropdown';
 export const REQUEST_SERVERS_DROPDOWN_INFO = 'request-servers-dropdown-info';
@@ -130,6 +131,7 @@ export const CALLS_WIDGET_OPEN_USER_SETTINGS = 'calls-widget-open-user-settings'
 export const REQUEST_CLEAR_DOWNLOADS_DROPDOWN = 'request-clear-downloads-dropdown';
 export const CLOSE_DOWNLOADS_DROPDOWN = 'close-downloads-dropdown';
 export const OPEN_DOWNLOADS_DROPDOWN = 'open-downloads-dropdown';
+export const PREPARE_DOWNLOADS_DROPDOWN = 'prepare-downloads-dropdown';
 export const SHOW_DOWNLOADS_DROPDOWN_BUTTON_BADGE = 'show-downloads-dropdown-button-badge';
 export const HIDE_DOWNLOADS_DROPDOWN_BUTTON_BADGE = 'hide-downloads-dropdown-button-badge';
 export const REQUEST_DOWNLOADS_DROPDOWN_INFO = 'request-downloads-dropdown-info';
@@ -267,3 +269,6 @@ export const SESSION_ATTRIBUTES_MANIFEST_INVALIDATED = 'session-attributes-manif
 export const SESSION_ATTRIBUTES_RESEND_REQUESTED = 'session-attributes-resend-requested';
 export const SESSION_ATTRIBUTES_FIELD_UPDATED = 'session-attributes-field-updated';
 export const GET_SESSION_ATTRIBUTES = 'get-session-attributes';
+
+// Sidebar filter (mm-boosted): main process -> server view, list of channel names to hide
+export const SIDEBAR_FILTER_UPDATE = 'sidebar-filter-update';

@@ -4,12 +4,12 @@
 import type {WebContents} from 'electron';
 import {ipcMain, session} from 'electron';
 
-import {EMIT_CONFIGURATION} from 'common/communication';
+import {EMIT_CONFIGURATION, SIDEBAR_FILTER_UPDATE} from 'common/communication';
 import Config from 'common/config';
 import {COOKIE_NAME_AUTH_TOKEN} from 'common/constants';
 import {Logger} from 'common/log';
 import ServerManager from 'common/servers/serverManager';
-import {buildSidebarHideCSS, computeHiddenChannelNames, type SidebarChannel} from 'common/utils/sidebarFilter';
+import {computeHiddenChannelNames, sameNameSet, type SidebarChannel} from 'common/utils/sidebarFilter';
 import {getServerAPI} from 'main/server/serverAPI';
 
 const log = new Logger('SidebarFilter');
@@ -17,8 +17,8 @@ const log = new Logger('SidebarFilter');
 // How often the ranking is refreshed for views that are alive.
 const REFRESH_INTERVAL_MS = 2 * 60 * 1000;
 
-// Give the web app a moment to render the sidebar after dom-ready.
-const INITIAL_APPLY_DELAY_MS = 1500;
+// After a login, give the web app a moment to settle before asking for the channel list.
+const LOGIN_RETRY_DELAY_MS = 1500;
 
 // Upper bound on a single channel-list request.
 const FETCH_TIMEOUT_MS = 15 * 1000;
@@ -26,22 +26,33 @@ const FETCH_TIMEOUT_MS = 15 * 1000;
 type TrackedView = {
     serverId: string;
     webContents: WebContents;
-    cssKey?: string;
     applyTimeout?: NodeJS.Timeout;
     inFlight: boolean;
 
     // The last attempt could not get a channel list (typically: not logged in yet).
     needsRetry: boolean;
+
+    // The list the current document has been told to hide. Reset on every new document.
+    sent?: string[];
+
+    // The last list computed for this server. Reused right after a reload so the sidebar
+    // does not show everything until the next channel fetch returns.
+    known?: string[];
 };
 
 /**
  * Hides everything but the user's DMs/GMs and their N most recently active
- * channels in each server view, by injecting CSS into the server web app.
+ * channels in each server view.
  *
- * Runs entirely in the main process: it fetches the channel list through the
- * session cookies, computes a deny-list, and inserts a stylesheet. Nothing is
- * ever hidden that the API did not explicitly return, so a failed request or
- * an unknown server version degrades to "show everything".
+ * The main process fetches the channel list through the session cookies and
+ * computes a deny-list of channel names. It sends that list to the server
+ * view only when it differs from what the view already has. The view's
+ * preload script marks the matching sidebar entries, and one constant CSS
+ * rule hides marked entries (see common/utils/sidebarFilter and
+ * app/preload/externalAPI).
+ *
+ * Nothing is ever hidden that the API did not explicitly return, so a failed
+ * request or an unknown server version degrades to "show everything".
  */
 export class SidebarFilter {
     private views: Map<number, TrackedView>;
@@ -61,16 +72,22 @@ export class SidebarFilter {
         const tracked: TrackedView = {serverId, webContents, inFlight: false, needsRetry: false};
         this.views.set(webContents.id, tracked);
 
-        // CSS inserted with insertCSS survives in-page navigation but not a
-        // full load, so re-apply after every document is ready.
-        webContents.on('dom-ready', () => this.scheduleApply(tracked, INITIAL_APPLY_DELAY_MS));
+        // Every new document starts unfiltered. Give it the last known list at
+        // once, then check it against a fresh channel fetch.
+        webContents.on('dom-ready', () => {
+            tracked.sent = undefined;
+            if (tracked.known && Config.sidebarFilterEnabled) {
+                this.send(tracked, tracked.known);
+            }
+            this.scheduleApply(tracked, 0);
+        });
 
         // Logging in is an in-page navigation, so no dom-ready follows it. If the
         // last attempt had no channel list, try again instead of waiting for the
         // next refresh tick.
         webContents.on('did-navigate-in-page', () => {
             if (tracked.needsRetry) {
-                this.scheduleApply(tracked, INITIAL_APPLY_DELAY_MS);
+                this.scheduleApply(tracked, LOGIN_RETRY_DELAY_MS);
             }
         });
         webContents.once('destroyed', () => this.unregisterView(webContents.id));
@@ -109,13 +126,27 @@ export class SidebarFilter {
         tracked.applyTimeout = setTimeout(() => this.apply(tracked), delay);
     };
 
+    // Tells the view which channels to hide, unless it already has exactly that list.
+    private send = (tracked: TrackedView, hidden: string[]) => {
+        if (tracked.webContents.isDestroyed()) {
+            return;
+        }
+        if (tracked.sent && sameNameSet(tracked.sent, hidden)) {
+            return;
+        }
+        log.debug('send', {serverId: tracked.serverId, hidden: hidden.length});
+        tracked.webContents.send(SIDEBAR_FILTER_UPDATE, hidden);
+        tracked.sent = hidden;
+    };
+
     private apply = async (tracked: TrackedView) => {
         if (tracked.inFlight || tracked.webContents.isDestroyed()) {
             return;
         }
 
         if (!Config.sidebarFilterEnabled) {
-            await this.removeCSS(tracked);
+            tracked.known = undefined;
+            this.send(tracked, []);
             return;
         }
 
@@ -134,10 +165,13 @@ export class SidebarFilter {
         try {
             // Without a session cookie the request cannot succeed and getServerAPI
             // would leave us waiting for the timeout, so bail out early. The
-            // in-page navigation that follows a login triggers the retry.
+            // in-page navigation that follows a login triggers the retry. Whoever
+            // signs in next must not inherit the previous list, so show everything.
             const authCookies = await session.defaultSession.cookies.get({url: server.url.toString(), name: COOKIE_NAME_AUTH_TOKEN});
             if (!authCookies.length) {
                 tracked.needsRetry = true;
+                tracked.known = undefined;
+                this.send(tracked, []);
                 return;
             }
 
@@ -147,34 +181,14 @@ export class SidebarFilter {
                 return;
             }
             const hidden = computeHiddenChannelNames(channels, Config.sidebarChannelLimit);
-            const css = buildSidebarHideCSS(hidden);
             log.debug('apply', {serverId: tracked.serverId, total: channels.length, hidden: hidden.length});
-            await this.replaceCSS(tracked, css);
+            tracked.known = hidden;
+            this.send(tracked, hidden);
         } catch (err) {
             log.warn('Failed to apply sidebar filter', {serverId: tracked.serverId, err});
         } finally {
             tracked.inFlight = false;
         }
-    };
-
-    private replaceCSS = async (tracked: TrackedView, css: string) => {
-        if (tracked.webContents.isDestroyed()) {
-            return;
-        }
-        const previousKey = tracked.cssKey;
-        tracked.cssKey = css ? await tracked.webContents.insertCSS(css) : undefined;
-        if (previousKey && !tracked.webContents.isDestroyed()) {
-            await tracked.webContents.removeInsertedCSS(previousKey).catch(() => {});
-        }
-    };
-
-    private removeCSS = async (tracked: TrackedView) => {
-        if (!tracked.cssKey || tracked.webContents.isDestroyed()) {
-            return;
-        }
-        const key = tracked.cssKey;
-        tracked.cssKey = undefined;
-        await tracked.webContents.removeInsertedCSS(key).catch(() => {});
     };
 
     private fetchMyChannels = (serverURL: URL): Promise<SidebarChannel[] | undefined> => {

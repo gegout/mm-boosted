@@ -3,7 +3,13 @@
 
 'use strict';
 
-import {buildSidebarHideCSS, computeHiddenChannelNames} from 'common/utils/sidebarFilter';
+import {
+    SIDEBAR_HIDDEN_ATTRIBUTE,
+    computeHiddenChannelNames,
+    markSidebarChannels,
+    sameNameSet,
+    sanitizeHiddenNames,
+} from 'common/utils/sidebarFilter';
 
 const ch = (name, type, lastPostAt, extra = {}) => ({id: name, name, type, last_post_at: lastPostAt, ...extra});
 
@@ -50,20 +56,92 @@ describe('common/utils/sidebarFilter', () => {
         });
     });
 
-    describe('buildSidebarHideCSS', () => {
-        it('returns empty for no channels', () => {
-            expect(buildSidebarHideCSS([])).toBe('');
+    describe('sanitizeHiddenNames', () => {
+        it('keeps channel slugs and drops everything else', () => {
+            expect(sanitizeHiddenNames(['ok', 'also-ok_1', 'Not Ok', 5, null, 'bad)'])).toEqual(['ok', 'also-ok_1']);
         });
 
-        it('builds a hide rule per channel', () => {
-            const css = buildSidebarHideCSS(['abc', 'def-1']);
-            expect(css).toContain('.SidebarChannel:has(#sidebarItem_abc)');
-            expect(css).toContain('.SidebarChannel:has(#sidebarItem_def-1)');
-            expect(css).toContain('display: none !important');
+        it('returns an empty list for anything that is not an array', () => {
+            expect(sanitizeHiddenNames('abc')).toEqual([]);
+            expect(sanitizeHiddenNames(undefined)).toEqual([]);
+        });
+    });
+
+    describe('sameNameSet', () => {
+        it('ignores order', () => {
+            expect(sameNameSet(['a', 'b'], ['b', 'a'])).toBe(true);
         });
 
-        it('drops unsafe names', () => {
-            expect(buildSidebarHideCSS(['ok', 'not ok)'])).not.toContain('not ok');
+        it('detects a different set', () => {
+            expect(sameNameSet(['a', 'b'], ['a', 'c'])).toBe(false);
+            expect(sameNameSet(['a'], ['a', 'b'])).toBe(false);
+            expect(sameNameSet([], [])).toBe(true);
+        });
+    });
+
+    describe('markSidebarChannels', () => {
+        const makeSidebar = (entries) => {
+            const items = entries.map(({id, href, marked = false, noItem = false}) => {
+                const item = {
+                    marked,
+                    toggles: 0,
+                    hasAttribute: (name) => name === SIDEBAR_HIDDEN_ATTRIBUTE && item.marked,
+                    toggleAttribute: (name, force) => {
+                        item.marked = force;
+                        item.toggles++;
+                        return force;
+                    },
+                };
+                const link = {
+                    id,
+                    getAttribute: (name) => (name === 'href' ? href : null),
+                    closest: () => (noItem ? null : item),
+                };
+                return {item, link};
+            });
+            return {items, root: {querySelectorAll: () => items.map((entry) => entry.link)}};
+        };
+
+        it('marks hidden channels and leaves the others alone', () => {
+            const {items, root} = makeSidebar([
+                {id: 'sidebarItem_alpha', href: '/team/channels/alpha'},
+                {id: 'sidebarItem_beta', href: '/team/channels/beta'},
+            ]);
+            expect(markSidebarChannels(root, new Set(['beta']))).toBe(1);
+            expect(items[0].item.marked).toBe(false);
+            expect(items[1].item.marked).toBe(true);
+        });
+
+        it('unmarks a channel that is no longer hidden and touches nothing else', () => {
+            const {items, root} = makeSidebar([
+                {id: 'sidebarItem_alpha', href: '/team/channels/alpha', marked: true},
+                {id: 'sidebarItem_beta', href: '/team/channels/beta', marked: true},
+            ]);
+            expect(markSidebarChannels(root, new Set(['beta']))).toBe(1);
+            expect(items[0].item.marked).toBe(false);
+            expect(items[1].item.toggles).toBe(0);
+        });
+
+        it('does nothing when every entry is already right', () => {
+            const {root} = makeSidebar([
+                {id: 'sidebarItem_alpha', href: '/team/channels/alpha'},
+                {id: 'sidebarItem_beta', href: '/team/channels/beta', marked: true},
+            ]);
+            expect(markSidebarChannels(root, new Set(['beta']))).toBe(0);
+        });
+
+        it('never hides links that are not channels, even with a matching name', () => {
+            const {items, root} = makeSidebar([
+                {id: 'sidebarItem_threads', href: '/team/threads'},
+                {id: 'sidebarItem_abc__def', href: '/team/messages/@someone'},
+            ]);
+            expect(markSidebarChannels(root, new Set(['threads', 'abc__def']))).toBe(0);
+            expect(items[0].item.marked).toBe(false);
+        });
+
+        it('skips links outside a sidebar entry', () => {
+            const {root} = makeSidebar([{id: 'sidebarItem_alpha', href: '/team/channels/alpha', noItem: true}]);
+            expect(markSidebarChannels(root, new Set(['alpha']))).toBe(0);
         });
     });
 });
