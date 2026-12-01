@@ -19,7 +19,10 @@ function getMacVersions() {
 }
 
 const config = {
-    appId: 'Mattermost.Desktop',
+
+    // mm-boosted is a separate application from Mattermost Desktop: its own id, executable,
+    // data folder and URL scheme, so both can be installed and run side by side.
+    appId: 'io.github.gegout.mm-boosted',
     artifactName: '${version}/${name}-${version}-${os}-${arch}.${ext}',
     directories: {
         buildResources: 'src/assets',
@@ -59,9 +62,9 @@ const config = {
     ],
     protocols: [
         {
-            name: 'Mattermost',
+            name: 'mm-boosted',
             schemes: [
-                'mattermost',
+                'mm-boosted',
             ],
         },
     ],
@@ -69,7 +72,7 @@ const config = {
     afterPack: 'scripts/afterpack.js',
     deb: {
         artifactName: '${version}/${name}_${version}-1_${arch}.${ext}',
-        synopsis: 'Mattermost Desktop App',
+        synopsis: 'mm-boosted, a lighter Mattermost desktop client',
         depends: [
             'libnotify4',
             'libxtst6',
@@ -93,8 +96,8 @@ const config = {
             'rpm',
             'flatpak',
         ],
-        appId: 'com.Mattermost.Desktop',
-        executableName: 'com.Mattermost.Desktop',
+        appId: 'io.github.gegout.mm-boosted',
+        executableName: 'mm-boosted',
         desktop: {
             entry: {
                 StartupWMClass: pkg.desktopName,

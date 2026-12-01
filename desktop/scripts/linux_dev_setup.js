@@ -10,18 +10,18 @@ const SETUID_PERMISSIONS = '4755';
 // For linux dev, drop a desktop shortcut so deep linking works correctly
 if (process.platform === 'linux') {
     const xdgDir = path.resolve(process.env.HOME, '.local/share/applications');
-    if (fs.existsSync(xdgDir) && !fs.existsSync(path.resolve(xdgDir, 'mattermost-desktop-dev.desktop'))) {
+    if (fs.existsSync(xdgDir) && !fs.existsSync(path.resolve(xdgDir, 'mm-boosted-dev.desktop'))) {
         fs.writeFileSync(
-            path.resolve(xdgDir, 'mattermost-desktop-dev.desktop'),
+            path.resolve(xdgDir, 'mm-boosted-dev.desktop'),
             `[Desktop Entry]
-Name=Mattermost.Dev
+Name=mm-boosted.Dev
 Exec=${path.resolve(process.cwd(), 'node_modules/electron/dist/electron')} ${path.resolve(process.cwd(), 'dist')} %U
 Terminal=false
 Type=Application
 Icon=mattermost-desktop
-StartupWMClass=com.Mattermost.Desktop
-Comment=Mattermost
-MimeType=x-scheme-handler/mattermost-dev;
+StartupWMClass=mm-boosted
+Comment=mm-boosted
+MimeType=x-scheme-handler/mm-boosted-dev;
 Categories=contrib/net;
 `,
         );
@@ -30,13 +30,13 @@ Categories=contrib/net;
         if (!fs.existsSync(defaultsListPath)) {
             fs.writeFileSync(defaultsListPath, '[Default Applications]\n');
         }
-        fs.appendFileSync(defaultsListPath, 'x-scheme-handler/mattermost-dev=mattermost-desktop-dev.desktop\n');
+        fs.appendFileSync(defaultsListPath, 'x-scheme-handler/mm-boosted-dev=mm-boosted-dev.desktop\n');
 
         const mimeCachePath = path.resolve(xdgDir, 'mimeinfo.cache');
         if (!fs.existsSync(mimeCachePath)) {
             fs.writeFileSync(mimeCachePath, '[MIME Cache]\n');
         }
-        fs.appendFileSync(mimeCachePath, 'x-scheme-handler/mattermost-dev=mattermost-desktop-dev.desktop\n');
+        fs.appendFileSync(mimeCachePath, 'x-scheme-handler/mm-boosted-dev=mm-boosted-dev.desktop\n');
 
         console.log('NOTE: You may need to log in and out of your session to ensure that deep linking works correctly.');
     }

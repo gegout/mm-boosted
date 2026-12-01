@@ -34,7 +34,10 @@ const buildConfig: BuildConfig = {
     academyLink: DEFAULT_ACADEMY_LINK,
     upgradeLink: DEFAULT_UPGRADE_LINK,
     enableServerManagement: true,
-    enableUpdateNotifications: true,
+
+    // Off in this fork: the update feed below belongs to Mattermost Desktop, and its builds
+    // must never be offered as updates to mm-boosted.
+    enableUpdateNotifications: false,
     updateNotificationURL: 'https://releases.mattermost.com/desktop',
     macAppStoreUpdateURL: 'macappstore://apps.apple.com/us/app/mattermost-desktop/id1614666244',
     windowsStoreUpdateURL: 'ms-windows-store://pdp/?productid=XP8BR8MH3LPKLT',

@@ -7,7 +7,7 @@ tuned for someone who connects to a single server and wants a focused sidebar.
 
 - **Sidebar filter.** The channel sidebar shows only your direct and group messages,
   plus your N most recently active channels. N defaults to 15 and lives in
-  Settings → Servers. The filter can be switched off there too.
+  Settings → General. The filter can be switched off there too.
 - **Fewer processes at startup.** The server dropdown, downloads dropdown and downloads
   menu renderers are created on first use and freed a minute after close, instead of
   living from launch.
@@ -20,10 +20,27 @@ Full details, design choices and known limits are in
 [`desktop/FORK_NOTES.md`](desktop/FORK_NOTES.md). The analysis that led here is in
 [`EFFICIENCY_OPTIONS.md`](EFFICIENCY_OPTIONS.md).
 
+## A separate app from Mattermost Desktop
+
+mm-boosted installs and runs next to Mattermost Desktop without sharing anything with it:
+
+| | mm-boosted | Mattermost Desktop |
+| --- | --- | --- |
+| Settings and data (Linux) | `~/.config/mm-boosted` | `~/.config/Mattermost` |
+| Executable | `mm-boosted` | `com.Mattermost.Desktop` |
+| Application id | `io.github.gegout.mm-boosted` | `com.Mattermost.Desktop` |
+| Link scheme it registers | `mm-boosted://` | `mattermost://` |
+| Update checks | off | Mattermost release feed |
+
+Links that a Mattermost server generates with the `mattermost://` scheme keep opening in
+Mattermost Desktop when it is installed. Nothing is migrated from an existing Mattermost
+Desktop profile: add your server and sign in once in mm-boosted.
+
 ## Layout
 
 ```
 desktop/               The forked app (vendored from upstream commit cc650137a3db)
+bench/                 Benchmark harness (see bench/README.md)
 EFFICIENCY_OPTIONS.md  Audit of where the app spends RAM, startup time and build time
 ```
 

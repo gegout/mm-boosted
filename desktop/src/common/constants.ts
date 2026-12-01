@@ -19,7 +19,11 @@ export const UPDATE_DOWNLOAD_ITEM: Omit<DownloadedItem, 'filename' | 'state'> = 
 };
 
 export const MAILTO_PREFIX = 'mailto:';
-export const MATTERMOST_PROTOCOL = 'mattermost';
+
+// The deep-link scheme this app registers with the OS. Deliberately not `mattermost`, so
+// mm-boosted never takes over links meant for Mattermost Desktop when both are installed.
+export const MATTERMOST_PROTOCOL = 'mm-boosted';
+export const MATTERMOST_DEV_PROTOCOL = 'mm-boosted-dev';
 
 // Regular expressions
 export const REGEX_EMAIL = /[a-zA-Z0-9.!#$%&’*+/=?^_`{|}~-]+@[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*/; // based on W3C input type email regex

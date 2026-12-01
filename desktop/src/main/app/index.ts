@@ -3,6 +3,8 @@
 
 /* istanbul ignore file */
 
+// Must stay first: see earlyDataDir.ts.
+import './earlyDataDir';
 import {initialize} from './initialize';
 
 // TODO: Singletons, we need DI :D

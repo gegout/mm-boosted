@@ -18,7 +18,7 @@ The server web app's channel sidebar is trimmed to:
   "Most recent" means highest `last_post_at`.
 
 Everything else you are a member of is hidden. N defaults to **15** and is set in
-**Settings → Servers → "Number of recent channels to show"**. The whole filter can be
+**Settings → General → "Number of recent channels to show"**. The whole filter can be
 switched off with "Show only my direct messages and most recent channels".
 
 How it works (`src/app/views/sidebarFilter.ts`, `src/common/utils/sidebarFilter.ts`):
@@ -43,6 +43,25 @@ Design choices and limits:
   desktop badges are unchanged. A hidden channel with unreads stays hidden until it
   climbs back into the top N.
 - The web app's own "Unreads" filter and custom categories are not touched.
+
+### Separate application identity
+
+mm-boosted is its own application, not a build of Mattermost Desktop:
+
+- product name and data folder `mm-boosted` (`~/.config/mm-boosted` on Linux),
+- executable `mm-boosted`, application id `io.github.gegout.mm-boosted`,
+- deep-link scheme `mm-boosted://` (`mm-boosted-dev://` for development runs),
+- Windows AppUserModelID `Gegout.MMBoosted`,
+- update checks disabled, because the upstream feed offers Mattermost Desktop builds.
+
+Both apps can be installed and run at the same time. `--data-dir` is applied before any
+store resolves its file (`src/main/app/earlyDataDir.ts`); upstream applies it later, after
+some stores are already bound to the default folder.
+
+Not changed: the Windows registry and macOS managed-preferences keys that carry
+administrator policy are still the upstream ones, and the in-process
+`mattermost-desktop://` scheme that serves the app's own pages is internal and never
+registered with the system.
 
 ### Lazy dropdown renderers
 
