@@ -6,7 +6,7 @@
 import MainWindow from 'app/mainWindow/mainWindow';
 import ModalManager from 'app/mainWindow/modals/modalManager';
 import {UPDATE_SERVERS_DROPDOWN} from 'common/communication';
-import {TAB_BAR_HEIGHT, THREE_DOT_MENU_WIDTH, THREE_DOT_MENU_WIDTH_MAC, MENU_SHADOW_WIDTH} from 'common/utils/constants';
+import {TAB_BAR_HEIGHT, THREE_DOT_MENU_WIDTH, THREE_DOT_MENU_WIDTH_MAC, MENU_SHADOW_WIDTH, DROPDOWN_PREPARED_DESTROY_MS} from 'common/utils/constants';
 
 import {ServerDropdownView} from './serverDropdownView';
 
@@ -21,8 +21,11 @@ jest.mock('electron', () => ({
         webContents: {
             loadURL: jest.fn(),
             focus: jest.fn(),
+            close: jest.fn(),
+            isDestroyed: jest.fn(() => false),
         },
         setBounds: jest.fn(),
+        setBackgroundColor: jest.fn(),
     })),
     ipcMain: {
         on: jest.fn(),
@@ -33,6 +36,7 @@ jest.mock('electron', () => ({
 }));
 jest.mock('main/performanceMonitor', () => ({
     registerView: jest.fn(),
+    unregisterView: jest.fn(),
 }));
 jest.mock('main/themeManager', () => ({
     registerMainWindowView: jest.fn(),
@@ -100,6 +104,53 @@ describe('main/views/serverDropdownView', () => {
         expect(serverDropdownView.view.setBounds).toBeCalledWith(serverDropdownView.bounds);
         serverDropdownView.handleClose();
         expect(serverDropdownView.view.setBounds).toBeCalledWith({width: 0, height: 0, x: expect.any(Number), y: expect.any(Number)});
+    });
+
+    describe('handlePrepare', () => {
+        beforeEach(() => {
+            jest.useFakeTimers();
+        });
+
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        it('should create the renderer ahead of the click and keep it hidden', () => {
+            const serverDropdownView = new ServerDropdownView();
+            expect(serverDropdownView.view).toBeUndefined();
+            serverDropdownView.handlePrepare();
+            expect(serverDropdownView.view).toBeDefined();
+            expect(serverDropdownView.view.webContents.loadURL).toBeCalledWith('mattermost-desktop://renderer/dropdown.html');
+            expect(serverDropdownView.view.setBounds).toBeCalledWith({width: 0, height: 0, x: expect.any(Number), y: expect.any(Number)});
+            expect(serverDropdownView.isOpen).toBe(false);
+        });
+
+        it('should free a prepared renderer that is never opened', () => {
+            const serverDropdownView = new ServerDropdownView();
+            serverDropdownView.handlePrepare();
+            jest.advanceTimersByTime(DROPDOWN_PREPARED_DESTROY_MS + 1);
+            expect(serverDropdownView.view).toBeUndefined();
+        });
+
+        it('should keep a prepared renderer once the dropdown is opened', () => {
+            const serverDropdownView = new ServerDropdownView();
+            serverDropdownView.handlePrepare();
+            const view = serverDropdownView.view;
+            view.webContents.send = jest.fn();
+            view.webContents.isDestroyed = jest.fn(() => false);
+            serverDropdownView.handleOpen();
+            jest.advanceTimersByTime(DROPDOWN_PREPARED_DESTROY_MS + 1);
+            expect(serverDropdownView.view).toBe(view);
+        });
+
+        it('should not create a second renderer when one exists', () => {
+            const serverDropdownView = new ServerDropdownView();
+            serverDropdownView.handlePrepare();
+            const view = serverDropdownView.view;
+            view.webContents.isDestroyed = jest.fn(() => false);
+            serverDropdownView.handlePrepare();
+            expect(serverDropdownView.view).toBe(view);
+        });
     });
 
     it('should send the current modal state to the dropdown when opened', () => {

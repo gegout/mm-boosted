@@ -36,6 +36,14 @@ const DownloadsDropdownButton: React.FC<Props> = ({isDownloadsDropdownOpen, show
         }
     };
 
+    // The dropdown's renderer is created on demand. Start creating it when the
+    // pointer or keyboard focus reaches the button, so it is ready by the click.
+    const prepareDropdown = () => {
+        if (!isDownloadsDropdownOpen) {
+            window.desktop.prepareDownloadsDropdown();
+        }
+    };
+
     return (
         <button
             ref={buttonRef}
@@ -43,6 +51,8 @@ const DownloadsDropdownButton: React.FC<Props> = ({isDownloadsDropdownOpen, show
                 isDownloadsDropdownOpen,
             })}
             onClick={handleToggleButton}
+            onMouseEnter={prepareDropdown}
+            onFocus={prepareDropdown}
             onDoubleClick={(event) => {
                 event.stopPropagation();
             }}

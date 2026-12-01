@@ -11,6 +11,7 @@ import {
     EMIT_CONFIGURATION,
     MODAL_OPEN,
     OPEN_DOWNLOADS_DROPDOWN,
+    PREPARE_DOWNLOADS_DROPDOWN,
     RECEIVE_DOWNLOADS_DROPDOWN_SIZE,
     REQUEST_CLEAR_DOWNLOADS_DROPDOWN,
     REQUEST_DOWNLOADS_DROPDOWN_INFO,
@@ -21,7 +22,7 @@ import {
     MAIN_WINDOW_RESIZED,
 } from 'common/communication';
 import {Logger} from 'common/log';
-import {TAB_BAR_HEIGHT, DOWNLOADS_DROPDOWN_WIDTH, DOWNLOADS_DROPDOWN_HEIGHT, DOWNLOADS_DROPDOWN_FULL_WIDTH, DROPDOWN_IDLE_DESTROY_MS} from 'common/utils/constants';
+import {TAB_BAR_HEIGHT, DOWNLOADS_DROPDOWN_WIDTH, DOWNLOADS_DROPDOWN_HEIGHT, DOWNLOADS_DROPDOWN_FULL_WIDTH, DROPDOWN_IDLE_DESTROY_MS, DROPDOWN_PREPARED_DESTROY_MS} from 'common/utils/constants';
 import downloadsManager from 'main/downloadsManager';
 import performanceMonitor from 'main/performanceMonitor';
 import ThemeManager from 'main/themeManager';
@@ -42,6 +43,7 @@ export class DownloadsDropdownView {
         MainWindow.on(MAIN_WINDOW_CREATED, this.init);
         MainWindow.on(MAIN_WINDOW_RESIZED, this.updateWindowBounds);
         ipcMain.on(OPEN_DOWNLOADS_DROPDOWN, this.handleOpen);
+        ipcMain.on(PREPARE_DOWNLOADS_DROPDOWN, this.handlePrepare);
         ipcMain.on(CLOSE_DOWNLOADS_DROPDOWN, this.handleClose);
         ipcMain.on(EMIT_CONFIGURATION, this.updateDownloadsDropdown);
         ipcMain.on(REQUEST_DOWNLOADS_DROPDOWN_INFO, this.updateDownloadsDropdown);
@@ -79,10 +81,24 @@ export class DownloadsDropdownView {
         return this.view;
     };
 
-    private scheduleDestroy = () => {
+    private scheduleDestroy = (delay = DROPDOWN_IDLE_DESTROY_MS) => {
         this.cancelDestroy();
-        this.destroyTimeout = setTimeout(this.destroyView, DROPDOWN_IDLE_DESTROY_MS);
+        this.destroyTimeout = setTimeout(this.destroyView, delay);
         this.destroyTimeout.unref?.();
+    };
+
+    /**
+     * The pointer or keyboard focus reached the downloads button. Create the
+     * renderer now so the page is loaded by the time the button is pressed.
+     * If the button is never pressed, the renderer is freed shortly after.
+     */
+    private handlePrepare = () => {
+        if (downloadsManager.getIsOpen() || (this.view && !this.view.webContents.isDestroyed?.()) || !this.windowBounds) {
+            return;
+        }
+        log.debug('handlePrepare');
+        this.ensureView();
+        this.scheduleDestroy(DROPDOWN_PREPARED_DESTROY_MS);
     };
 
     private cancelDestroy = () => {

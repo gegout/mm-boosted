@@ -38,6 +38,14 @@ const ServerDropdownButton: React.FC<Props> = (props: Props) => {
         }
     };
 
+    // The dropdown's renderer is created on demand. Start creating it when the
+    // pointer or keyboard focus reaches the button, so it is ready by the click.
+    const prepareDropdown = () => {
+        if (!isMenuOpen && !isDisabled) {
+            window.desktop.prepareServersDropdown();
+        }
+    };
+
     let badgeDiv: React.ReactNode;
     if (hasPendingModals) {
         badgeDiv = (
@@ -75,6 +83,8 @@ const ServerDropdownButton: React.FC<Props> = (props: Props) => {
                 isMenuOpen,
             })}
             onClick={handleToggleButton}
+            onMouseEnter={prepareDropdown}
+            onFocus={prepareDropdown}
             onDoubleClick={(event) => {
                 event.stopPropagation();
             }}

@@ -11,6 +11,7 @@ import {
     CLOSE_SERVERS_DROPDOWN,
     EMIT_CONFIGURATION,
     OPEN_SERVERS_DROPDOWN,
+    PREPARE_SERVERS_DROPDOWN,
     UPDATE_SERVERS_DROPDOWN,
     REQUEST_SERVERS_DROPDOWN_INFO,
     RECEIVE_DROPDOWN_MENU_SIZE,
@@ -28,7 +29,7 @@ import {
 import Config from 'common/config';
 import {Logger} from 'common/log';
 import ServerManager from 'common/servers/serverManager';
-import {TAB_BAR_HEIGHT, THREE_DOT_MENU_WIDTH, THREE_DOT_MENU_WIDTH_MAC, MENU_SHADOW_WIDTH, DROPDOWN_IDLE_DESTROY_MS} from 'common/utils/constants';
+import {TAB_BAR_HEIGHT, THREE_DOT_MENU_WIDTH, THREE_DOT_MENU_WIDTH_MAC, MENU_SHADOW_WIDTH, DROPDOWN_IDLE_DESTROY_MS, DROPDOWN_PREPARED_DESTROY_MS} from 'common/utils/constants';
 import {ipcValidate} from 'common/Validator';
 import performanceMonitor from 'main/performanceMonitor';
 import ThemeManager from 'main/themeManager';
@@ -59,6 +60,7 @@ export class ServerDropdownView {
         MainWindow.on(MAIN_WINDOW_RESIZED, this.updateWindowBounds);
 
         ipcMain.on(OPEN_SERVERS_DROPDOWN, ipcValidate(this.handleOpen, [Joi.number().integer().min(0)]));
+        ipcMain.on(PREPARE_SERVERS_DROPDOWN, this.handlePrepare);
         ipcMain.on(CLOSE_SERVERS_DROPDOWN, this.handleClose);
         ipcMain.on(RECEIVE_DROPDOWN_MENU_SIZE, this.handleReceivedMenuSize);
         ipcMain.on(SWITCH_SERVER, this.handleSwitchServer);
@@ -109,10 +111,24 @@ export class ServerDropdownView {
         return this.view;
     };
 
-    private scheduleDestroy = () => {
+    private scheduleDestroy = (delay = DROPDOWN_IDLE_DESTROY_MS) => {
         this.cancelDestroy();
-        this.destroyTimeout = setTimeout(this.destroyView, DROPDOWN_IDLE_DESTROY_MS);
+        this.destroyTimeout = setTimeout(this.destroyView, delay);
         this.destroyTimeout.unref?.();
+    };
+
+    /**
+     * The pointer or keyboard focus reached the dropdown button. Create the
+     * renderer now so the page is loaded by the time the button is pressed.
+     * If the button is never pressed, the renderer is freed shortly after.
+     */
+    private handlePrepare = () => {
+        if (this.isOpen || (this.view && !this.view.webContents.isDestroyed?.())) {
+            return;
+        }
+        log.debug('handlePrepare');
+        this.ensureView();
+        this.scheduleDestroy(DROPDOWN_PREPARED_DESTROY_MS);
     };
 
     private cancelDestroy = () => {

@@ -32,6 +32,7 @@ declare global {
             openAppMenu: (buttonX: number) => void;
             closeServersDropdown: () => void;
             openServersDropdown: (buttonX: number) => void;
+            prepareServersDropdown: () => void;
             switchTab: (viewId: string) => void;
             closeTab: (viewId: string) => void;
             exitFullScreen: () => void;
@@ -49,6 +50,7 @@ declare global {
             closeDownloadsDropdown: () => void;
             closeDownloadsDropdownMenu: () => void;
             openDownloadsDropdown: () => void;
+            prepareDownloadsDropdown: () => void;
             goBack: () => void;
             checkForUpdates: () => void;
             updateConfiguration: (saveQueueItems: SaveQueueItem[]) => void;
