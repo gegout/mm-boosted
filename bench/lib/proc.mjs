@@ -169,7 +169,9 @@ export function sampleTree(rootPid, marker, {memory = true} = {}) {
             pid: st.pid,
             ppid: st.ppid,
             start: st.starttime,
-            role: roleOf(args),
+            // Only the launched pid is the main process; anything else without a Chromium
+            // --type (short-lived helpers the app spawns) is reported under its own name.
+            role: roleOf(args) === 'main' && st.pid !== rootPid ? 'helper:' + st.comm : roleOf(args),
             clientId: Number(/--renderer-client-id=(\d+)/.exec((args || []).join(' '))?.[1] || 0) || undefined,
             cpuTicks: st.utime + st.stime,
         };

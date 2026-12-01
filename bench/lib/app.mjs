@@ -212,12 +212,18 @@ export class App {
         Object.assign(this, opts);
     }
 
+    // The marker ends with a separator so that one run directory can never match another whose
+    // name merely starts the same way (runs/idle-fork0 vs runs/idle-fork0b).
+    get marker() {
+        return this.runDir + path.sep;
+    }
+
     tree() {
-        return listTree(this.pid, this.runDir);
+        return listTree(this.pid, this.marker);
     }
 
     sampler(opts) {
-        return new Sampler(this.pid, this.runDir, opts);
+        return new Sampler(this.pid, this.marker, opts);
     }
 
     async connect(timeoutMs = 30000) {
@@ -306,8 +312,9 @@ export class App {
     }
 }
 
-// Processes left over from an interrupted harness run. They are recognised by the private
-// XDG_CONFIG_HOME the harness gave them, so nothing else on the machine can match.
+// Processes left over from an interrupted harness run. An app is recognised by its executable
+// living under BENCH_HOME (every variant is built there), helpers by the private
+// XDG_CONFIG_HOME the harness gave them. Nothing else on the machine can match either test.
 export function killStale() {
     const killed = [];
     const root = fs.realpathSync(BENCH_HOME) + path.sep;
@@ -315,14 +322,17 @@ export function killStale() {
         if (!/^\d+$/.test(d) || Number(d) === process.pid) {
             continue;
         }
-        let env;
+        let mine = false;
         try {
-            env = fs.readFileSync(`/proc/${d}/environ`, 'utf8');
-        } catch {
-            continue;
+            mine = fs.readlinkSync(`/proc/${d}/exe`).startsWith(root);
+        } catch { /* not ours to read */ }
+        if (!mine) {
+            try {
+                const m = /(?:^|\0)XDG_CONFIG_HOME=([^\0]+)/.exec(fs.readFileSync(`/proc/${d}/environ`, 'utf8'));
+                mine = !!m && m[1].startsWith(root);
+            } catch { /* not ours to read */ }
         }
-        const m = /(?:^|\0)XDG_CONFIG_HOME=([^\0]+)/.exec(env);
-        if (m && m[1].startsWith(root)) {
+        if (mine) {
             try {
                 process.kill(Number(d), 'SIGKILL');
                 killed.push(Number(d));
@@ -332,15 +342,35 @@ export function killStale() {
     return killed;
 }
 
+// Only one measuring harness at a time: a second one would stop the first one's apps.
+export function acquireLock() {
+    const file = path.join(BENCH_HOME, 'harness.lock');
+    const pid = Number(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : 0);
+    if (pid && pid !== process.pid && fs.existsSync(`/proc/${pid}`)) {
+        return false;
+    }
+    fs.writeFileSync(file, String(process.pid));
+    return true;
+}
+
 function portFree(port) {
     return !shTry('ss', ['-ltnH', `sport = :${port}`]).out.trim();
 }
 
 let portSeq = 0;
+// BENCH_SLOT moves a whole side run (compositor, bus, ports) away from a measurement in progress.
+const SLOT_BASE = Number(process.env.BENCH_SLOT || 0);
+
 export async function launch({variant, runDir, slot = 0, mode = 'packaged', debug = true, extraArgs = [], display = 'weston', label = ''}) {
     const v = variants()[variant];
     if (!v) {
         throw new Error('unknown variant ' + variant);
+    }
+    slot += SLOT_BASE;
+    if (v.config) {
+        // A variant may be the same build with different settings (e.g. a feature switched off).
+        const file = path.join(runDir, 'config/app/config.json');
+        writeJSON(file, {...readJSON(file, {}), ...v.config});
     }
     assertIsolated(runDir);
     let port = 9400 + (slot * 20) + (portSeq++ % 10);

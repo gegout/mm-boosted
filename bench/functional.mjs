@@ -13,7 +13,7 @@ const runDir = (name) => path.join(BENCH_HOME, 'runs', name);
 const record = (phase, scenario, obj) => appendLine(path.join(RAW, phase, scenario + '.jsonl'), {...obj, at: new Date().toISOString()});
 const mib = (kib) => Math.round((kib / 1024) * 10) / 10;
 const snap = (app) => {
-    const t = totals(sampleTree(app.pid, app.runDir));
+    const t = totals(sampleTree(app.pid, app.marker));
     return {n: t.n, renderers: t.renderers, pssMiB: mib(t.pss), ussMiB: mib(t.uss)};
 };
 

@@ -8,7 +8,8 @@ import {waitReady, quit, serverTarget, SHELL, createWarmProfile, kindFor} from '
 import {Ops, mmfx, mmfxAsync, restoreServer, linkBytes} from './lib/ops.mjs';
 import {sampleTree, totals, CLK_TCK} from './lib/proc.mjs';
 
-export const SNAPSHOT = {'mm-mock': 'busy-v3', 'mm-mock2': 'second-v1'};
+// mm-exp (attribution side runs) has no snapshot: those runs do not need identical server state.
+export const SNAPSHOT = {'mm-mock': 'busy-v3', 'mm-mock2': 'second-v1', 'mm-exp': null};
 // Predeclared rule: a run is invalid (and repeated) if the host was this busy on average,
 // if the app talked to anything but the mock servers, or if a foreground window was not visible.
 export const HOST_BUSY_LIMIT = 0.35;
@@ -25,7 +26,9 @@ export async function restoreAll(fixture) {
     for (const s of FIXTURES[fixture].servers) {
         if (!seen.has(s.container)) {
             seen.add(s.container);
-            await restoreServer(s.container, SNAPSHOT[s.container], s.url);
+            if (SNAPSHOT[s.container]) {
+                await restoreServer(s.container, SNAPSHOT[s.container], s.url);
+            }
         }
     }
 }
@@ -41,7 +44,7 @@ export async function ensureWarm(fixture, variantNames, mode = 'packaged') {
 }
 
 function procSummary(app) {
-    const s = sampleTree(app.pid, app.runDir);
+    const s = sampleTree(app.pid, app.marker);
     const t = totals(s);
     return {
         n: t.n, renderers: t.renderers, pssMiB: mib(t.pss), ussMiB: mib(t.uss), rssMiB: mib(t.rss), drmMiB: mib(t.drm), swapMiB: mib(t.swapPss),
@@ -51,7 +54,7 @@ function procSummary(app) {
 }
 
 function ioTotals(app) {
-    const s = sampleTree(app.pid, app.runDir);
+    const s = sampleTree(app.pid, app.marker);
     const o = {readBytes: 0, writeBytes: 0, rchar: 0, wchar: 0};
     for (const p of s.procs) {
         for (const k of Object.keys(o)) {
@@ -322,7 +325,7 @@ export async function idleSession({phase, variantNames, fixture = 'busy', sessio
     }
     const out = {key, session, kind, mode, variants: variantNames, windows: [], loadavg0: loadavg()};
     const vis = async () => forAll(apps, async (a) => (await new Ops(a, server).visibility()).server);
-    const roles = () => apps.map((a) => Object.fromEntries(Object.entries(totals(sampleTree(a.pid, a.runDir)).byRole).map(([k, v]) => [k, v.n])));
+    const roles = () => apps.map((a) => Object.fromEntries(Object.entries(totals(sampleTree(a.pid, a.marker)).byRole).map(([k, v]) => [k, v.n])));
     const westonCpu = () => apps.map((a) => {
         try {
             const f = fs.readFileSync(`/proc/${a.westonPid}/stat`, 'utf8').split(') ')[1].split(' ');
@@ -404,6 +407,8 @@ export async function idleSession({phase, variantNames, fixture = 'busy', sessio
     for (const a of apps) {
         a.smp.stop();
     }
+    // Compact whole-session series (10 s grid) so drifts and steps can be examined afterwards.
+    out.series = apps.map((a) => ({variant: a.variant, readyMs: Math.round(a.ready.composerUsable), t0: Math.round(a.t0), points: a.smp.timeline.filter((e) => e.pss !== undefined).map((e) => [Math.round((e.t - a.t0) / 1000), Math.round(e.pss / 1024), Math.round(e.uss / 1024), e.cpuTicks, e.n])}));
     out.quit = await forAll(apps, (a) => quit(a));
     out.valid = !out.error && !out.routing?.some((r) => r.length);
     record(phase, scenario, out);
@@ -486,14 +491,29 @@ export async function dropdown({phase, variantNames, fixture = 'busy', sessions 
                     dd.firstOpen = await openDl();
                     dd.contents = await cdp.value('renderer/downloadsDropdown.html', `({files: [...document.querySelectorAll('.DownloadsDropdown__File__Body__Details__Filename')].map((x) => x.innerText), focus: document.hasFocus()})`);
                     dd.open = await snap();
-                    // Item menu (three-dot button inside the dropdown).
-                    const mpos = await cdp.value('renderer/downloadsDropdown.html', `(() => { const f = document.querySelector('.DownloadsDropdown__File'); f.dispatchEvent(new MouseEvent('mouseenter', {bubbles: true})); f.dispatchEvent(new MouseEvent('mouseover', {bubbles: true})); const b = document.querySelector('.DownloadsDropdown__File__Body__ThreeDotButton'); if (!b) return null; const r = b.getBoundingClientRect(); return {x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2)}; })()`);
+                    // Item menu (three-dot button inside the dropdown): hover the row, then click the button.
+                    const DD = 'renderer/downloadsDropdown.html';
+                    const MENU = 'renderer/downloadsDropdownMenu.html';
+                    const menuShown = `innerWidth > 20 && innerHeight > 20 && document.body.innerText.trim().length > 0`;
+                    const row = await cdp.value(DD, `(() => { const r = document.querySelector('.DownloadsDropdown__File').getBoundingClientRect(); return {x: Math.round(r.left + r.width / 3), y: Math.round(r.top + r.height / 2)}; })()`);
+                    const ddSession = await cdp.sessionFor(DD);
+                    await cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: row.x, y: row.y}, ddSession);
+                    await sleep(200);
+                    const mpos = await cdp.value(DD, `(() => { const b = document.querySelector('.DownloadsDropdown__File__Body__ThreeDotButton'); if (!b) return null; const r = b.getBoundingClientRect(); return {x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2), cls: b.className}; })()`);
                     if (mpos) {
-                        const t0 = now();
-                        await cdp.click('renderer/downloadsDropdown.html', mpos.x, mpos.y);
-                        const r = await cdp.waitFor('renderer/downloadsDropdownMenu.html', `innerWidth > 20 && innerHeight > 20 && document.body.innerText.trim().length > 0`, {timeoutMs: 15000, pollMs: 10});
+                        let t0 = now();
+                        await cdp.click(DD, mpos.x, mpos.y);
+                        let r = await cdp.waitFor(MENU, menuShown, {timeoutMs: 3000, pollMs: 10});
+                        dd.menuVia = 'pointer';
+                        if (r.timeout) {
+                            // Fall back to activating the control directly.
+                            t0 = now();
+                            await cdp.eval(DD, `document.querySelector('.DownloadsDropdown__File__Body__ThreeDotButton').click()`);
+                            r = await cdp.waitFor(MENU, menuShown, {timeoutMs: 8000, pollMs: 10});
+                            dd.menuVia = 'activate';
+                        }
                         dd.menuFirstOpen = {ms: r.t - t0, ok: !r.timeout};
-                        dd.menuContents = await cdp.value('renderer/downloadsDropdownMenu.html', `document.body.innerText.trim().split('\\n').slice(0, 6)`);
+                        dd.menuContents = await cdp.value(MENU, `document.body.innerText.trim().split('\\n').slice(0, 6)`);
                         dd.menuOpen = await snap();
                     }
                     await cdp.eval(SHELL, `(window.desktop.closeDownloadsDropdownMenu(), window.desktop.closeDownloadsDropdown())`);

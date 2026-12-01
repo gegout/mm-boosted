@@ -1,17 +1,62 @@
 {
   "light": {
     "description": "Existing light fixture: one team, four users, 27 channels, three DMs, one message per channel.",
-    "servers": [{"name": "Mock", "url": "http://10.106.248.197:8065/", "container": "mm-mock", "user": "tester", "team": "mock", "home": "town-square"}]
+    "servers": [
+      {
+        "name": "Mock",
+        "url": "http://10.106.248.197:8065/",
+        "container": "mm-mock",
+        "user": "tester",
+        "team": "mock",
+        "home": "town-square"
+      }
+    ]
   },
   "busy": {
     "description": "Busy single server: 100 users, 250 joined channels, 30 DMs, ~50,000 messages, unread mentions, threads, images.",
-    "servers": [{"name": "Busy", "url": "http://10.106.248.197:8065/", "container": "mm-mock", "user": "busy", "team": "busy", "home": "bc-167"}]
+    "servers": [
+      {
+        "name": "Busy",
+        "url": "http://10.106.248.197:8065/",
+        "container": "mm-mock",
+        "user": "busy",
+        "team": "busy",
+        "home": "bc-167"
+      }
+    ]
   },
   "two": {
     "description": "Two distinct servers: the light fixture plus a separately installed second server.",
     "servers": [
-      {"name": "Mock", "url": "http://10.106.248.197:8065/", "container": "mm-mock", "user": "tester", "team": "mock", "home": "town-square"},
-      {"name": "Second", "url": "http://10.106.248.241:8065/", "container": "mm-mock2", "user": "tester2", "team": "second", "home": "town-square"}
+      {
+        "name": "Mock",
+        "url": "http://10.106.248.197:8065/",
+        "container": "mm-mock",
+        "user": "tester",
+        "team": "mock",
+        "home": "town-square"
+      },
+      {
+        "name": "Second",
+        "url": "http://10.106.248.241:8065/",
+        "container": "mm-mock2",
+        "user": "tester2",
+        "team": "second",
+        "home": "town-square"
+      }
+    ]
+  },
+  "exp": {
+    "description": "Copy of the busy fixture on a separate container, for instrumented attribution runs that must not disturb a running measurement.",
+    "servers": [
+      {
+        "name": "Busy",
+        "url": "http://10.106.248.104:8065/",
+        "container": "mm-exp",
+        "user": "busy",
+        "team": "busy",
+        "home": "bc-167"
+      }
     ]
   }
 }

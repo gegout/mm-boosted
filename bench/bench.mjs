@@ -12,7 +12,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {BENCH_HOME, RESULTS, REPO, sh, shTry, writeJSON, readJSON, loadavg, sleep} from './lib/util.mjs';
-import {FIXTURES, variants, stopWeston, killStale} from './lib/app.mjs';
+import {FIXTURES, variants, stopWeston, killStale, acquireLock} from './lib/app.mjs';
 import * as S from './scenarios.mjs';
 import {mmfx} from './lib/ops.mjs';
 
@@ -154,10 +154,15 @@ const SUITES = {
 };
 
 const main = async () => {
-    const stale = killStale();
-    if (stale.length) {
-        log('stopped', stale.length, 'leftover harness processes');
-        await sleep(1500);
+    if (['run', 'suite', 'profiles'].includes(cmd) && !opt('parallel', false)) {
+        if (!acquireLock()) {
+            throw new Error('another harness run is active (see harness.lock); pass --parallel only for an instrumented side run');
+        }
+        const stale = killStale();
+        if (stale.length) {
+            log('stopped', stale.length, 'leftover harness processes');
+            await sleep(1500);
+        }
     }
     if (cmd === 'env') {
         await env();
