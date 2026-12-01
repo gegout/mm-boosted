@@ -205,7 +205,13 @@ function idle(phase, scenario = 'idle') {
                     const xa = get(a, f);
                     const xb = get(b, f);
                     const diffs = xa.map((x, i) => xb[i] - x);
-                    (w.compare[`${b} vs ${a}`] ||= {})[m] = {n: diffs.length, meanDiff: r2(mean(diffs)), minDiff: r2(Math.min(...diffs)), maxDiff: r2(Math.max(...diffs)), relPct: r2((mean(diffs) / mean(xa)) * 100)};
+                    const c = {n: diffs.length, meanDiff: r2(mean(diffs)), minDiff: r2(Math.min(...diffs)), maxDiff: r2(Math.max(...diffs)), relPct: r2((mean(diffs) / mean(xa)) * 100)};
+                    if (diffs.length >= 3) {
+                        const pd = pairedDiff(xa, xb, {stat: mean});
+                        c.ci = pd.ci.map(r2);
+                        c.relCIPct = pd.relCI.map((x) => r2(x * 100));
+                    }
+                    (w.compare[`${b} vs ${a}`] ||= {})[m] = c;
                 }
             }
             for (const v of variants) {
@@ -225,6 +231,24 @@ function idle(phase, scenario = 'idle') {
         o.restore = rs.map((r) => r.restore).filter(Boolean);
         o.cleanQuits = rs.map((r) => r.quit.map((q) => q.clean));
         out[kind] = o;
+    }
+    return out;
+}
+
+// One app alone, nothing else of the harness running: absolute idle values per variant.
+function idleSolo(phase) {
+    const rows = valid(phase, 'idle-solo');
+    if (!rows.length) {
+        return null;
+    }
+    const out = {};
+    for (const r of rows) {
+        const w = r.windows.find((x) => x.name === 'quiet');
+        const p = w?.perVariant[0];
+        if (!p) {
+            continue;
+        }
+        (out[p.variant] ||= []).push({cpuPct: r2(p.cpuPct), pssMiB: r1(p.pssMiB), ussMiB: r1(p.ussMiB), rssMiB: r1(p.rssMiB), graphicsMiB: r1(p.drmMiB), processes: p.procsMax, renderers: p.renderers, cpuByRolePct: p.cpuByRolePct, hostBusyPct: r1(w.hostBusy * 100), visible: `${p.visBefore}>${p.visAfter}`});
     }
     return out;
 }
@@ -350,7 +374,7 @@ export async function summarize() {
         if (phase === 'dev') {
             continue;
         }
-        const out = {phase, generatedAt: new Date().toISOString(), startup: startup(phase), interact: interact(phase), interact2: interact2(phase), idle: idle(phase), dropdown: dropdown(phase), two: two(phase), functional: functional(phase), soak: soak(phase), smoke: smoke(phase)};
+        const out = {phase, generatedAt: new Date().toISOString(), startup: startup(phase), interact: interact(phase), interact2: interact2(phase), idle: idle(phase), idleQuiet: idle(phase, 'idle-quiet'), idleSolo: idleSolo(phase), dropdown: dropdown(phase), two: two(phase), functional: functional(phase), soak: soak(phase), smoke: smoke(phase)};
         for (const k of Object.keys(out)) {
             if (out[k] === null) {
                 delete out[k];
@@ -361,4 +385,4 @@ export async function summarize() {
     }
 }
 
-export {startup, interact, interact2, idle, dropdown, two, functional, soak, smoke};
+export {startup, interact, interact2, idle, idleSolo, dropdown, two, functional, soak, smoke};

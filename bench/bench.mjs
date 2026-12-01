@@ -3,8 +3,8 @@
 //
 //   node bench/bench.mjs env                         record host, toolchain and build facts
 //   node bench/bench.mjs fixture                     verify fixtures and print counts
-//   node bench/bench.mjs run <scenario> [options]    startup | interact | interact2 | idle | idle-bg | dropdown | soak | functional | two | smoke
-//   node bench/bench.mjs suite <name> [options]      baseline | final (ordered, resumable)
+//   node bench/bench.mjs run <scenario> [options]    startup | interact | interact2 | idle | idle-quiet | idle-solo | idle-bg | dropdown | soak | functional | two | smoke
+//   node bench/bench.mjs suite <name> [options]      baseline | final | repeat (ordered, resumable)
 //   node bench/bench.mjs profiles                    sign in the base profiles (once, after seeding)
 //   node bench/bench.mjs report                      rebuild bench/results/*.json summaries
 //
@@ -104,6 +104,23 @@ async function run(scenario, o = {}) {
         }
         return null;
     }
+    case 'idle-solo': {
+        // One app alone on the machine's compositor and no other instance running: absolute values.
+        const n = Number(o.sessions || opt('sessions', 1));
+        for (let i = 0; i < n; i++) {
+            for (const v of variantNames) {
+                await S.idleSession({phase, variantNames: [v], fixture: fx, session: `${v}-${i}`, kind: 'fg', quietOnly: true, scenario: 'idle-solo', windowS: Number(o.window || opt('window', quick ? 60 : 600)), settleS: quick ? 20 : 120});
+            }
+        }
+        return null;
+    }
+    case 'idle-quiet': {
+        const n = Number(o.sessions || opt('sessions', quick ? 1 : 3));
+        for (let i = 0; i < n; i++) {
+            await S.idleSession({phase, variantNames, fixture: fx, session: i, kind: 'fg', quietOnly: true, scenario: 'idle-quiet', windowS: Number(o.window || opt('window', quick ? 60 : 600)), settleS: quick ? 20 : 120});
+        }
+        return null;
+    }
     case 'dropdown':
         return S.dropdown({phase, variantNames, fixture: fx, sessions: Number(o.sessions || opt('sessions', quick ? 1 : 2))});
     case 'soak':
@@ -118,7 +135,7 @@ async function run(scenario, o = {}) {
     }
     case 'smoke': {
         const F = await import('./functional.mjs');
-        return F.smoke({phase, variantNames, fixture: fx});
+        return F.smoke({phase, variantNames, fixture: fx, desktopVariants: o.desktopVariants || (opt('desktop', '') ? list('desktop', '') : null)});
     }
     default:
         throw new Error('unknown scenario ' + scenario);
@@ -142,16 +159,32 @@ const SUITES = {
         await run('idle-bg', aa);
         await run('soak', aa);
     },
+    // The combined run: upstream, the frozen starting fork, an independent copy of it (the
+    // baseline against itself) and the final candidate, all under the same conditions. Every
+    // variant runs from its own copy of the binaries, so no two running apps share an executable.
     final: async () => {
-        const o = {phase: opt('phase', 'final'), variants: list('variants', 'upstream,fork0,final'), fork: list('fork', 'fork0,final')};
-        await run('startup', o);
-        await run('interact', o);
-        await run('dropdown', o);
-        await run('two', o);
-        await run('functional', o);
-        await run('idle', o);
-        await run('idle-bg', o);
-        await run('soak', o);
+        const phase = opt('phase', 'final');
+        const all4 = {phase, variants: list('variants', 'upstream,fork0,fork0b,final'), fork: list('fork', 'fork0,fork0b,final')};
+        const three = {phase, variants: all4.variants.filter((v) => v !== 'fork0b'), fork: all4.fork.filter((v) => v !== 'fork0b')};
+        await run('functional', three);
+        await run('idle', all4);
+        await run('soak', all4);
+        await run('idle-bg', all4);
+        await run('startup', {...all4, reps: 30});
+        await run('interact2', {...all4, sessions: 10});
+        await run('two', three);
+        await run('dropdown', three);
+        await run('idle-solo', three);
+        await run('smoke', {...three, desktopVariants: ['final']});
+    },
+    // Independent repeat of the headline runs and the soak, from clean fixture snapshots.
+    repeat: async () => {
+        const phase = opt('phase', 'repeat');
+        const all4 = {phase, variants: list('variants', 'upstream,fork0,fork0b,final'), fork: list('fork', 'fork0,fork0b,final')};
+        await run('startup', {...all4, reps: 10});
+        await run('interact2', {...all4, sessions: 4});
+        await run('idle-quiet', all4);
+        await run('soak', all4);
     },
 };
 

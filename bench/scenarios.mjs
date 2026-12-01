@@ -444,7 +444,7 @@ async function verifyDelivery(app, server, traffic) {
     return {homeSent: homePosts.length, homeShown: seen, lastShown: lastSeen, badgeMismatch: sidebar.badgeMismatch, dmsUnreadShown: sidebar.dmsUnreadShown, dmUnreadServer: sidebar.dmUnreadServer};
 }
 
-export async function idleSession({phase, variantNames, fixture = 'busy', session, kind = 'fg', windowS = 600, settleS = 120, scenario = 'idle'}) {
+export async function idleSession({phase, variantNames, fixture = 'busy', session, kind = 'fg', windowS = 600, settleS = 120, scenario = 'idle', quietOnly = false}) {
     const server = FIXTURES[fixture].servers[0];
     const key = `${fixture}/${kind}/${session}`;
     if (done(phase, scenario).has(key)) {
@@ -516,8 +516,10 @@ export async function idleSession({phase, variantNames, fixture = 'busy', sessio
         await sleep(settleS * 1000);
         if (kind === 'fg') {
             await window('quiet');
-            await window('traffic', {traffic: true});
-            await window('settled');
+            if (!quietOnly) {
+                await window('traffic', {traffic: true});
+                await window('settled');
+            }
         } else {
             await window('fg-control', {});
             // Minimise through the app's own window object (main-process inspector, unpackaged build).

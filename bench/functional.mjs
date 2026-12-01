@@ -311,12 +311,15 @@ export async function twoServers({phase, variantNames, forkVariants = [], reps =
 
 // Shipped configuration, no debugging port: verify from the outside that it starts, signs in,
 // receives messages and stays within the mock servers, and sample its processes.
-export async function smoke({phase, variantNames, fixture = 'busy', displays = ['weston', 'desktop']}) {
+export async function smoke({phase, variantNames, fixture = 'busy', displays = ['weston', 'desktop'], desktopVariants = null}) {
     const server = FIXTURES[fixture].servers[0];
     const have = done(phase, 'smoke');
     await ensureWarm(fixture, variantNames);
     for (const display of displays) {
         for (const v of variantNames) {
+            if (display === 'desktop' && desktopVariants && !desktopVariants.includes(v)) {
+                continue; // windows on the real desktop are kept to the builds that need them
+            }
             const key = `${display}/${v}`;
             if (have.has(key)) {
                 continue;
@@ -352,6 +355,31 @@ export async function smoke({phase, variantNames, fixture = 'busy', displays = [
             }
             smp.stop();
             out.stop = await app.stop({graceMs: 15000});
+            if (display === 'desktop' && !out.error) {
+                // The headless compositor cannot show whether a restored window draws again, so
+                // check it here, on the real desktop, with the main-process inspector attached.
+                try {
+                    await ensureWarm(fixture, [v], 'unpackaged-inspect');
+                    const dir2 = cloneProfile(goldenDir(fixture, kindFor('unpackaged-inspect', 'warm'), v), runDir(`smoke-restore-${v}`));
+                    const app2 = await launch({variant: v, runDir: dir2, mode: 'unpackaged-inspect', display});
+                    await waitReady(app2, server);
+                    const ops = await new Ops(app2, server).init();
+                    const frames = () => ops.ev(`new Promise((r) => { requestAnimationFrame(() => r(true)); setTimeout(() => r(false), 2000); })`);
+                    const r = {};
+                    r.framesBefore = await frames();
+                    r.minimize = (await mainEval(app2, `const w = E.BrowserWindow.getAllWindows().find((x) => x.isVisible()); w.minimize(); await new Promise((res) => setTimeout(res, 2500)); return {min: w.isMinimized()};`)).value;
+                    r.pageWhenMinimized = (await ops.visibility()).server;
+                    r.restore = (await mainEval(app2, `const w = E.BrowserWindow.getAllWindows()[0]; w.restore(); w.show(); await new Promise((res) => setTimeout(res, 3000)); return {min: w.isMinimized(), vis: w.isVisible()};`)).value;
+                    r.pageAfterRestore = (await ops.visibility()).server;
+                    r.framesAfterRestore = await frames();
+                    r.sendAfterRestore = r.framesAfterRestore ? (await ops.send(`after restore ${Date.now() % 100000}`)) > 0 : false;
+                    r.gpu = await app2.cdp.send('SystemInfo.getInfo').then((x) => ({renderer: x.result?.gpu?.auxAttributes?.glRenderer, compositing: x.result?.gpu?.featureStatus?.gpu_compositing})).catch(() => null);
+                    out.desktopRestore = r;
+                    await quit(app2);
+                } catch (e) {
+                    out.desktopRestore = {error: String(e.message).slice(0, 200)};
+                }
+            }
             out.valid = !out.error && out.noDebugPort && out.clientMarkedRead && !out.routing?.length && out.stop.clean;
             record(phase, 'smoke', out);
             log('smoke', key, out.error || `procs=${out.at20s.n} pss=${out.at20s.pssMiB} cpu60=${out.idle60s?.cpuPct?.toFixed(2)}% markedRead=${out.clientMarkedRead} cleanExit=${out.stop.clean}`);
