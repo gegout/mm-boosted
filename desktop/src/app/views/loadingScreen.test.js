@@ -3,6 +3,7 @@
 
 import MainWindow from 'app/mainWindow/mainWindow';
 import {TOGGLE_LOADING_SCREEN_VISIBILITY} from 'common/communication';
+import {HELPER_VIEW_IDLE_DESTROY_MS} from 'common/utils/constants';
 
 import {LoadingScreen} from './loadingScreen';
 
@@ -217,11 +218,51 @@ describe('main/views/loadingScreen', () => {
         it('should cancel the fallback when the renderer reports the end of the fade', () => {
             loadingScreen.fade();
             loadingScreen.handleAnimationFinished();
-            expect(jest.getTimerCount()).toBe(0);
+
+            // Only the idle-release timer is left, not the fade fallback.
+            expect(jest.getTimerCount()).toBe(1);
 
             jest.advanceTimersByTime(5000);
 
             expect(mainWindow.contentView.removeChildView).toHaveBeenCalledTimes(1);
+        });
+
+        it('should free the renderer once the loading screen has been hidden for a while', () => {
+            const view = loadingScreen.view;
+            loadingScreen.fade();
+            loadingScreen.handleAnimationFinished();
+
+            jest.advanceTimersByTime(HELPER_VIEW_IDLE_DESTROY_MS - 1);
+            expect(loadingScreen.view).toBe(view);
+
+            jest.advanceTimersByTime(1);
+            expect(view.webContents.close).toHaveBeenCalled();
+            expect(loadingScreen.view).toBeUndefined();
+        });
+
+        it('should keep the renderer when the loading screen is shown again before the release', () => {
+            const view = loadingScreen.view;
+            loadingScreen.fade();
+            loadingScreen.handleAnimationFinished();
+            jest.advanceTimersByTime(HELPER_VIEW_IDLE_DESTROY_MS - 1);
+            loadingScreen.show();
+
+            jest.advanceTimersByTime(HELPER_VIEW_IDLE_DESTROY_MS);
+            expect(loadingScreen.view).toBe(view);
+            expect(view.webContents.close).not.toHaveBeenCalled();
+        });
+
+        it('should create a new renderer when shown after the old one was freed', () => {
+            const view = loadingScreen.view;
+            loadingScreen.fade();
+            loadingScreen.handleAnimationFinished();
+            jest.advanceTimersByTime(HELPER_VIEW_IDLE_DESTROY_MS);
+            expect(loadingScreen.view).toBeUndefined();
+
+            loadingScreen.show();
+            expect(loadingScreen.view).toBeDefined();
+            expect(loadingScreen.view).not.toBe(view);
+            expect(loadingScreen.view.webContents.loadURL).toHaveBeenCalledWith('mattermost-desktop://renderer/loadingScreen.html');
         });
 
         it('should not remove the loading screen after it has been destroyed', () => {
