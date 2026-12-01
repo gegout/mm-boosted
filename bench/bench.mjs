@@ -3,7 +3,7 @@
 //
 //   node bench/bench.mjs env                         record host, toolchain and build facts
 //   node bench/bench.mjs fixture                     verify fixtures and print counts
-//   node bench/bench.mjs run <scenario> [options]    startup | interact | idle | idle-bg | dropdown | soak | functional | two | smoke
+//   node bench/bench.mjs run <scenario> [options]    startup | interact | interact2 | idle | idle-bg | dropdown | soak | functional | two | smoke
 //   node bench/bench.mjs suite <name> [options]      baseline | final (ordered, resumable)
 //   node bench/bench.mjs profiles                    sign in the base profiles (once, after seeding)
 //   node bench/bench.mjs report                      rebuild bench/results/*.json summaries
@@ -94,6 +94,8 @@ async function run(scenario, o = {}) {
         return S.startup({phase, variantNames, fixture: fx, reps: Number(o.reps || opt('reps', quick ? 2 : 10))});
     case 'interact':
         return S.interact({phase, variantNames, fixture: fx, sessions: Number(o.sessions || opt('sessions', quick ? 1 : 4)), forkVariants});
+    case 'interact2':
+        return S.interact2({phase, variantNames, fixture: fx, sessions: Number(o.sessions || opt('sessions', quick ? 1 : 8)), forkVariants});
     case 'idle':
     case 'idle-bg': {
         const n = Number(o.sessions || opt('sessions', quick ? 1 : 3));
@@ -108,15 +110,15 @@ async function run(scenario, o = {}) {
         return S.soak({phase, variantNames, fixture: fx, run: Number(o.run || opt('run', 0)), forkVariants, ...(quick ? {segments: 2, segmentS: 120, quietS: 30} : {})});
     case 'functional': {
         const F = await import('./functional.mjs');
-        return F.functional({phase, variantNames, forkVariants});
+        return F.functional({phase, variantNames, forkVariants, fixture: fx});
     }
     case 'two': {
         const F = await import('./functional.mjs');
-        return F.twoServers({phase, variantNames, forkVariants, reps: Number(o.reps || opt('reps', quick ? 1 : 5))});
+        return F.twoServers({phase, variantNames, forkVariants, reps: Number(o.reps || opt('reps', quick ? 1 : 5)), fixture: o.fixture || opt('fixture', 'two')});
     }
     case 'smoke': {
         const F = await import('./functional.mjs');
-        return F.smoke({phase, variantNames});
+        return F.smoke({phase, variantNames, fixture: fx});
     }
     default:
         throw new Error('unknown scenario ' + scenario);

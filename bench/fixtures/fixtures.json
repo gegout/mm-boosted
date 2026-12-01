@@ -58,5 +58,26 @@
         "home": "bc-167"
       }
     ]
+  },
+  "exp-two": {
+    "description": "Two servers for side runs: the attribution copy of the busy server plus the second server.",
+    "servers": [
+      {
+        "name": "Busy",
+        "url": "http://10.106.248.104:8065/",
+        "container": "mm-exp",
+        "user": "busy",
+        "team": "busy",
+        "home": "bc-167"
+      },
+      {
+        "name": "Second",
+        "url": "http://10.106.248.241:8065/",
+        "container": "mm-mock2",
+        "user": "tester2",
+        "team": "second",
+        "home": "town-square"
+      }
+    ]
   }
 }

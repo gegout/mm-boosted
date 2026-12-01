@@ -312,30 +312,52 @@ export class App {
     }
 }
 
-// Processes left over from an interrupted harness run. An app is recognised by its executable
-// living under BENCH_HOME (every variant is built there), helpers by the private
-// XDG_CONFIG_HOME the harness gave them. Nothing else on the machine can match either test.
+// Apps left over from an interrupted harness run. An app is recognised by its executable living
+// under BENCH_HOME (every variant is built there); nothing else on the machine can match. It is
+// stale when the harness that launched it is gone, i.e. its main process has been re-parented
+// away from a node process. Apps of a harness that is still running are left alone.
 export function killStale() {
     const killed = [];
     const root = fs.realpathSync(BENCH_HOME) + path.sep;
-    for (const d of fs.readdirSync('/proc')) {
-        if (!/^\d+$/.test(d) || Number(d) === process.pid) {
+    const stat = (pid) => {
+        try {
+            const st = fs.readFileSync(`/proc/${pid}/stat`, 'utf8');
+            const rp = st.lastIndexOf(')');
+            const f = st.slice(rp + 2).split(' ');
+            return {comm: st.slice(st.indexOf('(') + 1, rp), ppid: Number(f[1]), sid: Number(f[3])};
+        } catch {
+            return null;
+        }
+    };
+    const exeOf = (pid) => {
+        try {
+            return fs.readlinkSync(`/proc/${pid}/exe`);
+        } catch {
+            return '';
+        }
+    };
+    const pids = fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d)).map(Number);
+    const staleSessions = new Set();
+    for (const pid of pids) {
+        if (!exeOf(pid).startsWith(root)) {
             continue;
         }
-        let mine = false;
-        try {
-            mine = fs.readlinkSync(`/proc/${d}/exe`).startsWith(root);
-        } catch { /* not ours to read */ }
-        if (!mine) {
-            try {
-                const m = /(?:^|\0)XDG_CONFIG_HOME=([^\0]+)/.exec(fs.readFileSync(`/proc/${d}/environ`, 'utf8'));
-                mine = !!m && m[1].startsWith(root);
-            } catch { /* not ours to read */ }
+        const st = stat(pid);
+        if (!st || st.sid !== pid) {
+            continue; // not an app's main process (the harness starts each app as a session leader)
         }
-        if (mine) {
+        const parent = stat(st.ppid);
+        const launcherAlive = parent && /(^|\/)node$/.test(exeOf(st.ppid));
+        if (!launcherAlive) {
+            staleSessions.add(pid);
+        }
+    }
+    for (const pid of pids) {
+        const st = stat(pid);
+        if (st && staleSessions.has(st.sid) && exeOf(pid).startsWith(root)) {
             try {
-                process.kill(Number(d), 'SIGKILL');
-                killed.push(Number(d));
+                process.kill(pid, 'SIGKILL');
+                killed.push(pid);
             } catch { /* gone */ }
         }
     }

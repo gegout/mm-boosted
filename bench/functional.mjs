@@ -102,10 +102,59 @@ export async function functional({phase, variantNames, forkVariants = [], fixtur
                 }
                 c.settingsCloses = !(await cdp.findTarget('renderer/settings.html'));
             }
+            // -- text cursor: blinks while typing, goes steady after 10 s idle, blinks again on input
+            {
+                const caret = () => ops.ev(`({idle: document.documentElement.hasAttribute('data-mmb-caret-idle'), anim: getComputedStyle(document.getElementById('post_textbox')).caretAnimation || null})`);
+                await ops.ev(`document.getElementById('post_textbox').focus()`);
+                await cdp.type(serverTarget(server), 'c');
+                await cdp.key(serverTarget(server), 'Backspace', {code: 'Backspace', vk: 8});
+                const typing = await caret();
+                await sleep(11500);
+                const idle = await caret();
+                await cdp.key(serverTarget(server), 'Shift', {code: 'ShiftLeft', vk: 16});
+                const again = await caret();
+                out.notes.caret = {typing, idle, again};
+                if (forkVariants.includes(v)) {
+                    out.notes.caretTimeoutPresent = idle.idle === true;
+                    if (idle.idle) {
+                        c.caretBlinksWhileTyping = typing.idle === false && typing.anim !== 'manual';
+                        c.caretSteadyAfterIdle = idle.anim === 'manual';
+                        c.caretBlinksAgainOnInput = again.idle === false && again.anim !== 'manual';
+                    }
+                }
+            }
+            // -- link address preview on hover. The app shows it for links that leave the server,
+            //    so post one and hover it.
+            {
+                out.notes.urlViewBeforeHover = (await cdp.targets()).filter((t) => t.url.includes('urlView.html')).length;
+                await ops.send(`address preview check https://example.test/some/page ${Date.now() % 100000}`);
+                await sleep(800);
+                const link = await ops.ev(`(() => { const as = [...document.querySelectorAll('#postListContent a[href^="https://example.test"]')]; const a = as[as.length - 1]; if (!a) return null; a.scrollIntoView({block: 'center'}); const r = a.getBoundingClientRect(); return {x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2)}; })()`);
+                if (link) {
+                    const s3 = await cdp.sessionFor(serverTarget(server));
+                    const t0 = now();
+                    for (let i = 0; i < 4; i++) {
+                        await cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: link.x - 4 + i, y: link.y}, s3);
+                        await sleep(30);
+                    }
+                    const shown = await cdp.waitFor('renderer/urlView.html', `document.body.innerText.trim().length > 0 && innerWidth > 20`, {timeoutMs: 5000, pollMs: 20});
+                    out.notes.urlPreviewMs = shown.timeout ? null : Math.round(shown.t - t0);
+                    out.notes.urlPreviewText = await cdp.value('renderer/urlView.html', `document.body.innerText.trim().slice(0, 80)`);
+                    c.addressPreviewOnHover = !shown.timeout && (out.notes.urlPreviewText || '').includes('example.test/some/page');
+                    await cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 700, y: 30}, s3);
+                } else {
+                    c.addressPreviewOnHover = false;
+                }
+            }
             // -- view menu handlers on the server view
             const before = await ops.ev(`performance.timeOrigin`);
+            const loadingBefore = (await cdp.targets()).filter((t) => t.url.includes('loadingScreen.html')).length;
             const rr = await clickMenu(app, '/^Reload$/');
             out.notes.reloadClick = rr.value || rr.error;
+            // The loading screen must come up for the reload, whether or not its renderer was kept.
+            const ls = await cdp.waitFor('renderer/loadingScreen.html', `document.visibilityState === 'visible' && innerWidth > 100`, {timeoutMs: 4000, pollMs: 20});
+            out.notes.loadingScreenRendererBeforeReload = loadingBefore;
+            c.loadingScreenOnReload = !ls.timeout;
             await sleep(1500);
             const re = await cdp.waitFor(serverTarget(server), `document.querySelectorAll('#postListContent [id^="post_"]').length > 0 && performance.timeOrigin !== ${before}`, {timeoutMs: 30000});
             c.menuReloadWorks = !re.timeout;
@@ -179,11 +228,11 @@ export async function functional({phase, variantNames, forkVariants = [], fixtur
 }
 
 // Two distinct servers: what the inactive server costs before selection, on first use and after.
-export async function twoServers({phase, variantNames, forkVariants = [], reps = 5}) {
-    const fx = FIXTURES.two;
+export async function twoServers({phase, variantNames, forkVariants = [], reps = 5, fixture = 'two'}) {
+    const fx = FIXTURES[fixture];
     const [A, B] = fx.servers;
     const have = done(phase, 'two');
-    await ensureWarm('two', variantNames);
+    await ensureWarm(fixture, variantNames);
     const pick = async (app, index) => {
         const cdp = app.cdp;
         const pos = await cdp.value(SHELL, `(() => { const r = document.querySelector('.ServerDropdownButton').getBoundingClientRect(); return {x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2)}; })()`);
@@ -209,7 +258,7 @@ export async function twoServers({phase, variantNames, forkVariants = [], reps =
                 if (have.has(key)) {
                     continue;
                 }
-                const dir = cloneProfile(goldenDir('two', 'warm', v), runDir(`two-${v}`));
+                const dir = cloneProfile(goldenDir(fixture, 'warm', v), runDir(`two-${v}`));
                 hostCpuBusy();
                 const linkB0 = linkBytes(B.container);
                 const app = await launch({variant: v, runDir: dir});
@@ -217,6 +266,7 @@ export async function twoServers({phase, variantNames, forkVariants = [], reps =
                 try {
                     const m = await waitReady(app, A);
                     out.usableMs = m.composerUsable;
+                    out.bytesFromBAtUsable = linkBytes(B.container).fromServer - linkB0.fromServer;
                     await sleep(3000);
                     out.atReady = {...snap(app), ...(await bState(app))};
                     const linkB1 = linkBytes(B.container);

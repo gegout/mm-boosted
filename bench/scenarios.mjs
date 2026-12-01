@@ -65,9 +65,16 @@ function ioTotals(app) {
 }
 
 // Server dropdown in the app shell: time from click to the dropdown being laid out and filled.
-export async function openServerDropdown(app, {timeoutMs = 15000} = {}) {
+// `dwellMs` rests the pointer on the button before pressing, as a hand does (the press itself
+// is what is timed). 0 presses at once, the worst case and what a keyboard shortcut amounts to.
+export async function openServerDropdown(app, {timeoutMs = 15000, dwellMs = 0} = {}) {
     const cdp = app.cdp;
     const pos = await cdp.value(SHELL, `(() => { const r = document.querySelector('.ServerDropdownButton').getBoundingClientRect(); return {x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2)}; })()`);
+    if (dwellMs) {
+        const s = await cdp.sessionFor(SHELL);
+        await cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: pos.x, y: pos.y}, s);
+        await sleep(dwellMs);
+    }
     const t0 = now();
     await cdp.click(SHELL, pos.x, pos.y);
     const r = await cdp.waitFor('renderer/dropdown.html', `innerWidth > 50 && innerHeight > 20 && document.querySelectorAll('.ServerDropdown__button').length > 0`, {timeoutMs, pollMs: 10});
@@ -75,6 +82,9 @@ export async function openServerDropdown(app, {timeoutMs = 15000} = {}) {
 }
 export async function closeServerDropdown(app) {
     await app.cdp.eval(SHELL, `window.desktop.closeServersDropdown()`);
+    // Park the pointer away from the button so the next open starts from a clean approach.
+    const s = await app.cdp.sessionFor(SHELL);
+    await app.cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 640, y: 400}, s);
     await sleep(150);
 }
 
@@ -282,6 +292,136 @@ export async function interact({phase, variantNames, fixture = 'busy', sessions 
     }
 }
 
+// ---- 3b. interaction latency, variants side by side -----------------------------
+// All variants run the same operations at the same time, each in its own compositor with a
+// random slot, so host load is common to them. First visits (which fetch from the server) and
+// revisits are timed separately; the revisit is the primary interaction.
+const THREADS_PER_SESSION = 6;
+
+async function interactSession2({app, server, tag, isFork, revisits = 60, threadReopens = 30}) {
+    const ops = await new Ops(app, server).init();
+    const out = {firstVisit: [], switch: [], send: [], quick: [], threadFirst: [], thread: [], scroll: [], scrollImg: [], errors: []};
+    const guard = async (kind, fn) => {
+        try {
+            const r = await fn();
+            if (r !== null && r !== undefined) {
+                out[kind].push(typeof r === 'number' ? Math.round(r * 10) / 10 : r);
+            }
+        } catch (e) {
+            out.errors.push({kind, msg: String(e.message).slice(0, 160)});
+        }
+    };
+    const distinct = SWITCH_TARGETS.filter((t, i) => SWITCH_TARGETS.findIndex((x) => JSON.stringify(x) === JSON.stringify(t)) === i);
+    for (const t of distinct) {
+        await guard('firstVisit', () => ops.switchSidebar(t));
+        await sleep(400);
+    }
+    await guard('firstVisit', () => ops.switchSidebar({name: server.home}));
+    for (let i = 0; i < revisits; i++) {
+        const t = SWITCH_TARGETS[i % SWITCH_TARGETS.length];
+        await guard('switch', () => ops.switchSidebar(t));
+        await sleep(300);
+        if (t.name === server.home) {
+            for (let k = 0; k < 3; k++) {
+                await guard('send', () => ops.send(`${tag} msg ${i}-${k}`));
+                await sleep(250);
+            }
+        }
+    }
+    await guard('quick', () => ops.quickSwitch({name: 'bc-003'}));
+    await sleep(800);
+    for (let i = 0; i < THREADS_PER_SESSION; i++) {
+        await guard('threadFirst', async () => (await ops.openThread(i)).ms);
+        await sleep(250);
+    }
+    for (let i = 0; i < threadReopens; i++) {
+        await guard('thread', async () => (await ops.openThread(i % THREADS_PER_SESSION)).ms);
+        await sleep(250);
+    }
+    await guard('quick', () => ops.quickSwitch({name: 'bc-001'}));
+    await sleep(800);
+    for (let i = 0; i < 4; i++) {
+        await guard('scroll', () => ops.scrollHistory());
+        await sleep(400);
+    }
+    await guard('quick', () => ops.quickSwitch({name: 'bc-002'}));
+    await sleep(800);
+    for (let i = 0; i < 4; i++) {
+        await guard('scrollImg', () => ops.scrollHistory());
+        await sleep(400);
+    }
+    await guard('quick', () => ops.quickSwitch({name: server.home}));
+    out.sendRetries = ops.sendRetries || 0;
+    // Memory right after the workload, then after changing N three times (fork builds only).
+    out.afterWork = procSummary(app);
+    out.page = await ops.ev(`({heapMiB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null, dom: document.getElementsByTagName('*').length})`).catch(() => null);
+    if (isFork) {
+        out.sidebar = [];
+        for (const limit of [5, 25, 15]) {
+            await setLimit(app, limit);
+            await sleep(3500);
+            out.sidebar.push(await checkSidebar(app, server, ops, limit));
+        }
+    } else {
+        await sleep(10500);
+        out.sidebar = [await checkSidebar(app, server, ops, 9999)];
+    }
+    out.afterLimitChanges = procSummary(app);
+    return out;
+}
+
+export async function interact2({phase, variantNames, fixture = 'busy', sessions = 8, seed = 303, forkVariants = []}) {
+    const server = FIXTURES[fixture].servers[0];
+    const have = done(phase, 'interact2');
+    await ensureWarm(fixture, variantNames);
+    const rand = rng(seed);
+    for (let sidx = 0; sidx < sessions; sidx++) {
+        const order = shuffle(variantNames, rand); // slot i gets order[i]
+        const key = `${fixture}/${sidx}`;
+        if (have.has(key)) {
+            continue;
+        }
+        for (let attempt = 0; attempt < 2; attempt++) {
+            await restoreAll(fixture);
+            hostCpuBusy();
+            const apps = [];
+            const out = {key, session: sidx, attempt, slots: order, loadavg: loadavg(), perVariant: {}};
+            try {
+                for (let i = 0; i < order.length; i++) {
+                    const v = order[i];
+                    const dir = cloneProfile(goldenDir(fixture, 'warm', v), runDir(`interact2-${v}`));
+                    const app = await launch({variant: v, runDir: dir, slot: i});
+                    app.readyMs = (await waitReady(app, server)).composerUsable;
+                    apps.push(app);
+                }
+                await sleep(15000);
+                for (const a of apps) {
+                    a.smp = a.sampler({cpuMs: 1000, memMs: 5000}).start();
+                }
+                const t0 = now();
+                const results = await forAll(apps, (a) => interactSession2({app: a, server, tag: `${phase}-${a.variant}-${sidx}`, isFork: forkVariants.includes(a.variant)}));
+                for (let i = 0; i < apps.length; i++) {
+                    const a = apps[i];
+                    a.smp.stop();
+                    out.perVariant[a.variant] = {...results[i], readyMs: a.readyMs, cpuS: a.smp.cpu.seconds(), peakPssMiB: mib(a.smp.peak.pss), routing: a.routingViolations(), visibility: (await new Ops(a, server).visibility().catch(() => ({}))).server};
+                }
+                out.durationS = (now() - t0) / 1000;
+            } catch (e) {
+                out.error = String(e.message).slice(0, 300);
+            }
+            out.quit = await forAll(apps, (a) => quit(a));
+            out.hostBusy = hostCpuBusy();
+            const pv = Object.values(out.perVariant);
+            out.valid = !out.error && out.hostBusy < HOST_BUSY_LIMIT && pv.length === order.length && pv.every((p) => !p.error && !p.routing?.length && (p.errors?.length || 0) <= 3);
+            record(phase, 'interact2', out);
+            log('interact2', key, out.valid ? order.map((v) => `${v}: sw=${out.perVariant[v].switch.length} send=${out.perVariant[v].send.length} th=${out.perVariant[v].thread.length} err=${out.perVariant[v].errors.length}`).join(' | ') : `INVALID ${out.error || 'host ' + out.hostBusy} ${JSON.stringify(pv.map((p) => p.error || p.errors?.slice(0, 2)))}`);
+            if (out.valid) {
+                break;
+            }
+        }
+    }
+}
+
 // ---- 2. idle ------------------------------------------------------------------
 // Runs all variants side by side, each in its own compositor, so they share host conditions.
 async function forAll(apps, fn) {
@@ -445,7 +585,7 @@ export async function dropdown({phase, variantNames, fixture = 'busy', sessions 
                 out.unopened = await snap();
                 // --- server dropdown
                 const sd = out.server;
-                sd.firstOpen = await openServerDropdown(app);
+                sd.firstOpen = await openServerDropdown(app, {dwellMs: 150});
                 sd.contents = await cdp.value('renderer/dropdown.html', `({buttons: [...document.querySelectorAll('.ServerDropdown__button')].map((b) => b.innerText.trim().split('\\n')[0]), focus: document.hasFocus(), active: document.activeElement?.className || ''})`);
                 // Keyboard: arrow keys move focus inside the dropdown, Escape closes it.
                 await cdp.key('renderer/dropdown.html', 'ArrowDown', {code: 'ArrowDown', vk: 40});
@@ -466,6 +606,7 @@ export async function dropdown({phase, variantNames, fixture = 'busy', sessions 
                 await sleep(15000);
                 sd.at70s = await snap();
                 sd.reopenAfterExpiry = await openServerDropdown(app);
+                sd.afterExpiryNoDwell = sd.reopenAfterExpiry;
                 sd.contentsAfterExpiry = await cdp.value('renderer/dropdown.html', `({buttons: [...document.querySelectorAll('.ServerDropdown__button')].map((b) => b.innerText.trim().split('\\n')[0]), focus: document.hasFocus()})`);
                 await closeServerDropdown(app);
                 // Repeated cycles, then expiry: retained memory.
@@ -477,18 +618,39 @@ export async function dropdown({phase, variantNames, fixture = 'busy', sessions 
                 }
                 await sleep(75000);
                 sd.afterCycles = await snap();
+                // Pointer rests on the button without pressing: is anything created, and is it freed again?
+                {
+                    const pos = await cdp.value(SHELL, `(() => { const r = document.querySelector('.ServerDropdownButton').getBoundingClientRect(); return {x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2)}; })()`);
+                    const s = await cdp.sessionFor(SHELL);
+                    await cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: pos.x, y: pos.y}, s);
+                    await sleep(2000);
+                    sd.hoverOnly = await snap();
+                    await cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 640, y: 400}, s);
+                    await sleep(20000);
+                    sd.hoverOnlyAfter20s = await snap();
+                    // And once more with the usual approach, for a second "cold" sample with dwell.
+                    sd.coldOpenDwell150 = await openServerDropdown(app, {dwellMs: 150});
+                    await closeServerDropdown(app);
+                }
                 // --- downloads dropdown and its item menu
                 const dd = out.downloads;
                 dd.button = await cdp.value(SHELL, `!!document.querySelector('.DownloadsDropdownButton')`);
                 if (dd.button) {
-                    const openDl = async () => {
+                    const openDl = async (dwellMs = 0) => {
                         const pos = await cdp.value(SHELL, `(() => { const r = document.querySelector('.DownloadsDropdownButton').getBoundingClientRect(); return {x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2)}; })()`);
+                        const sh2 = await cdp.sessionFor(SHELL);
+                        await cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: 640, y: 400}, sh2);
+                        await sleep(100);
+                        if (dwellMs) {
+                            await cdp.send('Input.dispatchMouseEvent', {type: 'mouseMoved', x: pos.x, y: pos.y}, sh2);
+                            await sleep(dwellMs);
+                        }
                         const t0 = now();
                         await cdp.click(SHELL, pos.x, pos.y);
                         const r = await cdp.waitFor('renderer/downloadsDropdown.html', `innerWidth > 50 && innerHeight > 20 && document.querySelectorAll('.DownloadsDropdown__File').length > 0`, {timeoutMs: 15000, pollMs: 10});
                         return {ms: r.t - t0, ok: !r.timeout};
                     };
-                    dd.firstOpen = await openDl();
+                    dd.firstOpen = await openDl(150);
                     dd.contents = await cdp.value('renderer/downloadsDropdown.html', `({files: [...document.querySelectorAll('.DownloadsDropdown__File__Body__Details__Filename')].map((x) => x.innerText), focus: document.hasFocus()})`);
                     dd.open = await snap();
                     // Item menu (three-dot button inside the dropdown): hover the row, then click the button.

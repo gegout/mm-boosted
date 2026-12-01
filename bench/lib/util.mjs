@@ -219,6 +219,31 @@ export function clusterDiff(groupsA, groupsB, stat, {seed = 31, iters = 3000} = 
     return {base, diff, ci: [quantile(boots, 0.025), quantile(boots, 0.975)], rel: diff / base, relCI: [quantile(rel, 0.025), quantile(rel, 0.975)]};
 }
 
+// Like clusterDiff, but the two variants ran in the same sessions: resample session indices once
+// per iteration and use the same sessions for both, so shared session conditions cancel.
+export function pairedClusterDiff(groupsA, groupsB, stat, {seed = 57, iters = 4000} = {}) {
+    const n = Math.min(groupsA.length, groupsB.length);
+    const r = rng(seed);
+    const boots = [];
+    const rel = [];
+    for (let i = 0; i < iters; i++) {
+        let pa = [];
+        let pb = [];
+        for (let g = 0; g < n; g++) {
+            const k = Math.floor(r() * n);
+            pa = pa.concat(groupsA[k]);
+            pb = pb.concat(groupsB[k]);
+        }
+        const sa = stat(pa);
+        const sb = stat(pb);
+        boots.push(sb - sa);
+        rel.push((sb - sa) / sa);
+    }
+    const base = stat(groupsA.slice(0, n).flat());
+    const diff = stat(groupsB.slice(0, n).flat()) - base;
+    return {n, base, diff, ci: [quantile(boots, 0.025), quantile(boots, 0.975)], rel: diff / base, relCI: [quantile(rel, 0.025), quantile(rel, 0.975)]};
+}
+
 // Least-squares slope of y over x.
 export function slope(x, y) {
     const n = x.length;

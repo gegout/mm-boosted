@@ -248,18 +248,26 @@ export function mmfx(container, args, user) {
     return JSON.parse(r.out.trim().split('\n').pop());
 }
 
-export function mmfxAsync(container, args, user) {
-    return new Promise((resolve, reject) => {
-        import('node:child_process').then(({execFile}) => {
-            execFile('lxc', ['exec', container, '--env', `BENCH_PW=${secrets().users[user]}`, '--', 'python3', '/root/mmfx.py', ...args], {maxBuffer: 64 * 1024 * 1024, timeout: 3 * 3600000}, (err, out, stderr) => {
-                if (err) {
-                    reject(new Error('mmfx failed: ' + String(stderr).slice(-400)));
-                } else {
-                    resolve(JSON.parse(out.trim().split('\n').pop()));
-                }
-            });
+// Long-running variant (traffic generation). `lxc exec` occasionally fails right at the start
+// with no output; such an early failure is retried, a late one is reported.
+export async function mmfxAsync(container, args, user) {
+    const {execFile} = await import('node:child_process');
+    let last;
+    for (let attempt = 0; attempt < 3; attempt++) {
+        const t0 = now();
+        const r = await new Promise((resolve) => {
+            execFile('lxc', ['exec', container, '--env', `BENCH_PW=${secrets().users[user]}`, '--', 'python3', '/root/mmfx.py', ...args], {maxBuffer: 64 * 1024 * 1024, timeout: 3 * 3600000}, (err, out, stderr) => resolve({err, out, stderr}));
         });
-    });
+        if (!r.err) {
+            return JSON.parse(r.out.trim().split('\n').pop());
+        }
+        last = `mmfx failed after ${Math.round((now() - t0) / 1000)} s: ${String(r.stderr).slice(-300) || r.err.message}`;
+        if (now() - t0 > 20000) {
+            break;
+        }
+        await sleep(2000);
+    }
+    throw new Error(last);
 }
 
 export async function waitServer(url, timeoutMs = 120000) {

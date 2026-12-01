@@ -2,7 +2,7 @@
 // counts, medians, spread and uncertainty for every comparison.
 import fs from 'node:fs';
 import path from 'node:path';
-import {RAW, RESULTS, readLines, writeJSON, describe, median, mean, p95, pairedDiff, unpairedDiff, clusterDiff, clusterStatCI, bootstrapCI, slope, round} from './lib/util.mjs';
+import {RAW, RESULTS, readLines, writeJSON, describe, median, mean, p95, pairedDiff, unpairedDiff, clusterDiff, pairedClusterDiff, clusterStatCI, bootstrapCI, slope, round} from './lib/util.mjs';
 
 const valid = (phase, scenario) => readLines(path.join(RAW, phase, scenario + '.jsonl')).filter((l) => l.valid !== false);
 const all = (phase, scenario) => readLines(path.join(RAW, phase, scenario + '.jsonl'));
@@ -132,6 +132,54 @@ function interact(phase) {
     return out;
 }
 
+function interact2(phase) {
+    const rows = valid(phase, 'interact2');
+    if (!rows.length) {
+        return null;
+    }
+    const variants = [...new Set(rows.flatMap((r) => Object.keys(r.perVariant)))];
+    const kinds = ['switch', 'send', 'thread', 'firstVisit', 'threadFirst', 'quick'];
+    const out = {sessions: rows.length, invalidSessions: all(phase, 'interact2').length - rows.length, hostBusyPct: d(rows.map((r) => r.hostBusy * 100)), stats: {}, compare: {}, scroll: {}, memory: {}, sidebar: {}, errors: {}, sendRetries: {}};
+    const pv = (r, v) => r.perVariant[v];
+    for (const v of variants) {
+        out.errors[v] = rows.reduce((a, r) => a + pv(r, v).errors.length, 0);
+        out.sendRetries[v] = rows.reduce((a, r) => a + (pv(r, v).sendRetries || 0), 0);
+        out.sidebar[v] = pv(rows[rows.length - 1], v).sidebar;
+        out.scroll[v] = {
+            historyLoadMs: d(rows.flatMap((r) => pv(r, v).scroll.map((x) => x.ms))),
+            historyLong50PerScroll: r2(mean(rows.flatMap((r) => pv(r, v).scroll.map((x) => x.frames.long50)))),
+            imageLoadMs: d(rows.flatMap((r) => pv(r, v).scrollImg.map((x) => x.ms))),
+            imageLong50PerScroll: r2(mean(rows.flatMap((r) => pv(r, v).scrollImg.map((x) => x.frames.long50)))),
+        };
+        const aw = rows.map((r) => pv(r, v).afterWork.pssMiB);
+        const al = rows.map((r) => pv(r, v).afterLimitChanges.pssMiB);
+        out.memory[v] = {afterWorkPssMiB: d(aw), afterLimitChangesPssMiB: d(al), changeMiB: d(al.map((x, i) => x - aw[i])), peakPssMiB: d(rows.map((r) => pv(r, v).peakPssMiB)), heapMiB: d(rows.map((r) => pv(r, v).page?.heapMiB).filter((x) => x !== null && x !== undefined)), renderers: median(rows.map((r) => pv(r, v).afterWork.renderers)), cpuS: d(rows.map((r) => pv(r, v).cpuS))};
+    }
+    for (const k of kinds) {
+        out.stats[k] = {};
+        for (const v of variants) {
+            const groups = rows.map((r) => pv(r, v)[k]);
+            const flat = groups.flat();
+            if (flat.length) {
+                out.stats[k][v] = {...d(flat), sessions: groups.length, p95CI: clusterStatCI(groups, p95).map(r1), medianCI: clusterStatCI(groups, median).map(r1), perSessionP95: groups.map((g) => r1(p95(g)))};
+            }
+        }
+        for (const [a, b] of pairsOf(variants)) {
+            const ga = rows.map((r) => pv(r, a)[k]);
+            const gb = rows.map((r) => pv(r, b)[k]);
+            if (ga.flat().length && gb.flat().length) {
+                (out.compare[`${b} vs ${a}`] ||= {})[k] = {p95: cmp(pairedClusterDiff(ga, gb, p95)), median: cmp(pairedClusterDiff(ga, gb, median))};
+            }
+        }
+    }
+    for (const [a, b] of pairsOf(variants)) {
+        const f = (v, key) => rows.map((r) => pv(r, v)[key].pssMiB);
+        (out.compare[`${b} vs ${a}`] ||= {}).afterWorkPss = cmp(pairedDiff(f(a, 'afterWork'), f(b, 'afterWork')));
+        out.compare[`${b} vs ${a}`].afterLimitChangesPss = cmp(pairedDiff(f(a, 'afterLimitChanges'), f(b, 'afterLimitChanges')));
+    }
+    return out;
+}
+
 function idle(phase, scenario = 'idle') {
     const rows = valid(phase, scenario);
     if (!rows.length) {
@@ -195,6 +243,7 @@ function dropdown(phase) {
             unopened: g((r) => r.unopened),
             server: {
                 firstOpenMs: g((r) => r1(r.server.firstOpen?.ms)), reopenWithinMs: g((r) => r1(r.server.reopenWithin?.ms)), reopenAfterExpiryMs: g((r) => r1(r.server.reopenAfterExpiry?.ms)),
+                coldOpenDwell150Ms: g((r) => r1(r.server.coldOpenDwell150?.ms)), hoverOnly: g((r) => r.server.hoverOnly), hoverOnlyAfter20s: g((r) => r.server.hoverOnlyAfter20s),
                 cyclesMs: d(rs.flatMap((r) => r.server.cycles || [])),
                 open: g((r) => r.server.open), at55s: g((r) => r.server.at55s), at70s: g((r) => r.server.at70s), afterCycles: g((r) => r.server.afterCycles),
                 contents: g((r) => r.server.contents), afterArrow: g((r) => r.server.afterArrow), closedByEscape: g((r) => r.server.closedByEscape), contentsAfterExpiry: g((r) => r.server.contentsAfterExpiry),
@@ -230,6 +279,7 @@ function two(phase) {
                 n: rs.length, usableMs: m((r) => r.usableMs),
                 atReady: {renderers: m((r) => r.atReady.renderers), pssMiB: m((r) => r.atReady.pssMiB), processes: m((r) => r.atReady.n), secondServerLoaded: rs.map((r) => r.atReady.loaded)},
                 at30s: rs[0].at30s ? {renderers: m((r) => r.at30s.renderers), pssMiB: m((r) => r.at30s.pssMiB), secondServerLoaded: rs.map((r) => r.at30s.loaded)} : undefined,
+                kBFromSecondServerAtUsable: rs[0].bytesFromBAtUsable === undefined ? undefined : m((r) => r.bytesFromBAtUsable / 1000),
                 kBFromSecondServerBeforeSelect: m((r) => r.bytesFromBBeforeSelect / 1000),
                 kBFromSecondServerAt30s: rs[0].bytesFromBAt30s === undefined ? undefined : m((r) => r.bytesFromBAt30s / 1000),
                 firstSwitchToSecondMs: d(rs.map((r) => r.firstSwitchToBMs)), switchBackMs: d(rs.map((r) => r.switchBackToAMs)), secondSwitchMs: d(rs.map((r) => r.secondSwitchToBMs)),
@@ -300,7 +350,7 @@ export async function summarize() {
         if (phase === 'dev') {
             continue;
         }
-        const out = {phase, generatedAt: new Date().toISOString(), startup: startup(phase), interact: interact(phase), idle: idle(phase), dropdown: dropdown(phase), two: two(phase), functional: functional(phase), soak: soak(phase), smoke: smoke(phase)};
+        const out = {phase, generatedAt: new Date().toISOString(), startup: startup(phase), interact: interact(phase), interact2: interact2(phase), idle: idle(phase), dropdown: dropdown(phase), two: two(phase), functional: functional(phase), soak: soak(phase), smoke: smoke(phase)};
         for (const k of Object.keys(out)) {
             if (out[k] === null) {
                 delete out[k];
@@ -311,4 +361,4 @@ export async function summarize() {
     }
 }
 
-export {startup, interact, idle, dropdown, two, functional, soak, smoke};
+export {startup, interact, interact2, idle, dropdown, two, functional, soak, smoke};

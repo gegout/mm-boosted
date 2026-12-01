@@ -8,11 +8,13 @@ tuned for someone who connects to a single server and wants a focused sidebar.
 - **Sidebar filter.** The channel sidebar shows only your direct and group messages,
   plus your N most recently active channels. N defaults to 15 and lives in
   Settings → General. The filter can be switched off there too.
-- **Fewer processes at startup.** The server dropdown, downloads dropdown and downloads
-  menu renderers are created on first use and freed a minute after close, instead of
-  living from launch.
+- **Fewer processes.** The server dropdown, downloads dropdown, downloads menu, loading
+  screen and link-address preview each get a renderer only while they are needed. With one
+  server the app idles on two renderers.
+- **Quiet when idle.** The text cursor stops blinking after 10 seconds without input, so an
+  idle window stops drawing frames.
 - **Deferred server loading.** Only the current server loads at startup. Others load
-  when you switch to them or shortly after.
+  right after it, or when you switch to them.
 - **Modern build targets.** Bundles are compiled for the Electron and Node versions
   actually shipped.
 
