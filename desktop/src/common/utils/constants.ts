@@ -16,10 +16,6 @@ export const MAX_LOADING_SCREEN_SECONDS = 4 * SECOND;
 // Keep an unused dropdown renderer alive this long after it closes, then free it.
 export const DROPDOWN_IDLE_DESTROY_MS = 60 * 1000;
 
-// The loading screen and the link-address preview each have their own renderer. Free it once
-// it has been out of sight for this long; it is created again the next time it is needed.
-export const HELPER_VIEW_IDLE_DESTROY_MS = 30 * 1000;
-
 // A dropdown renderer created ahead of a click (pointer on its button) that is never
 // opened is freed sooner.
 export const DROPDOWN_PREPARED_DESTROY_MS = 15 * 1000;

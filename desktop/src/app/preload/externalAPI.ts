@@ -301,6 +301,31 @@ if (document.documentElement) {
     window.addEventListener('DOMContentLoaded', insertBoostedCSS, {once: true});
 }
 
+// --- mm-boosted: let the GPU process give memory back while the window is idle --
+// Chromium frees GPU resources it no longer uses after drawing a frame. Once the
+// cursor has stopped blinking an idle window draws no frames at all, so whatever
+// the last burst of activity left behind (about 30 MiB of driver memory on the
+// reference machine) would stay allocated until the next repaint. While idle,
+// repaint one invisible pixel every 15 seconds: enough for the cleanup to run,
+// at a cost too small to measure against the frames it replaces.
+const HOUSEKEEPING_FRAME_INTERVAL_MS = 15 * 1000;
+let housekeepingPixel: HTMLElement | undefined;
+let housekeepingFlip = false;
+
+setInterval(() => {
+    if (document.visibilityState !== 'visible' || !document.body || !document.documentElement.hasAttribute(CARET_IDLE_ATTRIBUTE)) {
+        return;
+    }
+    if (!housekeepingPixel || !housekeepingPixel.isConnected) {
+        housekeepingPixel = document.createElement('div');
+        housekeepingPixel.setAttribute('aria-hidden', 'true');
+        housekeepingPixel.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0.01;pointer-events:none;z-index:2147483647;background:#000;';
+        document.body.appendChild(housekeepingPixel);
+    }
+    housekeepingFlip = !housekeepingFlip;
+    housekeepingPixel.style.opacity = housekeepingFlip ? '0.02' : '0.01';
+}, HOUSEKEEPING_FRAME_INTERVAL_MS);
+
 // mattermost-webapp is SPA. So cache is not cleared due to no navigation.
 // We needed to manually clear cache to free memory in long-term-use.
 // http://seenaburns.com/debugging-electron-memory-usage/

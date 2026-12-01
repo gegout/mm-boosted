@@ -101,20 +101,6 @@ loading (`DEFERRED_SERVER_LOAD_AFTER_CURRENT_MS` in `src/app/tabs/tabManager.ts`
 20 seconds if the current server never finishes. Their unread badges catch up as soon as
 they load. With a single server this path is never used.
 
-### Helper renderers on demand
-
-Two small views used to keep a renderer process alive for the whole session:
-
-- the loading screen (`src/app/views/loadingScreen.ts`): its renderer is now freed 30 seconds
-  after the screen has faded out and created again by the next reload or server switch that
-  needs it;
-- the link-address preview shown when a link is hovered (`src/app/views/urlView.ts`): its
-  renderer is created on the first hover of an external link and freed 30 seconds after the
-  preview was last hidden.
-
-With one server, idle steady state is two renderers (the top bar and the server) instead of
-four.
-
 ### Text cursor stops blinking when idle
 
 A focused text field keeps its cursor blinking for as long as the window has focus, which
@@ -124,6 +110,11 @@ default, the server view now stops the blink after 10 seconds without a key pres
 the cursor stays visible, steady, and blinks again from the next key press or click
 (`CARET_IDLE_TIMEOUT_MS` in `src/app/preload/externalAPI.ts`; implemented with the CSS
 `caret-animation` property, toggled through one attribute on the root element).
+
+Chromium frees GPU resources it no longer uses after drawing a frame, so a window that draws
+nothing would keep what the last burst of activity left behind (about 30 MiB of driver memory
+on the reference machine). While the cursor is idle the view therefore repaints one invisible
+pixel every 15 seconds (`HOUSEKEEPING_FRAME_INTERVAL_MS`), which is enough for that cleanup.
 
 ### Build targets
 
@@ -140,6 +131,9 @@ instead of Electron 29 / Node 20. Less transpiled output in every bundle.
   is small and platform glue. If a Rust piece ever makes sense, it is a sidecar for
   CPU-heavy work the web app offloads, and nothing in scope today qualifies.
 - **Tab hibernation** (unloading idle server views). Not useful with one server.
+- **Freeing the loading-screen and link-address-preview renderers when unused.** Built and
+  measured: two fewer processes but only about 3% less memory, below the 5% set as the bar
+  for the extra moving parts, so it was reverted.
 - **Merging the top bar and dropdowns into one renderer.** Larger UI rewrite; the lazy
   approach above gets most of the saving with far less risk.
 

@@ -8,9 +8,9 @@ tuned for someone who connects to a single server and wants a focused sidebar.
 - **Sidebar filter.** The channel sidebar shows only your direct and group messages,
   plus your N most recently active channels. N defaults to 15 and lives in
   Settings → General. The filter can be switched off there too.
-- **Fewer processes.** The server dropdown, downloads dropdown, downloads menu, loading
-  screen and link-address preview each get a renderer only while they are needed. With one
-  server the app idles on two renderers.
+- **Fewer processes at startup.** The server dropdown, downloads dropdown and downloads
+  menu renderers are created when needed (starting as the pointer reaches their button) and
+  freed a minute after close, instead of living from launch.
 - **Quiet when idle.** The text cursor stops blinking after 10 seconds without input, so an
   idle window stops drawing frames.
 - **Deferred server loading.** Only the current server loads at startup. Others load
