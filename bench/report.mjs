@@ -165,9 +165,12 @@ function idle(phase, scenario = 'idle') {
                 w.roles[v] = ws[ws.length - 1].perVariant.find((p) => p.variant === v).roles;
                 if (ws[0].traffic) {
                     w.delivery[v] = get(v, (p) => p.delivery);
+                    (w.notifications ||= {})[v] = get(v, (p) => p.notifications);
                 }
             }
             w.trafficPosts = ws.map((x) => x.trafficPosts);
+            w.trafficMentions = ws.map((x) => x.trafficMentions);
+            w.trafficDms = ws.map((x) => x.trafficDms);
             o.windows[name] = w;
         }
         o.minimize = rs.map((r) => r.minimize).filter(Boolean);

@@ -76,6 +76,38 @@ export async function ensureWeston(slot = 0) {
     return {name, pid: child.pid};
 }
 
+// A private session bus per slot, with a silent notification service that records what the app
+// raises. Keeps app notifications and tray icons off the real desktop and makes them countable.
+export async function ensureBus(slot = 0) {
+    const dir = path.join(BENCH_HOME, 'dbus');
+    fs.mkdirSync(dir, {recursive: true});
+    const sock = path.join(dir, `bus-${slot}.sock`);
+    const address = `unix:path=${sock}`;
+    const notifyLog = path.join(dir, `notifications-${slot}.jsonl`);
+    const pidFile = path.join(dir, `bus-${slot}.pid`);
+    const old = fs.existsSync(pidFile) ? fs.readFileSync(pidFile, 'utf8').split(' ').map(Number) : [];
+    if (old.length === 2 && old.every((p) => p && fs.existsSync(`/proc/${p}`)) && fs.existsSync(sock)) {
+        return {address, notifyLog};
+    }
+    for (const p of old) {
+        try {
+            process.kill(p, 'SIGKILL');
+        } catch { /* gone */ }
+    }
+    fs.rmSync(sock, {force: true});
+    const env = {...process.env, XDG_CONFIG_HOME: path.join(dir, 'home'), XDG_CACHE_HOME: path.join(dir, 'home')};
+    const bus = spawn('dbus-daemon', ['--session', '--nofork', `--address=${address}`], {detached: true, stdio: 'ignore', env});
+    bus.unref();
+    for (let i = 0; i < 100 && !fs.existsSync(sock); i++) {
+        await sleep(50);
+    }
+    const sink = spawn('python3', [path.join(REPO, 'bench/fixtures/notify_sink.py'), notifyLog], {detached: true, stdio: 'ignore', env: {...env, DBUS_SESSION_BUS_ADDRESS: address}});
+    sink.unref();
+    fs.writeFileSync(pidFile, `${bus.pid} ${sink.pid}`);
+    await sleep(700);
+    return {address, notifyLog};
+}
+
 export function stopWeston(slot) {
     const pidFile = path.join(BENCH_HOME, `weston/wl-bench-${slot}.pid`);
     if (fs.existsSync(pidFile)) {
@@ -113,11 +145,11 @@ export function newProfile(runDir, fixture, extraConfig = {}) {
         version: 4,
         servers: fx.servers.map((s, i) => ({name: s.name, url: s.url, isPredefined: false, order: i})),
         lastActiveServer: 0,
+        // Everything else is left at the shipped default. These three are pinned so a launch
+        // cannot register a login item or contact hosts outside the mock servers.
         autostart: false,
         enableSentry: false,
-        enableMetrics: false,
         autoCheckForUpdates: false,
-        showTrayIcon: false,
         ...extraConfig,
     });
     // Pre-approve notifications for the mock origins so no permission dialog blocks startup.
@@ -203,6 +235,18 @@ export class App {
 
     alive() {
         return fs.existsSync(`/proc/${this.pid}`);
+    }
+
+    // Notifications this app has raised on its private bus since launch.
+    notifications() {
+        if (!this.notifyLog) {
+            return null;
+        }
+        let lines = [];
+        try {
+            lines = fs.readFileSync(this.notifyLog, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+        } catch { /* none yet */ }
+        return lines.filter((n) => n.t * 1000 >= this.wall0);
     }
 
     // Remote endpoints of every TCP socket the app's processes hold.
@@ -327,18 +371,22 @@ export async function launch({variant, runDir, slot = 0, mode = 'packaged', debu
     delete env.ELECTRON_RUN_AS_NODE;
     delete env.NODE_OPTIONS;
     let westonPid = 0;
+    let notifyLog = null;
     if (display === 'weston') {
         const w = await ensureWeston(slot);
         env.WAYLAND_DISPLAY = w.name;
         westonPid = w.pid;
-    } // display === 'desktop': inherit the real session's WAYLAND_DISPLAY
+        const bus = await ensureBus(slot);
+        env.DBUS_SESSION_BUS_ADDRESS = bus.address;
+        notifyLog = bus.notifyLog;
+    } // display === 'desktop': inherit the real session's display and bus
     const logFile = path.join(runDir, 'app.log');
     const logFd = fs.openSync(logFile, 'a');
     const t0 = now();
     const wall0 = Date.now();
     const child = spawn(exe, args, {cwd, env, detached: true, stdio: ['ignore', logFd, logFd]});
     child.unref();
-    return new App({variant, mode, runDir, slot, port: debug ? port : 0, inspectPort, pid: child.pid, t0, wall0, logFile, logFd, westonPid, label, display});
+    return new App({variant, mode, runDir, slot, port: debug ? port : 0, inspectPort, pid: child.pid, t0, wall0, logFile, logFd, westonPid, label, display, notifyLog});
 }
 
 export function variantInfo(name) {

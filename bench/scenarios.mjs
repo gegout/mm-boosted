@@ -339,6 +339,7 @@ export async function idleSession({phase, variantNames, fixture = 'busy', sessio
         }
         hostCpuBusy();
         const w0 = westonCpu();
+        const n0 = apps.map((a) => a.notifications()?.length ?? null);
         const link0 = linkBytes(server.container);
         const t0 = now();
         let trafficRes = null;
@@ -362,7 +363,9 @@ export async function idleSession({phase, variantNames, fixture = 'busy', sessio
             name, traffic, t0, t1, hostBusy: busy, loadavg: loadavg(),
             net: link0 && link1 ? {fromServer: link1.fromServer - link0.fromServer, toServer: link1.toServer - link0.toServer} : null,
             trafficPosts: trafficRes ? trafficRes.posts.length : 0,
-            perVariant: apps.map((a, i) => ({variant: a.variant, ...a.smp.window(t0, t1), visBefore: v0[i], visAfter: v1[i], roles: rl[i], compositorCpuPct: w0[i] !== null ? ((w1[i] - w0[i]) / ((t1 - t0) / 1000)) * 100 : null, delivery: delivery ? delivery[i] : null})),
+            trafficMentions: trafficRes ? trafficRes.posts.filter((p) => p.mention).length : 0,
+            trafficDms: trafficRes ? trafficRes.posts.filter((p) => p.channel.startsWith('dm:')).length : 0,
+            perVariant: apps.map((a, i) => ({variant: a.variant, ...a.smp.window(t0, t1), visBefore: v0[i], visAfter: v1[i], roles: rl[i], compositorCpuPct: w0[i] !== null ? ((w1[i] - w0[i]) / ((t1 - t0) / 1000)) * 100 : null, notifications: n0[i] === null ? null : a.notifications().length - n0[i], delivery: delivery ? delivery[i] : null})),
         });
         log(scenario, key, name, apps.map((a, i) => `${a.variant}: cpu=${out.windows.at(-1).perVariant[i].cpuPct?.toFixed(2)}% pss=${out.windows.at(-1).perVariant[i].pssMiB?.toFixed(0)}`).join(' | '), 'host', busy?.toFixed(2));
     };
