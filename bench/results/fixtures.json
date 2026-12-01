@@ -1,0 +1,167 @@
+{
+ "busy": {
+  "generated": {
+   "seed": 20261201,
+   "scale": 1,
+   "team": "busy",
+   "users": 100,
+   "channels": 250,
+   "private_channels": 41,
+   "dms": 30,
+   "channel_posts": 45311,
+   "thread_replies": 3604,
+   "dm_posts": 1051,
+   "messages_total": 49966,
+   "historical_mentions_of_busy": 420,
+   "long_channel": {
+    "name": "bc-001",
+    "posts": 8000
+   },
+   "image_channel": "bc-002",
+   "thread_channel": "bc-003",
+   "threads": 150,
+   "images": 60,
+   "image_bytes": 16117171,
+   "files": 20,
+   "file_bytes": 1755747,
+   "recency_order_top20": [
+    "bc-219",
+    "bc-134",
+    "bc-194",
+    "bc-098",
+    "bc-234",
+    "bc-225",
+    "bc-237",
+    "bc-176",
+    "bc-129",
+    "bc-177",
+    "bc-224",
+    "bc-199",
+    "bc-002",
+    "bc-187",
+    "bc-122",
+    "bc-186",
+    "bc-049",
+    "bc-171",
+    "bc-191",
+    "bc-015"
+   ],
+   "archive_bytes": 32537783
+  },
+  "unreadState": {
+   "plain_unread": [
+    "bc-240",
+    "bc-127",
+    "bc-071",
+    "bc-226",
+    "bc-195",
+    "bc-249",
+    "bc-072",
+    "bc-092",
+    "bc-209",
+    "bc-089",
+    "bc-082",
+    "bc-228",
+    "bc-035",
+    "bc-239",
+    "bc-179",
+    "bc-172",
+    "bc-007",
+    "bc-167",
+    "bc-180",
+    "bc-111"
+   ],
+   "mention_unread": [
+    "bc-014",
+    "bc-026",
+    "bc-165",
+    "bc-193",
+    "bc-004",
+    "bc-175",
+    "bc-041",
+    "bc-233",
+    "bc-052",
+    "bc-016",
+    "bc-178",
+    "bc-128"
+   ],
+   "dm_unread": [
+    "u011",
+    "u012",
+    "u013",
+    "u014",
+    "u016"
+   ],
+   "top20_recent": [
+    "bc-128",
+    "bc-178",
+    "bc-016",
+    "bc-052",
+    "bc-233",
+    "bc-041",
+    "bc-175",
+    "bc-004",
+    "bc-193",
+    "bc-165",
+    "bc-026",
+    "bc-014",
+    "bc-111",
+    "bc-180",
+    "bc-167",
+    "bc-007",
+    "bc-172",
+    "bc-179",
+    "bc-239",
+    "bc-035"
+   ],
+   "channels_joined": 251,
+   "dms": 30,
+   "mention_total": 17
+  },
+  "server": {
+   "users": 106,
+   "teams": 2,
+   "channels_open_private": 279,
+   "direct_channels": 33,
+   "posts": 50045,
+   "thread_replies": 3604,
+   "files": 81,
+   "file_bytes": 50410701,
+   "thumbnails": 60,
+   "by_team": {
+    "mock": 27,
+    "busy": 252
+   },
+   "busy_user_channels": 251,
+   "busy_user_dms": 30,
+   "busy_team_members": 100,
+   "long_channel_posts": 8000,
+   "sessions": 57
+  }
+ },
+ "second": {
+  "server": {
+   "users": 5,
+   "teams": 1,
+   "channels_open_private": 14,
+   "direct_channels": 2,
+   "posts": 38,
+   "thread_replies": 0,
+   "files": 0,
+   "file_bytes": 0,
+   "thumbnails": 0,
+   "by_team": {
+    "second": 14
+   },
+   "busy_user_channels": 0,
+   "busy_user_dms": 0,
+   "busy_team_members": 0,
+   "long_channel_posts": 0,
+   "sessions": 6
+  }
+ },
+ "snapshots": {
+  "mm-mock": "busy-v3",
+  "mm-mock2": "second-v1"
+ }
+}
