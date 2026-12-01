@@ -38,6 +38,14 @@ export class I18nManager {
             return true;
         }
 
+        // Fall back from a regional locale to its bare language (e.g. en-US -> en)
+        const language = locale?.split('-')[0];
+        if (language && language !== locale && this.isLanguageAvailable(language)) {
+            this.currentLanguage = this.getLanguages()[language];
+            log.info('Set new language', {locale: language});
+            return true;
+        }
+
         log.warn('Failed to set new language', {locale});
         return false;
     };
