@@ -551,6 +551,36 @@ describe('TabManager', () => {
             clearTimeout(tabManager.deferredLoadTimeout);
         });
 
+        it('should load deferred servers shortly after the current server has finished loading', () => {
+            jest.useFakeTimers();
+            const tabManager = new TabManager();
+            const mockTabView = {
+                id: 'new-tab-id',
+                serverId: 'other-server-id',
+                type: ViewType.TAB,
+            };
+
+            ViewManager.getView.mockReturnValue(mockTabView);
+            ServerManager.getCurrentServerId.mockReturnValue('test-server-id');
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'new-tab-id');
+            WebContentsManager.loadDeferredViews = jest.fn();
+
+            // Nothing happens while the current server is still loading.
+            jest.advanceTimersByTime(5000);
+            expect(WebContentsManager.loadDeferredViews).not.toHaveBeenCalled();
+
+            tabManager.finishLoading('current-tab-id');
+            jest.advanceTimersByTime(1001);
+            expect(WebContentsManager.loadDeferredViews).toHaveBeenCalledTimes(1);
+            expect(tabManager.deferredLoadTimeout).toBeUndefined();
+
+            // A later load finishing does not trigger it again.
+            tabManager.finishLoading('current-tab-id');
+            jest.advanceTimersByTime(30000);
+            expect(WebContentsManager.loadDeferredViews).toHaveBeenCalledTimes(1);
+            jest.useRealTimers();
+        });
+
         it('should set first tab as active for its own server', () => {
             const tabManager = new TabManager();
             const mockTabView = {

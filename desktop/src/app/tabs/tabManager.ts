@@ -51,7 +51,10 @@ import type {UniqueView} from 'types/config';
 
 const log = new Logger('TabManager');
 
-// How long after startup the non-current servers start loading in the background.
+// The non-current servers start loading shortly after the current server has finished
+// loading. If that never happens (the current server is down, say), they start anyway
+// after the fallback delay.
+const DEFERRED_SERVER_LOAD_AFTER_CURRENT_MS = 1000;
 const DEFERRED_SERVER_LOAD_MS = 20 * 1000;
 
 export class TabManager extends EventEmitter {
@@ -229,9 +232,7 @@ export class TabManager extends EventEmitter {
             // are created empty and load on first activation, or after a
             // grace period so unread badges still catch up in the background.
             const deferLoad = view.serverId !== ServerManager.getCurrentServerId();
-            const webContentsView = deferLoad ?
-                WebContentsManager.createView(view, mainWindow, true) :
-                WebContentsManager.createView(view, mainWindow);
+            const webContentsView = deferLoad ? WebContentsManager.createView(view, mainWindow, true) : WebContentsManager.createView(view, mainWindow);
             if (deferLoad) {
                 this.scheduleDeferredLoads();
             }
@@ -453,6 +454,22 @@ export class TabManager extends EventEmitter {
         if (this.isActiveTab(viewId)) {
             MainWindow.window?.fadeLoadingScreen();
         }
+        this.loadDeferredSoon();
+    };
+
+    // A view has finished loading while other servers are still waiting to load.
+    // The current server no longer competes for startup time, so bring the rest in now
+    // rather than making a switch to them wait for a cold load.
+    private loadDeferredSoon = () => {
+        if (!this.deferredLoadTimeout) {
+            return;
+        }
+        clearTimeout(this.deferredLoadTimeout);
+        this.deferredLoadTimeout = setTimeout(() => {
+            this.deferredLoadTimeout = undefined;
+            WebContentsManager.loadDeferredViews();
+        }, DEFERRED_SERVER_LOAD_AFTER_CURRENT_MS);
+        this.deferredLoadTimeout.unref?.();
     };
 
     private failLoading = (viewId: string) => {
