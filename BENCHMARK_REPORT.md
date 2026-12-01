@@ -100,5 +100,15 @@ revisits are reported separately and the revisit is the primary interaction.
 | 5 | The fork's documentation points to the wrong settings tab. | README and FORK_NOTES say Settings → Servers; the controls are under Settings → General. | Documentation matches the tab the functional test finds the control on. |
 | 6 | `--data-dir` is honoured too late: some stores still write to the default folder. | A packaged run with `--data-dir` created `app-state.json`, `downloads.json`, `permissions.json`, `secure/` and `logs/` under `~/.config/Mattermost`. | A run with `--data-dir` creates nothing in the default folder. |
 | 7 | Two helper renderers stay alive for the whole session although each is needed only briefly: the loading screen and the link-address preview. | With nothing attached, quiet idle: loading screen 20.1 MiB PSS, address preview 16.1 MiB, of 432 MiB for the fork's whole process tree (8.4%), near-zero CPU. | Quiet idle PSS at least 5% below the starting fork, interval excluding zero; two fewer processes in quiet idle. The loading screen still appears on a reload and the address preview still appears when a link is hovered. Startup: no material regression. |
+| 8 | Side effect of the fix for issue 1, found while measuring it: once the window stops drawing frames, the GPU process keeps more driver memory, because Chromium frees unused GPU resources after each frame. | Quiet idle graphics memory 103 MiB with the first candidate against 80–84 MiB for the other builds. Same candidate, nothing attached: 108 MiB when idle, 77 MiB with the cursor forced to keep blinking, 77 MiB with one invisible one-pixel repaint every 5 or 15 s (idle CPU 0.74% → 0.66–0.77%). | Quiet idle graphics memory not above the starting fork's by more than 5 MiB in the same windows, with the idle CPU budget of issue 1 still met. |
+
+**Issue 7 outcome (recorded 2026-12-01, before the final measurement):** the fix was built and
+measured side by side from separate binaries. Quiet idle PSS was 481 and 487 MiB against
+493–512 MiB for the starting fork (about −3.4%), with two fewer processes. That is below the
+5% the test requires. The baseline evidence was overstated: the 36 MiB had been measured while
+other instances of the same executable were running, which makes PSS attribute shared pages
+differently. Measured privately held memory (USS) differed by about 10 MiB. The change is
+reverted rather than the bar lowered, and the two helper renderers are listed as a residual
+cost.
 
 Further candidates are added here, with their test, before any fix for them is written.

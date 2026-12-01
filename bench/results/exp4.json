@@ -1,0 +1,1386 @@
+{
+ "phase": "exp4",
+ "generatedAt": "2026-12-01T21:24:41.521Z",
+ "interact2": {
+  "sessions": 1,
+  "invalidSessions": 1,
+  "hostBusyPct": {
+   "n": 1,
+   "median": 13.8,
+   "mean": 13.8,
+   "sd": null,
+   "min": 13.8,
+   "max": 13.8,
+   "p25": 13.8,
+   "p75": 13.8,
+   "p95": 13.8
+  },
+  "stats": {
+   "switch": {
+    "fork0": {
+     "n": 60,
+     "median": 278.8,
+     "mean": 288.9,
+     "sd": 57.2,
+     "min": 175,
+     "max": 416.4,
+     "p25": 248.9,
+     "p75": 335.7,
+     "p95": 387.7,
+     "sessions": 1,
+     "p95CI": [
+      387.7,
+      387.7
+     ],
+     "medianCI": [
+      278.8,
+      278.8
+     ],
+     "perSessionP95": [
+      387.7
+     ]
+    },
+    "cand": {
+     "n": 60,
+     "median": 274.6,
+     "mean": 285.9,
+     "sd": 55.3,
+     "min": 150,
+     "max": 406.7,
+     "p25": 244.5,
+     "p75": 332,
+     "p95": 368.6,
+     "sessions": 1,
+     "p95CI": [
+      368.6,
+      368.6
+     ],
+     "medianCI": [
+      274.6,
+      274.6
+     ],
+     "perSessionP95": [
+      368.6
+     ]
+    }
+   },
+   "send": {
+    "fork0": {
+     "n": 36,
+     "median": 292.5,
+     "mean": 289.4,
+     "sd": 48.8,
+     "min": 176.4,
+     "max": 421.3,
+     "p25": 270.7,
+     "p75": 313.3,
+     "p95": 360.7,
+     "sessions": 1,
+     "p95CI": [
+      360.7,
+      360.7
+     ],
+     "medianCI": [
+      292.5,
+      292.5
+     ],
+     "perSessionP95": [
+      360.7
+     ]
+    },
+    "cand": {
+     "n": 36,
+     "median": 290.9,
+     "mean": 287.3,
+     "sd": 40,
+     "min": 172.1,
+     "max": 354.6,
+     "p25": 271.5,
+     "p75": 315.6,
+     "p95": 332.9,
+     "sessions": 1,
+     "p95CI": [
+      332.9,
+      332.9
+     ],
+     "medianCI": [
+      290.9,
+      290.9
+     ],
+     "perSessionP95": [
+      332.9
+     ]
+    }
+   },
+   "thread": {
+    "fork0": {
+     "n": 30,
+     "median": 496.2,
+     "mean": 486.2,
+     "sd": 86.6,
+     "min": 308.3,
+     "max": 692,
+     "p25": 444.9,
+     "p75": 522.1,
+     "p95": 621.2,
+     "sessions": 1,
+     "p95CI": [
+      621.2,
+      621.2
+     ],
+     "medianCI": [
+      496.2,
+      496.2
+     ],
+     "perSessionP95": [
+      621.2
+     ]
+    },
+    "cand": {
+     "n": 30,
+     "median": 521.2,
+     "mean": 514,
+     "sd": 81.7,
+     "min": 328.1,
+     "max": 681.2,
+     "p25": 465,
+     "p75": 566.1,
+     "p95": 634.8,
+     "sessions": 1,
+     "p95CI": [
+      634.8,
+      634.8
+     ],
+     "medianCI": [
+      521.2,
+      521.2
+     ],
+     "perSessionP95": [
+      634.8
+     ]
+    }
+   },
+   "firstVisit": {
+    "fork0": {
+     "n": 10,
+     "median": 431.3,
+     "mean": 431.3,
+     "sd": 141,
+     "min": 199.4,
+     "max": 642.1,
+     "p25": 362.6,
+     "p75": 522.2,
+     "p95": 621.4,
+     "sessions": 1,
+     "p95CI": [
+      621.4,
+      621.4
+     ],
+     "medianCI": [
+      431.3,
+      431.3
+     ],
+     "perSessionP95": [
+      621.4
+     ]
+    },
+    "cand": {
+     "n": 10,
+     "median": 465.8,
+     "mean": 455.2,
+     "sd": 137.4,
+     "min": 222.6,
+     "max": 676.5,
+     "p25": 405.9,
+     "p75": 532,
+     "p95": 627.4,
+     "sessions": 1,
+     "p95CI": [
+      627.4,
+      627.4
+     ],
+     "medianCI": [
+      465.8,
+      465.8
+     ],
+     "perSessionP95": [
+      627.4
+     ]
+    }
+   },
+   "threadFirst": {
+    "fork0": {
+     "n": 6,
+     "median": 771.7,
+     "mean": 784.9,
+     "sd": 179.8,
+     "min": 549.3,
+     "max": 1088.8,
+     "p25": 705,
+     "p75": 826.7,
+     "p95": 1027.3,
+     "sessions": 1,
+     "p95CI": [
+      1027.3,
+      1027.3
+     ],
+     "medianCI": [
+      771.7,
+      771.7
+     ],
+     "perSessionP95": [
+      1027.3
+     ]
+    },
+    "cand": {
+     "n": 6,
+     "median": 757.7,
+     "mean": 745.1,
+     "sd": 123.8,
+     "min": 527.6,
+     "max": 864.9,
+     "p25": 715.9,
+     "p75": 834.8,
+     "p95": 863.3,
+     "sessions": 1,
+     "p95CI": [
+      863.3,
+      863.3
+     ],
+     "medianCI": [
+      757.7,
+      757.7
+     ],
+     "perSessionP95": [
+      863.3
+     ]
+    }
+   },
+   "quick": {
+    "fork0": {
+     "n": 4,
+     "median": 428.2,
+     "mean": 458.1,
+     "sd": 95,
+     "min": 381.5,
+     "max": 594.6,
+     "p25": 401.7,
+     "p75": 484.6,
+     "p95": 572.6,
+     "sessions": 1,
+     "p95CI": [
+      572.6,
+      572.6
+     ],
+     "medianCI": [
+      428.2,
+      428.2
+     ],
+     "perSessionP95": [
+      572.6
+     ]
+    },
+    "cand": {
+     "n": 4,
+     "median": 493.5,
+     "mean": 486.4,
+     "sd": 142.2,
+     "min": 321.1,
+     "max": 637.6,
+     "p25": 396.3,
+     "p75": 583.6,
+     "p95": 626.8,
+     "sessions": 1,
+     "p95CI": [
+      626.8,
+      626.8
+     ],
+     "medianCI": [
+      493.5,
+      493.5
+     ],
+     "perSessionP95": [
+      626.8
+     ]
+    }
+   }
+  },
+  "compare": {
+   "cand vs fork0": {
+    "switch": {
+     "p95": {
+      "n": 1,
+      "base": 387.66,
+      "diff": -19.05,
+      "ci": [
+       -19.05,
+       -19.05
+      ],
+      "relPct": -4.91,
+      "relCIPct": [
+       -4.91,
+       -4.91
+      ]
+     },
+     "median": {
+      "n": 1,
+      "base": 278.8,
+      "diff": -4.2,
+      "ci": [
+       -4.2,
+       -4.2
+      ],
+      "relPct": -1.51,
+      "relCIPct": [
+       -1.51,
+       -1.51
+      ]
+     }
+    },
+    "send": {
+     "p95": {
+      "n": 1,
+      "base": 360.73,
+      "diff": -27.85,
+      "ci": [
+       -27.85,
+       -27.85
+      ],
+      "relPct": -7.72,
+      "relCIPct": [
+       -7.72,
+       -7.72
+      ]
+     },
+     "median": {
+      "n": 1,
+      "base": 292.5,
+      "diff": -1.6,
+      "ci": [
+       -1.6,
+       -1.6
+      ],
+      "relPct": -0.55,
+      "relCIPct": [
+       -0.55,
+       -0.55
+      ]
+     }
+    },
+    "thread": {
+     "p95": {
+      "n": 1,
+      "base": 621.23,
+      "diff": 13.6,
+      "ci": [
+       13.6,
+       13.6
+      ],
+      "relPct": 2.19,
+      "relCIPct": [
+       2.19,
+       2.19
+      ]
+     },
+     "median": {
+      "n": 1,
+      "base": 496.2,
+      "diff": 25,
+      "ci": [
+       25,
+       25
+      ],
+      "relPct": 5.04,
+      "relCIPct": [
+       5.04,
+       5.04
+      ]
+     }
+    },
+    "firstVisit": {
+     "p95": {
+      "n": 1,
+      "base": 621.4,
+      "diff": 5.96,
+      "ci": [
+       5.96,
+       5.96
+      ],
+      "relPct": 0.96,
+      "relCIPct": [
+       0.96,
+       0.96
+      ]
+     },
+     "median": {
+      "n": 1,
+      "base": 431.25,
+      "diff": 34.5,
+      "ci": [
+       34.5,
+       34.5
+      ],
+      "relPct": 8,
+      "relCIPct": [
+       8,
+       8
+      ]
+     }
+    },
+    "threadFirst": {
+     "p95": {
+      "n": 1,
+      "base": 1027.25,
+      "diff": -163.92,
+      "ci": [
+       -163.92,
+       -163.92
+      ],
+      "relPct": -15.96,
+      "relCIPct": [
+       -15.96,
+       -15.96
+      ]
+     },
+     "median": {
+      "n": 1,
+      "base": 771.65,
+      "diff": -13.95,
+      "ci": [
+       -13.95,
+       -13.95
+      ],
+      "relPct": -1.81,
+      "relCIPct": [
+       -1.81,
+       -1.81
+      ]
+     }
+    },
+    "quick": {
+     "p95": {
+      "n": 1,
+      "base": 572.6,
+      "diff": 54.2,
+      "ci": [
+       54.2,
+       54.2
+      ],
+      "relPct": 9.47,
+      "relCIPct": [
+       9.47,
+       9.47
+      ]
+     },
+     "median": {
+      "n": 1,
+      "base": 428.15,
+      "diff": 65.3,
+      "ci": [
+       65.3,
+       65.3
+      ],
+      "relPct": 15.25,
+      "relCIPct": [
+       15.25,
+       15.25
+      ]
+     }
+    },
+    "afterWorkPss": {
+     "n": 1,
+     "base": 1249.6,
+     "diff": 2.1,
+     "ci": [
+      2.1,
+      2.1
+     ],
+     "relPct": 0.17,
+     "relCIPct": [
+      0.17,
+      0.17
+     ]
+    },
+    "afterLimitChangesPss": {
+     "n": 1,
+     "base": 1340.7,
+     "diff": -759.2,
+     "ci": [
+      -759.2,
+      -759.2
+     ],
+     "relPct": -56.63,
+     "relCIPct": [
+      -56.63,
+      -56.63
+     ]
+    }
+   }
+  },
+  "scroll": {
+   "fork0": {
+    "historyLoadMs": {
+     "n": 4,
+     "median": 1726.6,
+     "mean": 1747.1,
+     "sd": 135.8,
+     "min": 1622.3,
+     "max": 1913.1,
+     "p25": 1644,
+     "p75": 1829.7,
+     "p95": 1896.4
+    },
+    "historyLong50PerScroll": 7.5,
+    "imageLoadMs": {
+     "n": 4,
+     "median": 1565.6,
+     "mean": 1569.1,
+     "sd": 159.2,
+     "min": 1404.8,
+     "max": 1740.2,
+     "p25": 1450.9,
+     "p75": 1683.8,
+     "p95": 1728.9
+    },
+    "imageLong50PerScroll": 6.5
+   },
+   "cand": {
+    "historyLoadMs": {
+     "n": 4,
+     "median": 1613,
+     "mean": 1644.3,
+     "sd": 72.8,
+     "min": 1598.3,
+     "max": 1752.7,
+     "p25": 1604.6,
+     "p75": 1652.6,
+     "p95": 1732.7
+    },
+    "historyLong50PerScroll": 6.75,
+    "imageLoadMs": {
+     "n": 4,
+     "median": 1514,
+     "mean": 1538.8,
+     "sd": 88.5,
+     "min": 1461.4,
+     "max": 1665.9,
+     "p25": 1495.6,
+     "p75": 1557.2,
+     "p95": 1644.2
+    },
+    "imageLong50PerScroll": 5.5
+   }
+  },
+  "memory": {
+   "fork0": {
+    "afterWorkPssMiB": {
+     "n": 1,
+     "median": 1249.6,
+     "mean": 1249.6,
+     "sd": null,
+     "min": 1249.6,
+     "max": 1249.6,
+     "p25": 1249.6,
+     "p75": 1249.6,
+     "p95": 1249.6
+    },
+    "afterLimitChangesPssMiB": {
+     "n": 1,
+     "median": 1340.7,
+     "mean": 1340.7,
+     "sd": null,
+     "min": 1340.7,
+     "max": 1340.7,
+     "p25": 1340.7,
+     "p75": 1340.7,
+     "p95": 1340.7
+    },
+    "changeMiB": {
+     "n": 1,
+     "median": 91.1,
+     "mean": 91.1,
+     "sd": null,
+     "min": 91.1,
+     "max": 91.1,
+     "p25": 91.1,
+     "p75": 91.1,
+     "p95": 91.1
+    },
+    "peakPssMiB": {
+     "n": 1,
+     "median": 1340.7,
+     "mean": 1340.7,
+     "sd": null,
+     "min": 1340.7,
+     "max": 1340.7,
+     "p25": 1340.7,
+     "p75": 1340.7,
+     "p95": 1340.7
+    },
+    "heapMiB": {
+     "n": 1,
+     "median": 472,
+     "mean": 472,
+     "sd": null,
+     "min": 472,
+     "max": 472,
+     "p25": 472,
+     "p75": 472,
+     "p95": 472
+    },
+    "renderers": 4,
+    "cpuS": {
+     "n": 1,
+     "median": 167.2,
+     "mean": 167.2,
+     "sd": null,
+     "min": 167.2,
+     "max": 167.2,
+     "p25": 167.2,
+     "p75": 167.2,
+     "p95": 167.2
+    }
+   },
+   "cand": {
+    "afterWorkPssMiB": {
+     "n": 1,
+     "median": 1251.7,
+     "mean": 1251.7,
+     "sd": null,
+     "min": 1251.7,
+     "max": 1251.7,
+     "p25": 1251.7,
+     "p75": 1251.7,
+     "p95": 1251.7
+    },
+    "afterLimitChangesPssMiB": {
+     "n": 1,
+     "median": 581.5,
+     "mean": 581.5,
+     "sd": null,
+     "min": 581.5,
+     "max": 581.5,
+     "p25": 581.5,
+     "p75": 581.5,
+     "p95": 581.5
+    },
+    "changeMiB": {
+     "n": 1,
+     "median": -670.2,
+     "mean": -670.2,
+     "sd": null,
+     "min": -670.2,
+     "max": -670.2,
+     "p25": -670.2,
+     "p75": -670.2,
+     "p95": -670.2
+    },
+    "peakPssMiB": {
+     "n": 1,
+     "median": 1251.5,
+     "mean": 1251.5,
+     "sd": null,
+     "min": 1251.5,
+     "max": 1251.5,
+     "p25": 1251.5,
+     "p75": 1251.5,
+     "p95": 1251.5
+    },
+    "heapMiB": {
+     "n": 1,
+     "median": 510,
+     "mean": 510,
+     "sd": null,
+     "min": 510,
+     "max": 510,
+     "p25": 510,
+     "p75": 510,
+     "p95": 510
+    },
+    "renderers": 2,
+    "cpuS": {
+     "n": 1,
+     "median": 164.4,
+     "mean": 164.4,
+     "sd": null,
+     "min": 164.4,
+     "max": 164.4,
+     "p25": 164.4,
+     "p75": 164.4,
+     "p95": 164.4
+    }
+   }
+  },
+  "sidebar": {
+   "fork0": [
+    {
+     "limit": 5,
+     "channelsShown": 5,
+     "dmsShown": 5,
+     "dmsUnreadShown": 2,
+     "dmUnreadServer": 2,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 25,
+     "hiddenMentionChannels": 7
+    },
+    {
+     "limit": 25,
+     "channelsShown": 25,
+     "dmsShown": 5,
+     "dmsUnreadShown": 2,
+     "dmUnreadServer": 2,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 7,
+     "hiddenMentionChannels": 0
+    },
+    {
+     "limit": 15,
+     "channelsShown": 15,
+     "dmsShown": 5,
+     "dmsUnreadShown": 2,
+     "dmUnreadServer": 2,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 17,
+     "hiddenMentionChannels": 0
+    }
+   ],
+   "cand": [
+    {
+     "limit": 5,
+     "channelsShown": 5,
+     "dmsShown": 5,
+     "dmsUnreadShown": 2,
+     "dmUnreadServer": 2,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 25,
+     "hiddenMentionChannels": 7
+    },
+    {
+     "limit": 25,
+     "channelsShown": 25,
+     "dmsShown": 5,
+     "dmsUnreadShown": 2,
+     "dmUnreadServer": 2,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 7,
+     "hiddenMentionChannels": 0
+    },
+    {
+     "limit": 15,
+     "channelsShown": 15,
+     "dmsShown": 5,
+     "dmsUnreadShown": 2,
+     "dmUnreadServer": 2,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 17,
+     "hiddenMentionChannels": 0
+    }
+   ]
+  },
+  "errors": {
+   "fork0": 0,
+   "cand": 0
+  },
+  "sendRetries": {
+   "fork0": 0,
+   "cand": 0
+  }
+ },
+ "dropdown": {
+  "cand": {
+   "sessions": 1,
+   "unopened": [
+    {
+     "n": 9,
+     "renderers": 3,
+     "pssMiB": 495.3,
+     "ussMiB": 340.9,
+     "pages": [
+      "index.html",
+      "loadingScreen.html",
+      "server"
+     ]
+    }
+   ],
+   "server": {
+    "firstOpenMs": [
+     9.6
+    ],
+    "reopenWithinMs": [
+     9.1
+    ],
+    "reopenAfterExpiryMs": [
+     148.4
+    ],
+    "coldOpenDwell150Ms": [
+     6.3
+    ],
+    "hoverOnly": [
+     {
+      "n": 9,
+      "renderers": 3,
+      "pssMiB": 506.6,
+      "ussMiB": 350.8,
+      "pages": [
+       "dropdown.html",
+       "index.html",
+       "server"
+      ]
+     }
+    ],
+    "hoverOnlyAfter20s": [
+     {
+      "n": 8,
+      "renderers": 2,
+      "pssMiB": 490.7,
+      "ussMiB": 335.5,
+      "pages": [
+       "index.html",
+       "server"
+      ]
+     }
+    ],
+    "cyclesMs": {
+     "n": 20,
+     "median": 9,
+     "mean": 8.6,
+     "sd": 2.6,
+     "min": 4,
+     "max": 14,
+     "p25": 8,
+     "p75": 10,
+     "p95": 11.2
+    },
+    "open": [
+     {
+      "n": 10,
+      "renderers": 4,
+      "pssMiB": 520.6,
+      "ussMiB": 363.4,
+      "pages": [
+       "dropdown.html",
+       "index.html",
+       "loadingScreen.html",
+       "server"
+      ]
+     }
+    ],
+    "at55s": [
+     {
+      "n": 9,
+      "renderers": 3,
+      "pssMiB": 499.5,
+      "ussMiB": 343.3,
+      "pages": [
+       "dropdown.html",
+       "index.html",
+       "server"
+      ]
+     }
+    ],
+    "at70s": [
+     {
+      "n": 8,
+      "renderers": 2,
+      "pssMiB": 483.4,
+      "ussMiB": 328.3,
+      "pages": [
+       "index.html",
+       "server"
+      ]
+     }
+    ],
+    "afterCycles": [
+     {
+      "n": 8,
+      "renderers": 2,
+      "pssMiB": 491.9,
+      "ussMiB": 336.7,
+      "pages": [
+       "index.html",
+       "server"
+      ]
+     }
+    ],
+    "contents": [
+     {
+      "buttons": [
+       "Busy",
+       "Add a server"
+      ],
+      "focus": true,
+      "active": ""
+     }
+    ],
+    "afterArrow": [
+     "ServerDropdown__button active"
+    ],
+    "closedByEscape": [
+     true
+    ],
+    "contentsAfterExpiry": [
+     {
+      "buttons": [
+       "Busy",
+       "Add a server"
+      ],
+      "focus": true
+     }
+    ]
+   },
+   "downloads": {
+    "button": [
+     true
+    ],
+    "firstOpenMs": [
+     36.8
+    ],
+    "reopenWithinMs": [
+     11.8
+    ],
+    "reopenAfterExpiryMs": [
+     137.9
+    ],
+    "menuFirstOpenMs": [
+     118.1
+    ],
+    "open": [
+     {
+      "n": 10,
+      "renderers": 4,
+      "pssMiB": 527.2,
+      "ussMiB": 370.3,
+      "pages": [
+       "downloadsDropdown.html",
+       "dropdown.html",
+       "index.html",
+       "server"
+      ]
+     }
+    ],
+    "menuOpen": [
+     {
+      "n": 11,
+      "renderers": 5,
+      "pssMiB": 543.1,
+      "ussMiB": 385.7,
+      "pages": [
+       "downloadsDropdown.html",
+       "downloadsDropdownMenu.html",
+       "dropdown.html",
+       "index.html",
+       "server"
+      ]
+     }
+    ],
+    "at55s": [
+     {
+      "n": 10,
+      "renderers": 4,
+      "pssMiB": 525.1,
+      "ussMiB": 368.1,
+      "pages": [
+       "downloadsDropdown.html",
+       "downloadsDropdownMenu.html",
+       "index.html",
+       "server"
+      ]
+     }
+    ],
+    "at70s": [
+     {
+      "n": 8,
+      "renderers": 2,
+      "pssMiB": 495.7,
+      "ussMiB": 340.2,
+      "pages": [
+       "index.html",
+       "server"
+      ]
+     }
+    ],
+    "contents": [
+     {
+      "files": [
+       "bench-download.txt"
+      ],
+      "focus": true
+     }
+    ],
+    "menuContents": [
+     [
+      "Open",
+      "Show in File Manager",
+      "Clear",
+      "Cancel Download"
+     ]
+    ]
+   },
+   "final": [
+    {
+     "n": 8,
+     "renderers": 2,
+     "pssMiB": 495,
+     "ussMiB": 339.3,
+     "pages": [
+      "index.html",
+      "server"
+     ]
+    }
+   ]
+  }
+ },
+ "two": {
+  "early": {
+   "fork0": {
+    "n": 2,
+    "usableMs": 3092,
+    "atReady": {
+     "renderers": 4,
+     "pssMiB": 684.8,
+     "processes": 13,
+     "secondServerLoaded": [
+      false,
+      false
+     ]
+    },
+    "kBFromSecondServerBeforeSelect": 8.5,
+    "firstSwitchToSecondMs": {
+     "n": 2,
+     "median": 1782.7,
+     "mean": 1782.7,
+     "sd": 149.6,
+     "min": 1676.9,
+     "max": 1888.5,
+     "p25": 1729.8,
+     "p75": 1835.6,
+     "p95": 1877.9
+    },
+    "switchBackMs": {
+     "n": 2,
+     "median": 149.7,
+     "mean": 149.7,
+     "sd": 30.8,
+     "min": 127.9,
+     "max": 171.5,
+     "p25": 138.8,
+     "p75": 160.6,
+     "p95": 169.3
+    },
+    "secondSwitchMs": {
+     "n": 2,
+     "median": 27.1,
+     "mean": 27.1,
+     "sd": 9.1,
+     "min": 20.7,
+     "max": 33.5,
+     "p25": 23.9,
+     "p75": 30.3,
+     "p95": 32.8
+    },
+    "afterSwitch": {
+     "renderers": 6,
+     "pssMiB": 866.9
+    },
+    "end": {
+     "renderers": 6,
+     "pssMiB": 948.6
+    }
+   },
+   "cand": {
+    "n": 2,
+    "usableMs": 3018.7,
+    "atReady": {
+     "renderers": 4,
+     "pssMiB": 758.1,
+     "processes": 13,
+     "secondServerLoaded": [
+      true,
+      true
+     ]
+    },
+    "kBFromSecondServerBeforeSelect": 748.8,
+    "firstSwitchToSecondMs": {
+     "n": 2,
+     "median": 104,
+     "mean": 104,
+     "sd": 1.6,
+     "min": 102.8,
+     "max": 105.1,
+     "p25": 103.4,
+     "p75": 104.5,
+     "p95": 105
+    },
+    "switchBackMs": {
+     "n": 2,
+     "median": 26.4,
+     "mean": 26.4,
+     "sd": 3.5,
+     "min": 23.9,
+     "max": 28.9,
+     "p25": 25.1,
+     "p75": 27.6,
+     "p95": 28.6
+    },
+    "secondSwitchMs": {
+     "n": 2,
+     "median": 23.8,
+     "mean": 23.8,
+     "sd": 1.7,
+     "min": 22.6,
+     "max": 25,
+     "p25": 23.2,
+     "p75": 24.4,
+     "p95": 24.9
+    },
+    "afterSwitch": {
+     "renderers": 5,
+     "pssMiB": 796
+    },
+    "end": {
+     "renderers": 5,
+     "pssMiB": 791.5
+    }
+   }
+  },
+  "late": {
+   "fork0": {
+    "n": 2,
+    "usableMs": 3224.6,
+    "atReady": {
+     "renderers": 4,
+     "pssMiB": 689.2,
+     "processes": 13,
+     "secondServerLoaded": [
+      false,
+      false
+     ]
+    },
+    "at30s": {
+     "renderers": 5,
+     "pssMiB": 723.8,
+     "secondServerLoaded": [
+      true,
+      true
+     ]
+    },
+    "kBFromSecondServerBeforeSelect": 8.5,
+    "kBFromSecondServerAt30s": 753.7,
+    "firstSwitchToSecondMs": {
+     "n": 2,
+     "median": 137.7,
+     "mean": 137.7,
+     "sd": 10.7,
+     "min": 130.2,
+     "max": 145.3,
+     "p25": 134,
+     "p75": 141.5,
+     "p95": 144.5
+    },
+    "switchBackMs": {
+     "n": 2,
+     "median": 200.8,
+     "mean": 200.8,
+     "sd": 40.1,
+     "min": 172.5,
+     "max": 229.2,
+     "p25": 186.7,
+     "p75": 215,
+     "p95": 226.4
+    },
+    "secondSwitchMs": {
+     "n": 2,
+     "median": 20.1,
+     "mean": 20.1,
+     "sd": 9.2,
+     "min": 13.6,
+     "max": 26.6,
+     "p25": 16.8,
+     "p75": 23.3,
+     "p95": 25.9
+    },
+    "afterSwitch": {
+     "renderers": 6,
+     "pssMiB": 753.3
+    },
+    "end": {
+     "renderers": 6,
+     "pssMiB": 709.4
+    }
+   },
+   "cand": {
+    "n": 2,
+    "usableMs": 3059.1,
+    "atReady": {
+     "renderers": 4,
+     "pssMiB": 756.8,
+     "processes": 13,
+     "secondServerLoaded": [
+      true,
+      true
+     ]
+    },
+    "at30s": {
+     "renderers": 4,
+     "pssMiB": 636.3,
+     "secondServerLoaded": [
+      true,
+      true
+     ]
+    },
+    "kBFromSecondServerBeforeSelect": 748.4,
+    "kBFromSecondServerAt30s": 750.8,
+    "firstSwitchToSecondMs": {
+     "n": 2,
+     "median": 107.8,
+     "mean": 107.8,
+     "sd": 1,
+     "min": 107,
+     "max": 108.5,
+     "p25": 107.4,
+     "p75": 108.1,
+     "p95": 108.4
+    },
+    "switchBackMs": {
+     "n": 2,
+     "median": 26.1,
+     "mean": 26.1,
+     "sd": 3.2,
+     "min": 23.8,
+     "max": 28.3,
+     "p25": 25,
+     "p75": 27.2,
+     "p95": 28.1
+    },
+    "secondSwitchMs": {
+     "n": 2,
+     "median": 26,
+     "mean": 26,
+     "sd": 0.9,
+     "min": 25.4,
+     "max": 26.6,
+     "p25": 25.7,
+     "p75": 26.3,
+     "p95": 26.6
+    },
+    "afterSwitch": {
+     "renderers": 4,
+     "pssMiB": 654.9
+    },
+    "end": {
+     "renderers": 4,
+     "pssMiB": 649.7
+    }
+   }
+  }
+ },
+ "functional": {
+  "cand": {
+   "checks": {
+    "menuBuilt": true,
+    "settingsOpens": true,
+    "settingsHasLimit": true,
+    "settingsLimitPersists": true,
+    "sidebarFollowsLimit": true,
+    "dmUnreadsShown": true,
+    "filterToggleOff": true,
+    "filterBackOn": true,
+    "unreadBadgesCorrect": true,
+    "settingsCloses": true,
+    "caretBlinksWhileTyping": true,
+    "caretSteadyAfterIdle": true,
+    "caretBlinksAgainOnInput": true,
+    "addressPreviewOnHover": false,
+    "loadingScreenOnReload": true,
+    "menuReloadWorks": true,
+    "menuBackWorks": true,
+    "sendAfterMenuActions": true,
+    "minimizeHidesPage": true,
+    "restoreShowsPage": true,
+    "quitViaAppExits": true,
+    "relaunchSignedInSameChannel": true,
+    "sendAfterRelaunch": true,
+    "mockOnlyRouting": true,
+    "quitExits": true,
+    "noOrphans": true
+   },
+   "failed": [
+    "addressPreviewOnHover"
+   ],
+   "notes": {
+    "menuItems": 69,
+    "menuTop": [
+     "File",
+     "Edit",
+     "View",
+     "History",
+     "Window",
+     "Help"
+    ],
+    "settingsTabs": [
+     "General",
+     "Notifications",
+     "Language",
+     "Servers",
+     "Advanced"
+    ],
+    "limitSaved": 7,
+    "sidebarAt7": {
+     "limit": 7,
+     "channelsShown": 7,
+     "dmsShown": 5,
+     "dmsUnreadShown": 2,
+     "dmUnreadServer": 2,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 24,
+     "hiddenMentionChannels": 6
+    },
+    "sidebarAt15": {
+     "limit": 15,
+     "channelsShown": 15,
+     "dmsShown": 5,
+     "dmsUnreadShown": 2,
+     "dmUnreadServer": 2,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 17,
+     "hiddenMentionChannels": 0
+    },
+    "hiddenUnread": {
+     "channels": 17,
+     "withMentions": 0
+    },
+    "filterOffChannels": 251,
+    "minimize": {
+     "min": true,
+     "vis": false
+    },
+    "pageWhenMinimized": "hidden/true",
+    "restore": {
+     "min": false,
+     "vis": true
+    },
+    "pageAfterRestore": "visible/true",
+    "restoreNote": "window state and page visibility recover, but no frames are drawn after a client-requested restore in the headless compositor; verify drawing after restore on the real desktop",
+    "quitMs": 406.7,
+    "relaunchUsableMs": 3018.3,
+    "orphans": []
+   }
+  }
+ }
+}

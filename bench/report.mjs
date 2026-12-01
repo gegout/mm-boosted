@@ -13,7 +13,13 @@ const d = (a) => {
     return {n: s.n, median: r1(s.median), mean: r1(s.mean), sd: r1(s.sd), min: r1(s.min), max: r1(s.max), p25: r1(s.p25), p75: r1(s.p75), p95: r1(s.p95)};
 };
 const cmp = (c) => ({n: c.n, base: r2(c.base), diff: r2(c.diff), ci: c.ci.map(r2), relPct: r2(c.rel * 100), relCIPct: c.relCI.map((x) => r2(x * 100))});
-const pairsOf = (variants) => {
+// Comparisons always read "<later> vs <earlier>" in this order, so the direction is the same
+// in every table: the starting fork against upstream, the final build against both, and the
+// starting fork against its own independent copy (the baseline against itself).
+const ORDER = ['upstream', 'fork0b', 'fork0', 'fork0-nofilter', 'cand', 'final'];
+const rank = (v) => (ORDER.indexOf(v) === -1 ? ORDER.length : ORDER.indexOf(v));
+const pairsOf = (unsorted) => {
+    const variants = unsorted.slice().sort((x, y) => rank(x) - rank(y));
     const out = [];
     for (let i = 0; i < variants.length; i++) {
         for (let j = i + 1; j < variants.length; j++) {
@@ -366,12 +372,35 @@ function smoke(phase) {
     return rows.length ? rows.map((r) => ({key: r.key, valid: r.valid, noDebugPort: r.noDebugPort, processes: r.at20s?.n, renderers: r.at20s?.renderers, pssMiB: r.at20s?.pssMiB, idleCpuPct: r2(r.idle60s?.cpuPct), idlePssMiB: r1(r.idle60s?.pssMiB), clientMarkedRead: r.clientMarkedRead, routing: r.routing, cleanExit: r.stop?.clean, error: r.error})) : null;
 }
 
+// Attribution side runs (never headline numbers): per-thread CPU with nothing attached, the
+// instrumented idle profiles and the idle trace.
+function attribution() {
+    const dir = path.join(RAW, 'attrib');
+    if (!fs.existsSync(dir)) {
+        return;
+    }
+    const out = {threads: {}, profiles: {}, trace: {}};
+    for (const f of fs.readdirSync(dir).filter((x) => x.endsWith('.json'))) {
+        const j = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+        const name = f.replace(/\.json$/, '');
+        if (j.threads) {
+            out.threads[name] = {variant: j.variant, seconds: j.wallS, blurred: j.blurred, css: j.css, totalCpuPct: j.totalCpuPct, pssMiB: j.pssMiB, byProcess: j.byProc, topThreads: j.threads.slice(0, 10), memory: j.memory?.slice(0, 10)};
+        } else if (j.renderers) {
+            out.profiles[name] = {variant: j.variant, seconds: j.wallS, note: 'profiler attached: totals are inflated, use for relative main-thread work only', renderers: j.renderers.map((r) => ({page: r.url, mainThreadTaskPct: r.taskPct, scriptPct: r.scriptPct, layouts: r.metrics.LayoutCount, styleRecalcs: r.metrics.RecalcStyleCount, heapMiB: r.metrics.JSHeapUsedMiB, nodes: r.metrics.Nodes, network: r.net ? {requests: r.net.requests, wsReceived: r.net.wsRecv, wsSent: r.net.wsSent, bytes: r.net.bytes, urls: r.net.urls} : undefined}))};
+        } else if (j.perThread) {
+            out.trace[name] = {variant: j.variant, seconds: j.seconds, perThread: j.perThread, tasks: j.tasks.slice(0, 15), workInsideTasks: j.nested.slice(0, 15)};
+        }
+    }
+    writeJSON(path.join(RESULTS, 'attribution.json'), out);
+}
+
 export async function summarize() {
     if (!fs.existsSync(RAW)) {
         return;
     }
+    attribution();
     for (const phase of fs.readdirSync(RAW)) {
-        if (phase === 'dev') {
+        if (phase === 'dev' || phase === 'attrib') {
             continue;
         }
         const out = {phase, generatedAt: new Date().toISOString(), startup: startup(phase), interact: interact(phase), interact2: interact2(phase), idle: idle(phase), idleQuiet: idle(phase, 'idle-quiet'), idleSolo: idleSolo(phase), dropdown: dropdown(phase), two: two(phase), functional: functional(phase), soak: soak(phase), smoke: smoke(phase)};

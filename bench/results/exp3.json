@@ -1,0 +1,210 @@
+{
+ "phase": "exp3",
+ "generatedAt": "2026-12-01T21:24:41.487Z",
+ "interact": {
+  "sessions": {
+   "cand": 1
+  },
+  "invalidSessions": 0,
+  "stats": {
+   "switch": {
+    "cand": {
+     "n": 30,
+     "median": 274.1,
+     "mean": 286.4,
+     "sd": 98.6,
+     "min": 132.8,
+     "max": 563.6,
+     "p25": 220.3,
+     "p75": 308.8,
+     "p95": 483.2,
+     "sessions": 1,
+     "p95CI": [
+      483.2,
+      483.2
+     ],
+     "medianCI": [
+      274.1,
+      274.1
+     ]
+    }
+   },
+   "send": {
+    "cand": {
+     "n": 30,
+     "median": 223.1,
+     "mean": 233.2,
+     "sd": 33.9,
+     "min": 160.6,
+     "max": 325.6,
+     "p25": 210.5,
+     "p75": 250.2,
+     "p95": 298.8,
+     "sessions": 1,
+     "p95CI": [
+      298.8,
+      298.8
+     ],
+     "medianCI": [
+      223.1,
+      223.1
+     ]
+    }
+   },
+   "thread": {
+    "cand": {
+     "n": 30,
+     "median": 628.2,
+     "mean": 629.2,
+     "sd": 84.9,
+     "min": 385.3,
+     "max": 746,
+     "p25": 578.8,
+     "p75": 701.5,
+     "p95": 740.3,
+     "sessions": 1,
+     "p95CI": [
+      740.3,
+      740.3
+     ],
+     "medianCI": [
+      628.2,
+      628.2
+     ]
+    }
+   },
+   "quick": {
+    "cand": {
+     "n": 4,
+     "median": 400.7,
+     "mean": 402,
+     "sd": 83.6,
+     "min": 323.5,
+     "max": 482.9,
+     "p25": 333.3,
+     "p75": 469.4,
+     "p95": 480.2,
+     "sessions": 1,
+     "p95CI": [
+      480.2,
+      480.2
+     ],
+     "medianCI": [
+      400.7,
+      400.7
+     ]
+    }
+   }
+  },
+  "compare": {},
+  "scroll": {
+   "cand": {
+    "historyLoadMs": {
+     "n": 5,
+     "median": 1561.1,
+     "mean": 1625.3,
+     "sd": 126.8,
+     "min": 1510.3,
+     "max": 1827.3,
+     "p25": 1559.9,
+     "p75": 1668.2,
+     "p95": 1795.5
+    },
+    "historyLong50PerScroll": 6.2,
+    "historyMaxFrameMs": {
+     "n": 5,
+     "median": 293.5,
+     "mean": 288.5,
+     "sd": 11.4,
+     "min": 268.2,
+     "max": 294.2,
+     "p25": 293.1,
+     "p75": 293.7,
+     "p95": 294.1
+    },
+    "imageLoadMs": {
+     "n": 5,
+     "median": 1655.1,
+     "mean": 1668.5,
+     "sd": 173,
+     "min": 1504.5,
+     "max": 1905.7,
+     "p25": 1507.1,
+     "p75": 1770.1,
+     "p95": 1878.6
+    },
+    "imageLong50PerScroll": 5.8,
+    "imageMaxFrameMs": {
+     "n": 5,
+     "median": 277.1,
+     "mean": 291.1,
+     "sd": 54,
+     "min": 242.7,
+     "max": 365.6,
+     "p25": 243.3,
+     "p75": 326.8,
+     "p95": 357.8
+    }
+   }
+  },
+  "sidebar": {
+   "cand": [
+    {
+     "limit": 5,
+     "channelsShown": 5,
+     "dmsShown": 5,
+     "dmsUnreadShown": 2,
+     "dmUnreadServer": 2,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 25,
+     "hiddenMentionChannels": 7
+    },
+    {
+     "limit": 25,
+     "channelsShown": 25,
+     "dmsShown": 5,
+     "dmsUnreadShown": 2,
+     "dmUnreadServer": 2,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 7,
+     "hiddenMentionChannels": 0
+    },
+    {
+     "limit": 15,
+     "channelsShown": 15,
+     "dmsShown": 5,
+     "dmsUnreadShown": 2,
+     "dmUnreadServer": 2,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 17,
+     "hiddenMentionChannels": 0
+    }
+   ]
+  },
+  "errors": {
+   "cand": 0
+  },
+  "sendRetries": {
+   "cand": 0
+  },
+  "endPss": {
+   "cand": {
+    "n": 1,
+    "median": 665,
+    "mean": 665,
+    "sd": null,
+    "min": 665,
+    "max": 665,
+    "p25": 665,
+    "p75": 665,
+    "p95": 665
+   }
+  }
+ }
+}

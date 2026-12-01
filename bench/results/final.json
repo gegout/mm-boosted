@@ -1,0 +1,242 @@
+{
+ "phase": "final",
+ "generatedAt": "2026-12-01T21:24:41.816Z",
+ "functional": {
+  "upstream": {
+   "checks": {
+    "menuBuilt": true,
+    "settingsOpens": true,
+    "settingsCloses": true,
+    "addressPreviewOnHover": true,
+    "loadingScreenOnReload": true,
+    "menuReloadWorks": true,
+    "menuBackWorks": true,
+    "sendAfterMenuActions": true,
+    "minimizeHidesPage": true,
+    "restoreShowsPage": true,
+    "quitViaAppExits": true,
+    "relaunchSignedInSameChannel": true,
+    "sendAfterRelaunch": true,
+    "mockOnlyRouting": true,
+    "quitExits": true,
+    "noOrphans": true
+   },
+   "failed": [],
+   "notes": {
+    "menuItems": 71,
+    "menuTop": [
+     "File",
+     "Edit",
+     "View",
+     "History",
+     "Window",
+     "Help"
+    ],
+    "settingsTabs": [
+     "General",
+     "Notifications",
+     "Language",
+     "Servers",
+     "Advanced"
+    ],
+    "minimize": {
+     "min": true,
+     "vis": false
+    },
+    "pageWhenMinimized": "hidden/true",
+    "restore": {
+     "min": false,
+     "vis": true
+    },
+    "pageAfterRestore": "visible/true",
+    "restoreNote": "window state and page visibility recover, but no frames are drawn after a client-requested restore in the headless compositor; verify drawing after restore on the real desktop",
+    "quitMs": 456.9,
+    "relaunchUsableMs": 3311.3,
+    "orphans": []
+   }
+  },
+  "fork0": {
+   "checks": {
+    "menuBuilt": true,
+    "settingsOpens": true,
+    "settingsHasLimit": true,
+    "settingsLimitPersists": true,
+    "sidebarFollowsLimit": true,
+    "dmUnreadsShown": true,
+    "filterToggleOff": true,
+    "filterBackOn": true,
+    "unreadBadgesCorrect": true,
+    "settingsCloses": true,
+    "addressPreviewOnHover": true,
+    "loadingScreenOnReload": true,
+    "menuReloadWorks": true,
+    "menuBackWorks": true,
+    "sendAfterMenuActions": true,
+    "minimizeHidesPage": true,
+    "restoreShowsPage": true,
+    "quitViaAppExits": true,
+    "relaunchSignedInSameChannel": true,
+    "sendAfterRelaunch": true,
+    "mockOnlyRouting": true,
+    "quitExits": true,
+    "noOrphans": true
+   },
+   "failed": [],
+   "notes": {
+    "menuItems": 71,
+    "menuTop": [
+     "File",
+     "Edit",
+     "View",
+     "History",
+     "Window",
+     "Help"
+    ],
+    "settingsTabs": [
+     "General",
+     "Notifications",
+     "Language",
+     "Servers",
+     "Advanced"
+    ],
+    "limitSaved": 7,
+    "sidebarAt7": {
+     "limit": 7,
+     "channelsShown": 7,
+     "dmsShown": 5,
+     "dmsUnreadShown": 5,
+     "dmUnreadServer": 5,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 24,
+     "hiddenMentionChannels": 5
+    },
+    "sidebarAt15": {
+     "limit": 15,
+     "channelsShown": 15,
+     "dmsShown": 5,
+     "dmsUnreadShown": 5,
+     "dmUnreadServer": 5,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 17,
+     "hiddenMentionChannels": 0
+    },
+    "hiddenUnread": {
+     "channels": 17,
+     "withMentions": 0
+    },
+    "filterOffChannels": 251,
+    "minimize": {
+     "min": true,
+     "vis": false
+    },
+    "pageWhenMinimized": "hidden/true",
+    "restore": {
+     "min": false,
+     "vis": true
+    },
+    "pageAfterRestore": "visible/true",
+    "restoreNote": "window state and page visibility recover, but no frames are drawn after a client-requested restore in the headless compositor; verify drawing after restore on the real desktop",
+    "quitMs": 406.1,
+    "relaunchUsableMs": 3342.6,
+    "orphans": []
+   }
+  },
+  "final": {
+   "checks": {
+    "menuBuilt": true,
+    "settingsOpens": true,
+    "settingsHasLimit": true,
+    "settingsLimitPersists": true,
+    "sidebarFollowsLimit": true,
+    "dmUnreadsShown": true,
+    "filterToggleOff": true,
+    "filterBackOn": true,
+    "unreadBadgesCorrect": true,
+    "settingsCloses": true,
+    "caretBlinksWhileTyping": true,
+    "caretSteadyAfterIdle": true,
+    "caretBlinksAgainOnInput": true,
+    "addressPreviewOnHover": true,
+    "loadingScreenOnReload": true,
+    "menuReloadWorks": true,
+    "menuBackWorks": true,
+    "sendAfterMenuActions": true,
+    "minimizeHidesPage": true,
+    "restoreShowsPage": true,
+    "quitViaAppExits": true,
+    "relaunchSignedInSameChannel": true,
+    "sendAfterRelaunch": true,
+    "mockOnlyRouting": true,
+    "quitExits": true,
+    "noOrphans": true
+   },
+   "failed": [],
+   "notes": {
+    "menuItems": 69,
+    "menuTop": [
+     "File",
+     "Edit",
+     "View",
+     "History",
+     "Window",
+     "Help"
+    ],
+    "settingsTabs": [
+     "General",
+     "Notifications",
+     "Language",
+     "Servers",
+     "Advanced"
+    ],
+    "limitSaved": 7,
+    "sidebarAt7": {
+     "limit": 7,
+     "channelsShown": 7,
+     "dmsShown": 5,
+     "dmsUnreadShown": 5,
+     "dmUnreadServer": 5,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 24,
+     "hiddenMentionChannels": 5
+    },
+    "sidebarAt15": {
+     "limit": 15,
+     "channelsShown": 15,
+     "dmsShown": 5,
+     "dmsUnreadShown": 5,
+     "dmUnreadServer": 5,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 17,
+     "hiddenMentionChannels": 0
+    },
+    "hiddenUnread": {
+     "channels": 17,
+     "withMentions": 0
+    },
+    "filterOffChannels": 251,
+    "minimize": {
+     "min": true,
+     "vis": false
+    },
+    "pageWhenMinimized": "hidden/true",
+    "restore": {
+     "min": false,
+     "vis": true
+    },
+    "pageAfterRestore": "visible/true",
+    "restoreNote": "window state and page visibility recover, but no frames are drawn after a client-requested restore in the headless compositor; verify drawing after restore on the real desktop",
+    "quitMs": 408,
+    "relaunchUsableMs": 3201,
+    "orphans": []
+   }
+  }
+ }
+}

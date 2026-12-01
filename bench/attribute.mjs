@@ -252,6 +252,12 @@ async function threads() {
             // Hypothesis test: no focused text field, so no blinking caret.
             out.blurred = await app.cdp.value(serverTarget(server), `(document.activeElement && document.activeElement.blur(), document.activeElement.tagName)`);
         }
+        if (opt('js', false)) {
+            // Hypothesis test: run a snippet in the server view before measuring.
+            out.js = String(opt('js'));
+            out.jsResult = await app.cdp.value(serverTarget(server), out.js);
+            await sleep(1000);
+        }
         if (opt('css', false)) {
             // Hypothesis test: inject a stylesheet into the server view before measuring.
             const s2 = await app.cdp.sessionFor(serverTarget(server));
@@ -294,6 +300,8 @@ async function threads() {
         const mm0 = mem(m0);
         const mm1 = mem(m1);
         out.memory = m1.procs.map((p) => ({proc: p.role + (map.find((r) => r.pid === p.pid) ? `[${map.find((r) => r.pid === p.pid).url}]` : ''), pssMiB: mm1[p.pid], deltaMiB: round(mm1[p.pid] - (mm0[p.pid] ?? mm1[p.pid]), 1)})).sort((x, y) => y.pssMiB - x.pssMiB);
+        const drm = (smp) => round(smp.procs.reduce((s2, p) => s2 + (p.drmKiB || 0), 0) / 1024, 1);
+        out.graphicsMiB = {start: drm(m0), end: drm(m1)};
         out.pssMiB = round(m1.procs.reduce((s2, p) => s2 + (p.pss || 0), 0) / 1024, 1);
         out.pssDeltaMiB = round(out.pssMiB - (m0.procs.reduce((s2, p) => s2 + (p.pss || 0), 0) / 1024), 1);
     } catch (e) {
@@ -306,6 +314,7 @@ async function threads() {
         console.log('ERROR', out.error);
         return;
     }
+    console.log('  graphics memory MiB:', JSON.stringify(out.graphicsMiB), out.css ? 'css override' : '');
     console.log('  by process:', JSON.stringify(out.byProc));
     for (const r of out.threads.slice(0, 22)) {
         console.log(`  ${String(r.cpuPct).padStart(7)}%  ${r.proc.padEnd(30)} ${r.thread}`);

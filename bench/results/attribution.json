@@ -1,0 +1,1324 @@
+{
+ "threads": {
+  "threads-cand1": {
+   "variant": "cand",
+   "seconds": 300,
+   "totalCpuPct": 0.7,
+   "pssMiB": 498.3,
+   "byProcess": {
+    "renderer[server]": 0.53,
+    "main": 0.11,
+    "gpu-process": 0.027,
+    "utility:network.Network": 0.013,
+    "renderer[urlView.html]": 0.007,
+    "renderer[index.html]": 0.006,
+    "renderer[loadingScreen.html]": 0.006
+   },
+   "topThreads": [
+    {
+     "proc": "renderer[server]",
+     "thread": "ThreadPoolForeg",
+     "cpuPct": 0.363
+    },
+    {
+     "proc": "renderer[server]",
+     "thread": "mm-boosted",
+     "cpuPct": 0.16
+    },
+    {
+     "proc": "main",
+     "thread": "mm-boosted",
+     "cpuPct": 0.06
+    },
+    {
+     "proc": "main",
+     "thread": "MemoryInfra",
+     "cpuPct": 0.033
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "mm-boosted",
+     "cpuPct": 0.027
+    },
+    {
+     "proc": "utility:network.Network",
+     "thread": "Chrome_ChildIOT",
+     "cpuPct": 0.01
+    },
+    {
+     "proc": "main",
+     "thread": "Chrome_IOThread",
+     "cpuPct": 0.007
+    },
+    {
+     "proc": "main",
+     "thread": "V8Worker",
+     "cpuPct": 0.007
+    },
+    {
+     "proc": "renderer[server]",
+     "thread": "Chrome_ChildIOT",
+     "cpuPct": 0.007
+    },
+    {
+     "proc": "renderer[urlView.html]",
+     "thread": "mm-boosted",
+     "cpuPct": 0.007
+    }
+   ],
+   "memory": [
+    {
+     "proc": "renderer[server]",
+     "pssMiB": 193.9,
+     "deltaMiB": -6.2
+    },
+    {
+     "proc": "main",
+     "pssMiB": 104.9,
+     "deltaMiB": 0.7
+    },
+    {
+     "proc": "gpu-process",
+     "pssMiB": 57.2,
+     "deltaMiB": -2.1
+    },
+    {
+     "proc": "renderer[index.html]",
+     "pssMiB": 37.5,
+     "deltaMiB": -0.1
+    },
+    {
+     "proc": "renderer[loadingScreen.html]",
+     "pssMiB": 30.9,
+     "deltaMiB": -0.6
+    },
+    {
+     "proc": "utility:network.Network",
+     "pssMiB": 26.3,
+     "deltaMiB": 0
+    },
+    {
+     "proc": "renderer[urlView.html]",
+     "pssMiB": 24.4,
+     "deltaMiB": 1.9
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 12.2,
+     "deltaMiB": 0
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 8.6,
+     "deltaMiB": 0
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 2.5,
+     "deltaMiB": -0.1
+    }
+   ]
+  },
+  "threads-cand2": {
+   "variant": "cand",
+   "seconds": 300,
+   "totalCpuPct": 0.64,
+   "pssMiB": 475.6,
+   "byProcess": {
+    "renderer[server]": 0.517,
+    "main": 0.09,
+    "gpu-process": 0.023,
+    "utility:network.Network": 0.01,
+    "renderer[index.html]": 0.003
+   },
+   "topThreads": [
+    {
+     "proc": "renderer[server]",
+     "thread": "ThreadPoolForeg",
+     "cpuPct": 0.37
+    },
+    {
+     "proc": "renderer[server]",
+     "thread": "mm-boosted",
+     "cpuPct": 0.147
+    },
+    {
+     "proc": "main",
+     "thread": "mm-boosted",
+     "cpuPct": 0.063
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "mm-boosted",
+     "cpuPct": 0.023
+    },
+    {
+     "proc": "main",
+     "thread": "MemoryInfra",
+     "cpuPct": 0.017
+    },
+    {
+     "proc": "main",
+     "thread": "Chrome_IOThread",
+     "cpuPct": 0.007
+    },
+    {
+     "proc": "utility:network.Network",
+     "thread": "Chrome_ChildIOT",
+     "cpuPct": 0.007
+    },
+    {
+     "proc": "main",
+     "thread": "CacheThread_Blo",
+     "cpuPct": 0.003
+    },
+    {
+     "proc": "utility:network.Network",
+     "thread": "mm-boosted",
+     "cpuPct": 0.003
+    },
+    {
+     "proc": "renderer[index.html]",
+     "thread": "mm-boosted",
+     "cpuPct": 0.003
+    }
+   ],
+   "memory": [
+    {
+     "proc": "renderer[server]",
+     "pssMiB": 207.4,
+     "deltaMiB": -0.8
+    },
+    {
+     "proc": "main",
+     "pssMiB": 107.6,
+     "deltaMiB": 1.1
+    },
+    {
+     "proc": "gpu-process",
+     "pssMiB": 59,
+     "deltaMiB": -2.4
+    },
+    {
+     "proc": "renderer[index.html]",
+     "pssMiB": 47.3,
+     "deltaMiB": 0.1
+    },
+    {
+     "proc": "utility:network.Network",
+     "pssMiB": 27.8,
+     "deltaMiB": -0.1
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 12.9,
+     "deltaMiB": 0
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 10.1,
+     "deltaMiB": -0.1
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 3.4,
+     "deltaMiB": 0
+    }
+   ]
+  },
+  "threads-fork0-nofilter": {
+   "variant": "fork0-nofilter",
+   "seconds": 300,
+   "totalCpuPct": 1.91,
+   "pssMiB": 404.9,
+   "byProcess": {
+    "renderer[server]": 1,
+    "gpu-process": 0.587,
+    "main": 0.296,
+    "utility:network.Network": 0.013,
+    "renderer[loadingScreen.html]": 0.007,
+    "renderer[index.html]": 0.006,
+    "renderer[urlView.html]": 0.003
+   },
+   "topThreads": [
+    {
+     "proc": "renderer[server]",
+     "thread": "ThreadPoolForeg",
+     "cpuPct": 0.407
+    },
+    {
+     "proc": "renderer[server]",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.323
+    },
+    {
+     "proc": "renderer[server]",
+     "thread": "Compositor",
+     "cpuPct": 0.267
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "VizCompositorTh",
+     "cpuPct": 0.267
+    },
+    {
+     "proc": "main",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.22
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.217
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "Chrome_ChildIOT",
+     "cpuPct": 0.103
+    },
+    {
+     "proc": "main",
+     "thread": "MemoryInfra",
+     "cpuPct": 0.053
+    },
+    {
+     "proc": "main",
+     "thread": "Chrome_IOThread",
+     "cpuPct": 0.02
+    },
+    {
+     "proc": "utility:network.Network",
+     "thread": "Chrome_ChildIOT",
+     "cpuPct": 0.01
+    }
+   ],
+   "memory": [
+    {
+     "proc": "renderer[server]",
+     "pssMiB": 180.6,
+     "deltaMiB": -1.1
+    },
+    {
+     "proc": "main",
+     "pssMiB": 74.2,
+     "deltaMiB": 0.4
+    },
+    {
+     "proc": "gpu-process",
+     "pssMiB": 55.1,
+     "deltaMiB": -2.4
+    },
+    {
+     "proc": "renderer[index.html]",
+     "pssMiB": 25.8,
+     "deltaMiB": 0
+    },
+    {
+     "proc": "renderer[loadingScreen.html]",
+     "pssMiB": 20.4,
+     "deltaMiB": -0.5
+    },
+    {
+     "proc": "utility:network.Network",
+     "pssMiB": 18,
+     "deltaMiB": 0
+    },
+    {
+     "proc": "renderer[urlView.html]",
+     "pssMiB": 16.3,
+     "deltaMiB": 1.3
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 7.9,
+     "deltaMiB": 0
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 4.4,
+     "deltaMiB": 0
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 2.2,
+     "deltaMiB": 0
+    }
+   ]
+  },
+  "threads-fork0": {
+   "variant": "fork0",
+   "seconds": 300,
+   "totalCpuPct": 2.61,
+   "pssMiB": 432.2,
+   "byProcess": {
+    "renderer[server]": 1.687,
+    "gpu-process": 0.58,
+    "main": 0.299,
+    "utility:network.Network": 0.02,
+    "renderer[urlView.html]": 0.01,
+    "renderer[index.html]": 0.003,
+    "renderer[loadingScreen.html]": 0.006
+   },
+   "topThreads": [
+    {
+     "proc": "renderer[server]",
+     "thread": "ThreadPoolForeg",
+     "cpuPct": 0.85
+    },
+    {
+     "proc": "renderer[server]",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.567
+    },
+    {
+     "proc": "renderer[server]",
+     "thread": "Compositor",
+     "cpuPct": 0.267
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "VizCompositorTh",
+     "cpuPct": 0.263
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.217
+    },
+    {
+     "proc": "main",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.213
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "Chrome_ChildIOT",
+     "cpuPct": 0.1
+    },
+    {
+     "proc": "main",
+     "thread": "MemoryInfra",
+     "cpuPct": 0.06
+    },
+    {
+     "proc": "main",
+     "thread": "Chrome_IOThread",
+     "cpuPct": 0.023
+    },
+    {
+     "proc": "utility:network.Network",
+     "thread": "Chrome_ChildIOT",
+     "cpuPct": 0.01
+    }
+   ],
+   "memory": [
+    {
+     "proc": "renderer[server]",
+     "pssMiB": 205.9,
+     "deltaMiB": 8.2
+    },
+    {
+     "proc": "main",
+     "pssMiB": 75.9,
+     "deltaMiB": 0.6
+    },
+    {
+     "proc": "gpu-process",
+     "pssMiB": 56,
+     "deltaMiB": -2.3
+    },
+    {
+     "proc": "renderer[index.html]",
+     "pssMiB": 25.4,
+     "deltaMiB": 0.7
+    },
+    {
+     "proc": "renderer[loadingScreen.html]",
+     "pssMiB": 20.1,
+     "deltaMiB": 0.5
+    },
+    {
+     "proc": "utility:network.Network",
+     "pssMiB": 18.1,
+     "deltaMiB": 0.4
+    },
+    {
+     "proc": "renderer[urlView.html]",
+     "pssMiB": 16.1,
+     "deltaMiB": 1.5
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 7.9,
+     "deltaMiB": 0.2
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 4.4,
+     "deltaMiB": 0.3
+    },
+    {
+     "proc": "zygote",
+     "pssMiB": 2.2,
+     "deltaMiB": 0
+    }
+   ]
+  },
+  "threads-upstream-blur": {
+   "variant": "upstream",
+   "seconds": 180,
+   "blurred": "BODY",
+   "totalCpuPct": 0.72,
+   "pssMiB": 463.4,
+   "byProcess": {
+    "renderer[server]": 0.489,
+    "main": 0.134,
+    "gpu-process": 0.039,
+    "utility:network.Network": 0.018,
+    "renderer[downloadsDropdown.html]": 0.006,
+    "renderer[downloadsDropdownMenu.html]": 0.006,
+    "renderer[dropdown.html]": 0.006,
+    "renderer[index.html]": 0.006,
+    "renderer[urlView.html]": 0.006,
+    "renderer[loadingScreen.html]": 0.006
+   },
+   "topThreads": [
+    {
+     "proc": "renderer[server]",
+     "thread": "ThreadPoolForeg",
+     "cpuPct": 0.328
+    },
+    {
+     "proc": "renderer[server]",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.161
+    },
+    {
+     "proc": "main",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.072
+    },
+    {
+     "proc": "main",
+     "thread": "MemoryInfra",
+     "cpuPct": 0.056
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.033
+    },
+    {
+     "proc": "main",
+     "thread": "Chrome_IOThread",
+     "cpuPct": 0.006
+    },
+    {
+     "proc": "utility:network.Network",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.006
+    },
+    {
+     "proc": "utility:network.Network",
+     "thread": "ThreadPoolForeg",
+     "cpuPct": 0.006
+    },
+    {
+     "proc": "utility:network.Network",
+     "thread": "Chrome_ChildIOT",
+     "cpuPct": 0.006
+    },
+    {
+     "proc": "renderer[downloadsDropdown.html]",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.006
+    }
+   ],
+   "memory": [
+    {
+     "proc": "renderer[server]",
+     "pssMiB": 183.5,
+     "deltaMiB": 1.7
+    },
+    {
+     "proc": "main",
+     "pssMiB": 83.8,
+     "deltaMiB": 0.1
+    },
+    {
+     "proc": "gpu-process",
+     "pssMiB": 48.7,
+     "deltaMiB": -2.4
+    },
+    {
+     "proc": "renderer[index.html]",
+     "pssMiB": 25,
+     "deltaMiB": 0
+    },
+    {
+     "proc": "renderer[loadingScreen.html]",
+     "pssMiB": 19.6,
+     "deltaMiB": -1.1
+    },
+    {
+     "proc": "utility:network.Network",
+     "pssMiB": 19.2,
+     "deltaMiB": -0.1
+    },
+    {
+     "proc": "renderer[dropdown.html]",
+     "pssMiB": 19.2,
+     "deltaMiB": -0.5
+    },
+    {
+     "proc": "renderer[downloadsDropdown.html]",
+     "pssMiB": 17.5,
+     "deltaMiB": -0.8
+    },
+    {
+     "proc": "renderer[downloadsDropdownMenu.html]",
+     "pssMiB": 17.1,
+     "deltaMiB": -0.2
+    },
+    {
+     "proc": "renderer[urlView.html]",
+     "pssMiB": 15.3,
+     "deltaMiB": 1.1
+    }
+   ]
+  },
+  "threads-upstream-caretmanual": {
+   "variant": "upstream",
+   "seconds": 180,
+   "css": "* { caret-animation: manual !important; }",
+   "totalCpuPct": 0.58,
+   "pssMiB": 466.9,
+   "byProcess": {
+    "renderer[server]": 0.334,
+    "main": 0.14,
+    "gpu-process": 0.039,
+    "utility:network.Network": 0.017,
+    "renderer[dropdown.html]": 0.011,
+    "renderer[loadingScreen.html]": 0.017,
+    "renderer[downloadsDropdown.html]": 0.012,
+    "renderer[urlView.html]": 0.006
+   },
+   "topThreads": [
+    {
+     "proc": "renderer[server]",
+     "thread": "ThreadPoolForeg",
+     "cpuPct": 0.2
+    },
+    {
+     "proc": "renderer[server]",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.128
+    },
+    {
+     "proc": "main",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.067
+    },
+    {
+     "proc": "main",
+     "thread": "MemoryInfra",
+     "cpuPct": 0.061
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.033
+    },
+    {
+     "proc": "utility:network.Network",
+     "thread": "Chrome_ChildIOT",
+     "cpuPct": 0.011
+    },
+    {
+     "proc": "renderer[dropdown.html]",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.011
+    },
+    {
+     "proc": "renderer[loadingScreen.html]",
+     "thread": "ThreadPoolForeg",
+     "cpuPct": 0.011
+    },
+    {
+     "proc": "main",
+     "thread": "ThreadPoolSingl",
+     "cpuPct": 0.006
+    },
+    {
+     "proc": "main",
+     "thread": "Chrome_IOThread",
+     "cpuPct": 0.006
+    }
+   ],
+   "memory": [
+    {
+     "proc": "renderer[server]",
+     "pssMiB": 187.4,
+     "deltaMiB": 7.6
+    },
+    {
+     "proc": "main",
+     "pssMiB": 83.2,
+     "deltaMiB": -0.9
+    },
+    {
+     "proc": "gpu-process",
+     "pssMiB": 49,
+     "deltaMiB": -2.5
+    },
+    {
+     "proc": "renderer[index.html]",
+     "pssMiB": 25,
+     "deltaMiB": 0
+    },
+    {
+     "proc": "renderer[loadingScreen.html]",
+     "pssMiB": 19.5,
+     "deltaMiB": -1.3
+    },
+    {
+     "proc": "utility:network.Network",
+     "pssMiB": 19.3,
+     "deltaMiB": -0.1
+    },
+    {
+     "proc": "renderer[dropdown.html]",
+     "pssMiB": 18.9,
+     "deltaMiB": -0.6
+    },
+    {
+     "proc": "renderer[downloadsDropdown.html]",
+     "pssMiB": 17.8,
+     "deltaMiB": -0.2
+    },
+    {
+     "proc": "renderer[downloadsDropdownMenu.html]",
+     "pssMiB": 17.3,
+     "deltaMiB": -0.1
+    },
+    {
+     "proc": "renderer[urlView.html]",
+     "pssMiB": 15,
+     "deltaMiB": 0.9
+    }
+   ]
+  },
+  "threads-upstream": {
+   "variant": "upstream",
+   "seconds": 300,
+   "totalCpuPct": 1.79,
+   "pssMiB": 460.4,
+   "byProcess": {
+    "renderer[server]": 0.926,
+    "gpu-process": 0.527,
+    "main": 0.294,
+    "utility:network.Network": 0.01,
+    "renderer[downloadsDropdownMenu.html]": 0.007,
+    "renderer[dropdown.html]": 0.007,
+    "renderer[urlView.html]": 0.007,
+    "renderer[downloadsDropdown.html]": 0.003,
+    "renderer[index.html]": 0.003,
+    "renderer[loadingScreen.html]": 0.006
+   },
+   "topThreads": [
+    {
+     "proc": "renderer[server]",
+     "thread": "ThreadPoolForeg",
+     "cpuPct": 0.373
+    },
+    {
+     "proc": "renderer[server]",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.31
+    },
+    {
+     "proc": "renderer[server]",
+     "thread": "Compositor",
+     "cpuPct": 0.243
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "VizCompositorTh",
+     "cpuPct": 0.24
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.2
+    },
+    {
+     "proc": "main",
+     "thread": "com.Mattermost.",
+     "cpuPct": 0.197
+    },
+    {
+     "proc": "gpu-process",
+     "thread": "Chrome_ChildIOT",
+     "cpuPct": 0.087
+    },
+    {
+     "proc": "main",
+     "thread": "MemoryInfra",
+     "cpuPct": 0.07
+    },
+    {
+     "proc": "main",
+     "thread": "Chrome_IOThread",
+     "cpuPct": 0.02
+    },
+    {
+     "proc": "main",
+     "thread": "V8Worker",
+     "cpuPct": 0.007
+    }
+   ],
+   "memory": [
+    {
+     "proc": "renderer[server]",
+     "pssMiB": 178.9,
+     "deltaMiB": -4.3
+    },
+    {
+     "proc": "main",
+     "pssMiB": 83,
+     "deltaMiB": -0.1
+    },
+    {
+     "proc": "gpu-process",
+     "pssMiB": 48.9,
+     "deltaMiB": -2.6
+    },
+    {
+     "proc": "renderer[index.html]",
+     "pssMiB": 25.2,
+     "deltaMiB": 0
+    },
+    {
+     "proc": "renderer[loadingScreen.html]",
+     "pssMiB": 20,
+     "deltaMiB": -0.2
+    },
+    {
+     "proc": "utility:network.Network",
+     "pssMiB": 19.3,
+     "deltaMiB": -0.4
+    },
+    {
+     "proc": "renderer[dropdown.html]",
+     "pssMiB": 19.1,
+     "deltaMiB": -0.4
+    },
+    {
+     "proc": "renderer[downloadsDropdown.html]",
+     "pssMiB": 18.6,
+     "deltaMiB": 0.1
+    },
+    {
+     "proc": "renderer[downloadsDropdownMenu.html]",
+     "pssMiB": 17.4,
+     "deltaMiB": -0.4
+    },
+    {
+     "proc": "renderer[urlView.html]",
+     "pssMiB": 15.5,
+     "deltaMiB": -0.1
+    }
+   ]
+  }
+ },
+ "profiles": {
+  "idle-fork0-nofilter": {
+   "variant": "fork0-nofilter",
+   "seconds": 250,
+   "note": "profiler attached: totals are inflated, use for relative main-thread work only",
+   "renderers": [
+    {
+     "page": "loadingScreen.html",
+     "mainThreadTaskPct": 0.04,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 1.6,
+     "nodes": 75
+    },
+    {
+     "page": "index.html",
+     "mainThreadTaskPct": 0.05,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 2.9,
+     "nodes": 82
+    },
+    {
+     "page": "urlView.html",
+     "mainThreadTaskPct": 0.03,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 1.1,
+     "nodes": 13
+    },
+    {
+     "page": "server",
+     "mainThreadTaskPct": 0.66,
+     "scriptPct": 0.07,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 73,
+     "nodes": 4748,
+     "network": {
+      "requests": 7,
+      "wsReceived": 12,
+      "wsSent": 12,
+      "bytes": 5542,
+      "urls": {
+       "/api/v4/users/status/ids": 4,
+       "/api/v4/client_perf": 3
+      }
+     }
+    }
+   ]
+  },
+  "idle-fork0": {
+   "variant": "fork0",
+   "seconds": 250,
+   "note": "profiler attached: totals are inflated, use for relative main-thread work only",
+   "renderers": [
+    {
+     "page": "loadingScreen.html",
+     "mainThreadTaskPct": 0.06,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 1.6,
+     "nodes": 75
+    },
+    {
+     "page": "index.html",
+     "mainThreadTaskPct": 0.05,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 2.9,
+     "nodes": 82
+    },
+    {
+     "page": "urlView.html",
+     "mainThreadTaskPct": 0.05,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 1.1,
+     "nodes": 13
+    },
+    {
+     "page": "server",
+     "mainThreadTaskPct": 0.84,
+     "scriptPct": 0.08,
+     "layouts": 0,
+     "styleRecalcs": 2,
+     "heapMiB": 78,
+     "nodes": 4512,
+     "network": {
+      "requests": 8,
+      "wsReceived": 12,
+      "wsSent": 12,
+      "bytes": 5904,
+      "urls": {
+       "/api/v4/users/status/ids": 4,
+       "/api/v4/client_perf": 4
+      }
+     }
+    }
+   ]
+  },
+  "idle-upstream": {
+   "variant": "upstream",
+   "seconds": 250,
+   "note": "profiler attached: totals are inflated, use for relative main-thread work only",
+   "renderers": [
+    {
+     "page": "downloadsDropdownMenu.html",
+     "mainThreadTaskPct": 0.04,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 1.5,
+     "nodes": 28
+    },
+    {
+     "page": "loadingScreen.html",
+     "mainThreadTaskPct": 0.04,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 1.6,
+     "nodes": 75
+    },
+    {
+     "page": "index.html",
+     "mainThreadTaskPct": 0.05,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 2.9,
+     "nodes": 82
+    },
+    {
+     "page": "urlView.html",
+     "mainThreadTaskPct": 0.04,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 1.1,
+     "nodes": 13
+    },
+    {
+     "page": "downloadsDropdown.html",
+     "mainThreadTaskPct": 0.05,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 2,
+     "nodes": 26
+    },
+    {
+     "page": "server",
+     "mainThreadTaskPct": 0.65,
+     "scriptPct": 0.08,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 73,
+     "nodes": 4748,
+     "network": {
+      "requests": 7,
+      "wsReceived": 12,
+      "wsSent": 12,
+      "bytes": 5542,
+      "urls": {
+       "/api/v4/users/status/ids": 4,
+       "/api/v4/client_perf": 3
+      }
+     }
+    },
+    {
+     "page": "dropdown.html",
+     "mainThreadTaskPct": 0.05,
+     "scriptPct": 0,
+     "layouts": 0,
+     "styleRecalcs": 0,
+     "heapMiB": 2,
+     "nodes": 57
+    }
+   ]
+  }
+ },
+ "trace": {
+  "trace-cand": {
+   "variant": "cand",
+   "seconds": 120,
+   "perThread": [
+    {
+     "thread": "Renderer|ThreadPoolForegroundWorker",
+     "cpuPct": 0.441
+    },
+    {
+     "thread": "Renderer|CrRendererMain",
+     "cpuPct": 0.175
+    },
+    {
+     "thread": "Service: tracing.mojom.TracingService|tracing.CrUtilityMain",
+     "cpuPct": 0.103
+    },
+    {
+     "thread": "Renderer|PerfettoTrace",
+     "cpuPct": 0.064
+    },
+    {
+     "thread": "Browser|CrBrowserMain",
+     "cpuPct": 0.06
+    },
+    {
+     "thread": "GPU Process|PerfettoTrace",
+     "cpuPct": 0.042
+    },
+    {
+     "thread": "Renderer|Chrome_ChildIOThread",
+     "cpuPct": 0.041
+    },
+    {
+     "thread": "Service: network.mojom.NetworkService|PerfettoTrace",
+     "cpuPct": 0.036
+    },
+    {
+     "thread": "Service: tracing.mojom.TracingService|PerfettoTrace",
+     "cpuPct": 0.035
+    },
+    {
+     "thread": "Service: network.mojom.NetworkService|Chrome_ChildIOThread",
+     "cpuPct": 0.034
+    },
+    {
+     "thread": "Browser|PerfettoTrace",
+     "cpuPct": 0.034
+    },
+    {
+     "thread": "Browser|Chrome_IOThread",
+     "cpuPct": 0.025
+    },
+    {
+     "thread": "Browser|MemoryInfra",
+     "cpuPct": 0.024
+    },
+    {
+     "thread": "GPU Process|Chrome_ChildIOThread",
+     "cpuPct": 0.021
+    },
+    {
+     "thread": "Service: tracing.mojom.TracingService|Chrome_ChildIOThread",
+     "cpuPct": 0.02
+    },
+    {
+     "thread": "GPU Process|CrGpuMain",
+     "cpuPct": 0.015
+    },
+    {
+     "thread": "Service: network.mojom.NetworkService|network.CrUtilityMain",
+     "cpuPct": 0.007
+    },
+    {
+     "thread": "Service: network.mojom.NetworkService|ThreadPoolForegroundWorker",
+     "cpuPct": 0.004
+    },
+    {
+     "thread": "Renderer|MemoryInfra",
+     "cpuPct": 0.002
+    },
+    {
+     "thread": "GPU Process|GpuWatchdog",
+     "cpuPct": 0.001
+    }
+   ],
+   "tasks": [
+    {
+     "proc": "Renderer",
+     "thread": "ThreadPoolForegroundWorker",
+     "where": "WorkerThread active",
+     "cpuPct": 0.441,
+     "ms": 529
+    },
+    {
+     "proc": "Renderer",
+     "thread": "CrRendererMain",
+     "where": "ThreadController active",
+     "cpuPct": 0.175,
+     "ms": 210
+    },
+    {
+     "proc": "Service: tracing.mojom.TracingService",
+     "thread": "tracing.CrUtilityMain",
+     "where": "ThreadController active",
+     "cpuPct": 0.103,
+     "ms": 124
+    },
+    {
+     "proc": "Renderer",
+     "thread": "PerfettoTrace",
+     "where": "ThreadController active",
+     "cpuPct": 0.064,
+     "ms": 77
+    },
+    {
+     "proc": "Browser",
+     "thread": "CrBrowserMain",
+     "where": "ThreadController active",
+     "cpuPct": 0.06,
+     "ms": 72
+    },
+    {
+     "proc": "GPU Process",
+     "thread": "PerfettoTrace",
+     "where": "ThreadController active",
+     "cpuPct": 0.042,
+     "ms": 50
+    },
+    {
+     "proc": "Renderer",
+     "thread": "Chrome_ChildIOThread",
+     "where": "ThreadController active",
+     "cpuPct": 0.041,
+     "ms": 50
+    },
+    {
+     "proc": "Service: network.mojom.NetworkService",
+     "thread": "PerfettoTrace",
+     "where": "ThreadController active",
+     "cpuPct": 0.036,
+     "ms": 43
+    },
+    {
+     "proc": "Service: tracing.mojom.TracingService",
+     "thread": "PerfettoTrace",
+     "where": "ThreadController active",
+     "cpuPct": 0.035,
+     "ms": 42
+    },
+    {
+     "proc": "Service: network.mojom.NetworkService",
+     "thread": "Chrome_ChildIOThread",
+     "where": "ThreadController active",
+     "cpuPct": 0.034,
+     "ms": 41
+    },
+    {
+     "proc": "Browser",
+     "thread": "PerfettoTrace",
+     "where": "ThreadController active",
+     "cpuPct": 0.034,
+     "ms": 41
+    },
+    {
+     "proc": "Browser",
+     "thread": "Chrome_IOThread",
+     "where": "ThreadController active",
+     "cpuPct": 0.025,
+     "ms": 30
+    },
+    {
+     "proc": "Browser",
+     "thread": "MemoryInfra",
+     "where": "ThreadController active",
+     "cpuPct": 0.024,
+     "ms": 29
+    },
+    {
+     "proc": "GPU Process",
+     "thread": "Chrome_ChildIOThread",
+     "where": "ThreadController active",
+     "cpuPct": 0.021,
+     "ms": 25
+    },
+    {
+     "proc": "Service: tracing.mojom.TracingService",
+     "thread": "Chrome_ChildIOThread",
+     "where": "ThreadController active",
+     "cpuPct": 0.02,
+     "ms": 24
+    }
+   ],
+   "workInsideTasks": [
+    {
+     "proc": "Renderer",
+     "thread": "ThreadPoolForegroundWorker",
+     "where": "ThreadPool_RunTask",
+     "cpuPct": 0.438,
+     "ms": 525
+    },
+    {
+     "proc": "Renderer",
+     "thread": "ThreadPoolForegroundWorker",
+     "where": "V8.GC_MC_BACKGROUND_MARKING",
+     "cpuPct": 0.329,
+     "ms": 394
+    },
+    {
+     "proc": "Service: tracing.mojom.TracingService",
+     "thread": "tracing.CrUtilityMain",
+     "where": "ThreadControllerImpl::RunTask",
+     "cpuPct": 0.088,
+     "ms": 106
+    },
+    {
+     "proc": "Renderer",
+     "thread": "CrRendererMain",
+     "where": "ThreadControllerImpl::RunTask",
+     "cpuPct": 0.083,
+     "ms": 100
+    },
+    {
+     "proc": "Renderer",
+     "thread": "CrRendererMain",
+     "where": "BlinkScheduler_PerformMicrotaskCheckpoint",
+     "cpuPct": 0.08,
+     "ms": 96
+    },
+    {
+     "proc": "Renderer",
+     "thread": "CrRendererMain",
+     "where": "v8.callFunction",
+     "cpuPct": 0.062,
+     "ms": 74
+    },
+    {
+     "proc": "Renderer",
+     "thread": "ThreadPoolForegroundWorker",
+     "where": "V8.GC_MC_BACKGROUND_SWEEPING",
+     "cpuPct": 0.053,
+     "ms": 63
+    },
+    {
+     "proc": "Browser",
+     "thread": "CrBrowserMain",
+     "where": "ThreadControllerImpl::RunTask",
+     "cpuPct": 0.046,
+     "ms": 55
+    },
+    {
+     "proc": "Renderer",
+     "thread": "PerfettoTrace",
+     "where": "ThreadControllerImpl::RunTask",
+     "cpuPct": 0.046,
+     "ms": 56
+    },
+    {
+     "proc": "Renderer",
+     "thread": "CrRendererMain",
+     "where": "V8.GCIncrementalMarking",
+     "cpuPct": 0.045,
+     "ms": 54
+    },
+    {
+     "proc": "Service: tracing.mojom.TracingService",
+     "thread": "tracing.CrUtilityMain",
+     "where": "SimpleWatcher::OnHandleReady",
+     "cpuPct": 0.045,
+     "ms": 54
+    },
+    {
+     "proc": "Renderer",
+     "thread": "CrRendererMain",
+     "where": "V8.GC_MC_INCREMENTAL",
+     "cpuPct": 0.044,
+     "ms": 53
+    },
+    {
+     "proc": "Service: tracing.mojom.TracingService",
+     "thread": "tracing.CrUtilityMain",
+     "where": "Receive mojo message",
+     "cpuPct": 0.037,
+     "ms": 44
+    },
+    {
+     "proc": "Renderer",
+     "thread": "PerfettoTrace",
+     "where": "SimpleWatcher::OnHandleReady",
+     "cpuPct": 0.033,
+     "ms": 40
+    },
+    {
+     "proc": "GPU Process",
+     "thread": "PerfettoTrace",
+     "where": "ThreadControllerImpl::RunTask",
+     "cpuPct": 0.031,
+     "ms": 37
+    }
+   ]
+  }
+ }
+}
