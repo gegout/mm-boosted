@@ -23,8 +23,8 @@ switched off with "Show only my direct messages and most recent channels".
 
 How it works (`src/app/views/sidebarFilter.ts`, `src/common/utils/sidebarFilter.ts`):
 
-1. After each page load of a server view, and every 2 minutes, the main process
-   calls `GET /api/v4/users/me/channels` on that server using the existing
+1. After each page load of a server view, right after a login, and every 2 minutes,
+   the main process calls `GET /api/v4/users/me/channels` on that server using the existing
    session cookies. This endpoint needs server 6.1 or newer.
 2. Channels are ranked. Only O/P channels past position N go on a deny-list.
 3. A stylesheet is injected into the server view with `webContents.insertCSS`,

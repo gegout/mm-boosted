@@ -2,10 +2,11 @@
 // See LICENSE.txt for license information.
 
 import type {WebContents} from 'electron';
-import {ipcMain} from 'electron';
+import {ipcMain, session} from 'electron';
 
 import {EMIT_CONFIGURATION} from 'common/communication';
 import Config from 'common/config';
+import {COOKIE_NAME_AUTH_TOKEN} from 'common/constants';
 import {Logger} from 'common/log';
 import ServerManager from 'common/servers/serverManager';
 import {buildSidebarHideCSS, computeHiddenChannelNames, type SidebarChannel} from 'common/utils/sidebarFilter';
@@ -28,6 +29,9 @@ type TrackedView = {
     cssKey?: string;
     applyTimeout?: NodeJS.Timeout;
     inFlight: boolean;
+
+    // The last attempt could not get a channel list (typically: not logged in yet).
+    needsRetry: boolean;
 };
 
 /**
@@ -54,12 +58,21 @@ export class SidebarFilter {
         }
         log.debug('registerView', {serverId, webContentsId: webContents.id});
 
-        const tracked: TrackedView = {serverId, webContents, inFlight: false};
+        const tracked: TrackedView = {serverId, webContents, inFlight: false, needsRetry: false};
         this.views.set(webContents.id, tracked);
 
         // CSS inserted with insertCSS survives in-page navigation but not a
         // full load, so re-apply after every document is ready.
         webContents.on('dom-ready', () => this.scheduleApply(tracked, INITIAL_APPLY_DELAY_MS));
+
+        // Logging in is an in-page navigation, so no dom-ready follows it. If the
+        // last attempt had no channel list, try again instead of waiting for the
+        // next refresh tick.
+        webContents.on('did-navigate-in-page', () => {
+            if (tracked.needsRetry) {
+                this.scheduleApply(tracked, INITIAL_APPLY_DELAY_MS);
+            }
+        });
         webContents.once('destroyed', () => this.unregisterView(webContents.id));
 
         this.ensureRefreshLoop();
@@ -119,7 +132,17 @@ export class SidebarFilter {
 
         tracked.inFlight = true;
         try {
+            // Without a session cookie the request cannot succeed and getServerAPI
+            // would leave us waiting for the timeout, so bail out early. The
+            // in-page navigation that follows a login triggers the retry.
+            const authCookies = await session.defaultSession.cookies.get({url: server.url.toString(), name: COOKIE_NAME_AUTH_TOKEN});
+            if (!authCookies.length) {
+                tracked.needsRetry = true;
+                return;
+            }
+
             const channels = await this.fetchMyChannels(server.url);
+            tracked.needsRetry = !channels;
             if (!channels) {
                 return;
             }
