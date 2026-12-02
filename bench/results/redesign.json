@@ -1,0 +1,376 @@
+{
+ "at": "2026-12-02T23:30:19.123Z",
+ "commit": "b74485a",
+ "variant": "dev",
+ "mode": "unpackaged-inspect",
+ "passed": 28,
+ "failed": 0,
+ "skipped": 0,
+ "modelRequests": 29,
+ "results": [
+  {
+   "id": "A1",
+   "title": "Existing login flow works and leads to the Main window page",
+   "pass": true,
+   "detail": {
+    "user": "rd4532c9me",
+    "analysis": "off"
+   },
+   "seconds": 2.5
+  },
+  {
+   "id": "B1",
+   "title": "DM window lists the N most recent DMs, newest first, with unread state",
+   "pass": true,
+   "detail": {
+    "order": [
+     "rd4532c9alice",
+     "rd4532c9bob",
+     "rd4532c9carol",
+     "rd4532c9dave",
+     "rd4532c9erin",
+     "rd4532c9frank"
+    ]
+   },
+   "seconds": 0
+  },
+  {
+   "id": "B2",
+   "title": "Channels are ranked deterministically by mentions, requests, unread activity and recency when no model is used",
+   "pass": true,
+   "detail": {
+    "order": [
+     "release",
+     "design",
+     "random",
+     "lab",
+     "infra",
+     "ops",
+     "far",
+     "quiet5",
+     "quiet4",
+     "quiet3",
+     "quiet2",
+     "quiet1"
+    ],
+    "releaseReasons": [
+     "1 unread mention",
+     "1 request to you",
+     "1 deadline",
+     "2 unread messages",
+     "active in the last hour"
+    ]
+   },
+   "seconds": 0
+  },
+  {
+   "id": "C1",
+   "title": "Main opens Direct messages and Channels; both hold a list and a Mattermost view",
+   "pass": true,
+   "detail": {
+    "windows": [
+     "Channels - Electron",
+     "Direct messages",
+     "Town Square - Mock - Electron"
+    ]
+   },
+   "seconds": 2.9
+  },
+  {
+   "id": "C2",
+   "title": "Every window opens each of the other two, and reopening focuses the existing one (no duplicates)",
+   "pass": true,
+   "detail": {
+    "focus": [
+     "main->dms:none",
+     "main->channels:none",
+     "dms->main:none",
+     "dms->channels:none",
+     "channels->main:none",
+     "channels->dms:none"
+    ]
+   },
+   "seconds": 8.5
+  },
+  {
+   "id": "C3",
+   "title": "A closed window is created again on demand, still as the only one of its kind",
+   "pass": true,
+   "detail": {},
+   "seconds": 2.3
+  },
+  {
+   "id": "D1",
+   "title": "Reading and replying works in both list windows",
+   "pass": true,
+   "detail": {
+    "channels": "sent",
+    "dms": "sent"
+   },
+   "seconds": 6.3
+  },
+  {
+   "id": "D2",
+   "title": "A thread opens inside the Channels window",
+   "pass": true,
+   "detail": {},
+   "seconds": 0.7
+  },
+  {
+   "id": "E1",
+   "title": "Profile is shown and edited from Main; the server stores the change",
+   "pass": true,
+   "detail": {
+    "nickname": "Nick 4532c9",
+    "position": "Redesign tester"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "F1",
+   "title": "N and M are set independently in Main and apply to their own window only",
+   "pass": true,
+   "detail": {
+    "a": {
+     "dms": 3,
+     "channels": 4
+    },
+    "b": {
+     "dms": 5,
+     "channels": 4
+    },
+    "c": {
+     "dms": 5,
+     "channels": 7
+    }
+   },
+   "seconds": 3.2
+  },
+  {
+   "id": "G1",
+   "title": "An endpoint is configured in Main, its connection tested, and a wrong URL reported",
+   "pass": true,
+   "detail": {
+    "endpointId": "ep-mx6rclav"
+   },
+   "seconds": 1.1
+  },
+  {
+   "id": "G2",
+   "title": "With one model assigned to all three tasks and DMs not allowed, only channel conversations are analysed, once each",
+   "pass": true,
+   "detail": {
+    "requests": 12
+   },
+   "seconds": 2.4
+  },
+  {
+   "id": "G3",
+   "title": "Dashboard shows grounded topics and actions with owner, due date, grouping and completion",
+   "pass": true,
+   "detail": {
+    "open": 3,
+    "done": 1,
+    "topics": 3,
+    "owners": [
+     "Owner: @rd4532c9me",
+     "Owner: @rd4532c9erin",
+     "Owner: @rd4532c9dave"
+    ],
+    "due": [
+     "Due: 2026-12-10",
+     "Due: 2026-12-05"
+    ]
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "G4",
+   "title": "Invalid model output is rejected: no ungrounded claim, no invented owner or date, no markup",
+   "pass": true,
+   "detail": {
+    "hostile": {
+     "task": "Hostile action",
+     "owner": null,
+     "due": null,
+     "status": "open",
+     "sources": [
+      {
+       "postId": "qgb3px1istfhdc7jb6jigc8och",
+       "channelId": "upuwt1pncbrsp8t6spr3c5935c"
+      }
+     ],
+     "id": "f3df6b784e02026a",
+     "conversation": "lab 4532c9",
+     "at": 1796254132105
+    },
+    "lab": [
+     "1 unread message",
+     "active in the last hour"
+    ]
+   },
+   "seconds": 0
+  },
+  {
+   "id": "G5",
+   "title": "Channel ranking uses the model, with its reason and the discussion behind it",
+   "pass": true,
+   "detail": {
+    "order": [
+     "release:44",
+     "design:19",
+     "random:17",
+     "lab:16",
+     "Off-Topic:15",
+     "Town:15",
+     "infra:13",
+     "ops:13",
+     "far:13",
+     "quiet5:13",
+     "quiet4:13",
+     "quiet3:13"
+    ]
+   },
+   "seconds": 0.3
+  },
+  {
+   "id": "I1",
+   "title": "Opening, closing and reopening windows causes no model request",
+   "pass": true,
+   "detail": {
+    "requests": 12
+   },
+   "seconds": 8.6
+  },
+  {
+   "id": "J1",
+   "title": "After DMs are allowed, DMs are analysed; an important DM is flagged with a reason and keeps its place",
+   "pass": true,
+   "detail": {
+    "order": [
+     "x9kq",
+     "c6qn",
+     "*43mp",
+     "d181",
+     "qxmr",
+     "zjyt"
+    ]
+   },
+   "seconds": 2.1
+  },
+  {
+   "id": "J2",
+   "title": "A new message moves its DM to the top; importance never reorders",
+   "pass": true,
+   "detail": {
+    "top": "rd4532c9erin"
+   },
+   "seconds": 0.6
+  },
+  {
+   "id": "K1",
+   "title": "Dashboard links reach the exact message outside N and M and leave both lists unchanged",
+   "pass": true,
+   "detail": {
+    "channels": {
+     "path": "/rd4532c9/channels/far-4532c9/ezrff18pbpgxtd1jz98kff4qjh",
+     "highlighted": true,
+     "inView": true
+    },
+    "dms": {
+     "path": "/rd4532c9/messages/@rd4532c9frank/jfz1fo7dhbbpzndzjz41at8nsa",
+     "highlighted": true,
+     "inView": true
+    }
+   },
+   "seconds": 3.1
+  },
+  {
+   "id": "K2",
+   "title": "A list entry's \"Open the discussion\" link shows the message that drove its ranking",
+   "pass": true,
+   "detail": {
+    "channel": "release 4532c9",
+    "post": "nnrds5icxjfe3pbrkxuiexuu8h"
+   },
+   "seconds": 0.1
+  },
+  {
+   "id": "L1",
+   "title": "A new reply re-analyses only its conversation, with the thread it belongs to",
+   "pass": true,
+   "detail": {
+    "requests": 1
+   },
+   "seconds": 2
+  },
+  {
+   "id": "L2",
+   "title": "Editing a message updates the result; deleting it removes the result",
+   "pass": true,
+   "detail": {
+    "afterEdit": 1,
+    "afterDelete": 1
+   },
+   "seconds": 2.8
+  },
+  {
+   "id": "M1",
+   "title": "With a slow model, messaging and navigation stay responsive",
+   "pass": true,
+   "detail": {
+    "openMs": 525,
+    "pendingFor": 17397
+   },
+   "seconds": 17.4
+  },
+  {
+   "id": "M2",
+   "title": "With the model unavailable, all windows work on deterministic ranking and cached, dated results",
+   "pass": true,
+   "detail": {
+    "status": "The model could not be reached (127.0.0.1:42195: HTTP 500). Showing the last results.\nLast updated: Dec 3, 2026, 12:30 AM (just now)",
+    "attempts": 2
+   },
+   "seconds": 4.6
+  },
+  {
+   "id": "N1",
+   "title": "The credential stays out of renderer state, renderer storage, settings file and logs",
+   "pass": true,
+   "detail": {
+    "encryptedAtRest": false,
+    "note": "no keyring in this headless session: stored unencrypted in a file only the user can read"
+   },
+   "seconds": 0.9
+  },
+  {
+   "id": "O1",
+   "title": "After a restart the session is kept, and cached results are shown with their time before any model call",
+   "pass": true,
+   "detail": {
+    "topics": 4,
+    "actions": 5,
+    "callsDuringStart": 2
+   },
+   "seconds": 4.6
+  },
+  {
+   "id": "P1",
+   "title": "The application only talked to the mock server and to loopback",
+   "pass": true,
+   "detail": {},
+   "seconds": 0.1
+  },
+  {
+   "id": "Q1",
+   "title": "Live endpoint smoke test",
+   "pass": true,
+   "detail": {
+    "topics": 16,
+    "actions": 7
+   },
+   "seconds": 6.3
+  }
+ ]
+}
