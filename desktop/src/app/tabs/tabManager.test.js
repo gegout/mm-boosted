@@ -156,6 +156,7 @@ describe('TabManager', () => {
             removeChildView: jest.fn(),
         },
         getContentBounds: jest.fn(() => ({width: 800, height: 600})),
+        isFocused: jest.fn(() => true),
         sendToRenderer: jest.fn(),
         setTitle: jest.fn(),
     };

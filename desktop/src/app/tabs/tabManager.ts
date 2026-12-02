@@ -169,7 +169,7 @@ export class TabManager extends EventEmitter {
 
         const view = this.getCurrentActiveTabView();
         if (view && this.isCovered(view.serverId)) {
-            MainWindow.get()?.webContents.focus();
+            this.focusMainPage();
             return;
         }
         if (view) {
@@ -181,6 +181,15 @@ export class TabManager extends EventEmitter {
     // dashboard page of its own renderer. The server view keeps running (it delivers
     // notifications and unread counts) but is not attached to the window. Signed out, the
     // server view is shown as before so the user can log in.
+    // Gives the keyboard to the main page, but only inside a window the user is already in:
+    // asking for focus from the background would pull the main window over the one in use.
+    private focusMainPage = () => {
+        const mainWindow = MainWindow.get();
+        if (mainWindow?.isFocused()) {
+            mainWindow.webContents.focus();
+        }
+    };
+
     private isCovered = (serverId: string) => Boolean(ServerManager.getServer(serverId)?.isLoggedIn);
 
     switchToTab = (viewId: string) => {
@@ -440,7 +449,7 @@ export class TabManager extends EventEmitter {
             this.removeCurrentVisibleTab();
             MainWindow.window?.fadeLoadingScreen();
             if (!ModalManager.isModalDisplayed()) {
-                mainWindow.webContents.focus();
+                this.focusMainPage();
             }
             return;
         }

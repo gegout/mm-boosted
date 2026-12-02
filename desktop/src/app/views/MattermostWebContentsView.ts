@@ -379,6 +379,11 @@ export class MattermostWebContentsView extends EventEmitter {
     };
 
     focus = () => {
+        // mm-boosted: a view that is not shown in its window (the background view of the main
+        // window while signed in) must not take the keyboard away from what is shown.
+        if (!this.parentWindow.contentView.children.includes(this.webContentsView)) {
+            return;
+        }
         if (this.parentWindow.isFocused()) {
             this.webContents?.focus();
         }
