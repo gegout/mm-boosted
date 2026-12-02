@@ -59,7 +59,7 @@ if (su) {
         rows.push([`Startup to usable composer, ${cond} profile (ms, median)`, ...variants.map((v) => f0(st[v]?.median)), pct(c['final vs fork0']?.usableMs), pct(c['final vs upstream']?.usableMs), `${st.final?.n ?? '–'} launches each`]);
     }
 }
-const q = R.idle?.fg?.windows?.quiet;
+const q = R.quietAll || R.idle?.fg?.windows?.quiet;
 if (q) {
     const cp = q.compare;
     rows.push(['Idle memory, quiet foreground (MiB PSS, mean of window medians)', ...variants.map((v) => f0(q.stats.pssMiB[v]?.mean)), pct(cp['final vs fork0']?.pssMiB), pct(cp['final vs upstream']?.pssMiB), `${q.n} ten-minute windows`]);
@@ -86,6 +86,10 @@ if (su) {
 }
 if (q) {
     drows.push(...cmpRows('Idle PSS', (k) => q.compare[k]?.pssMiB, f1, COMPS, 5));
+    if (q.compare['final vs fork0']?.totalMiB) {
+        drows.push(...cmpRows('Idle PSS + graphics memory', (k) => q.compare[k]?.totalMiB, f1, COMPS, 5));
+        drows.push(...cmpRows('Idle graphics memory', (k) => q.compare[k]?.drmMiB, f1, COMPS, 5));
+    }
     for (const k of COMPS) {
         const c = q.compare[k]?.cpuPct;
         const lo = c?.ci?.[0] ?? c?.minDiff;

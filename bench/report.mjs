@@ -241,6 +241,53 @@ function idle(phase, scenario = 'idle') {
     return out;
 }
 
+// Every quiet foreground window of a phase, whichever scenario produced it (the full idle
+// sessions and the quiet-only sessions), as one paired sample.
+function idleQuietAll(phase) {
+    const ws = [];
+    for (const scenario of ['idle', 'idle-quiet']) {
+        for (const r of valid(phase, scenario)) {
+            if (r.kind !== 'fg') {
+                continue;
+            }
+            const w = r.windows.find((x) => x.name === 'quiet');
+            if (w) {
+                ws.push({...w, source: `${scenario}/${r.session}`, variants: r.variants});
+            }
+        }
+    }
+    if (!ws.length) {
+        return null;
+    }
+    const variants = ws[0].variants;
+    const out = {n: ws.length, sources: ws.map((w) => w.source), hostBusyPct: ws.map((x) => r1(x.hostBusy * 100)), stats: {}, compare: {}, below1pct: {}};
+    const get = (v, f) => ws.map((x) => f(x.perVariant.find((p) => p.variant === v)));
+    for (const [m, f] of Object.entries({cpuPct: (p) => p.cpuPct, pssMiB: (p) => p.pssMiB, ussMiB: (p) => p.ussMiB, rssMiB: (p) => p.rssMiB, drmMiB: (p) => p.drmMiB, processes: (p) => p.procsMax, totalMiB: (p) => p.pssMiB + p.drmMiB})) {
+        out.stats[m] = {};
+        for (const v of variants) {
+            const a = get(v, f);
+            out.stats[m][v] = {n: a.length, mean: r2(mean(a)), median: r2(median(a)), sd: r2(a.length > 1 ? Math.sqrt(a.reduce((x, y) => x + ((y - mean(a)) ** 2), 0) / (a.length - 1)) : NaN), min: r2(Math.min(...a)), max: r2(Math.max(...a)), values: a.map(r2)};
+        }
+        for (const [a, b] of pairsOf(variants)) {
+            const xa = get(a, f);
+            const xb = get(b, f);
+            const diffs = xa.map((x, i) => xb[i] - x);
+            const c = {n: diffs.length, meanDiff: r2(mean(diffs)), minDiff: r2(Math.min(...diffs)), maxDiff: r2(Math.max(...diffs)), relPct: r2((mean(diffs) / mean(xa)) * 100)};
+            if (diffs.length >= 3) {
+                const pd = pairedDiff(xa, xb, {stat: mean});
+                c.ci = pd.ci.map(r2);
+                c.relCIPct = pd.relCI.map((x) => r2(x * 100));
+            }
+            (out.compare[`${b} vs ${a}`] ||= {})[m] = c;
+        }
+    }
+    for (const v of variants) {
+        const a = get(v, (p) => p.cpuPct);
+        out.below1pct[v] = `${a.filter((x) => x < 1).length}/${a.length}`;
+    }
+    return out;
+}
+
 // One app alone, nothing else of the harness running: absolute idle values per variant.
 function idleSolo(phase) {
     const rows = valid(phase, 'idle-solo');
@@ -403,7 +450,7 @@ export async function summarize() {
         if (phase === 'dev' || phase === 'attrib') {
             continue;
         }
-        const out = {phase, generatedAt: new Date().toISOString(), startup: startup(phase), interact: interact(phase), interact2: interact2(phase), idle: idle(phase), idleQuiet: idle(phase, 'idle-quiet'), idleSolo: idleSolo(phase), dropdown: dropdown(phase), two: two(phase), functional: functional(phase), soak: soak(phase), smoke: smoke(phase)};
+        const out = {phase, generatedAt: new Date().toISOString(), startup: startup(phase), interact: interact(phase), interact2: interact2(phase), idle: idle(phase), idleQuiet: idle(phase, 'idle-quiet'), quietAll: idleQuietAll(phase), idleSolo: idleSolo(phase), dropdown: dropdown(phase), two: two(phase), functional: functional(phase), soak: soak(phase), smoke: smoke(phase)};
         for (const k of Object.keys(out)) {
             if (out[k] === null) {
                 delete out[k];

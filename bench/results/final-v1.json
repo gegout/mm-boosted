@@ -1,0 +1,3226 @@
+{
+ "phase": "final-v1",
+ "generatedAt": "2026-12-02T20:53:19.461Z",
+ "idle": {
+  "fg": {
+   "sessions": 1,
+   "mode": "packaged",
+   "windows": {
+    "quiet": {
+     "n": 1,
+     "hostBusyPct": [
+      5.3
+     ],
+     "stats": {
+      "cpuPct": {
+       "upstream": {
+        "n": 1,
+        "mean": 1.76,
+        "median": 1.76,
+        "min": 1.76,
+        "max": 1.76,
+        "values": [
+         1.76
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 2.82,
+        "median": 2.82,
+        "min": 2.82,
+        "max": 2.82,
+        "values": [
+         2.82
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 3.55,
+        "median": 3.55,
+        "min": 3.55,
+        "max": 3.55,
+        "values": [
+         3.55
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 0.57,
+        "median": 0.57,
+        "min": 0.57,
+        "max": 0.57,
+        "values": [
+         0.57
+        ]
+       }
+      },
+      "pssMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 541.94,
+        "median": 541.94,
+        "min": 541.94,
+        "max": 541.94,
+        "values": [
+         541.94
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 493.36,
+        "median": 493.36,
+        "min": 493.36,
+        "max": 493.36,
+        "values": [
+         493.36
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 511.98,
+        "median": 511.98,
+        "min": 511.98,
+        "max": 511.98,
+        "values": [
+         511.98
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 480.61,
+        "median": 480.61,
+        "min": 480.61,
+        "max": 480.61,
+        "values": [
+         480.61
+        ]
+       }
+      },
+      "ussMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 388.54,
+        "median": 388.54,
+        "min": 388.54,
+        "max": 388.54,
+        "values": [
+         388.54
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 336.85,
+        "median": 336.85,
+        "min": 336.85,
+        "max": 336.85,
+        "values": [
+         336.85
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 342.37,
+        "median": 342.37,
+        "min": 342.37,
+        "max": 342.37,
+        "values": [
+         342.37
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 328.61,
+        "median": 328.61,
+        "min": 328.61,
+        "max": 328.61,
+        "values": [
+         328.61
+        ]
+       }
+      },
+      "rssMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 1558.16,
+        "median": 1558.16,
+        "min": 1558.16,
+        "max": 1558.16,
+        "values": [
+         1558.16
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 1257.31,
+        "median": 1257.31,
+        "min": 1257.31,
+        "max": 1257.31,
+        "values": [
+         1257.31
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 1358.73,
+        "median": 1358.73,
+        "min": 1358.73,
+        "max": 1358.73,
+        "values": [
+         1358.73
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 1054.81,
+        "median": 1054.81,
+        "min": 1054.81,
+        "max": 1054.81,
+        "values": [
+         1054.81
+        ]
+       }
+      },
+      "drmMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 80.15,
+        "median": 80.15,
+        "min": 80.15,
+        "max": 80.15,
+        "values": [
+         80.15
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 81.98,
+        "median": 81.98,
+        "min": 81.98,
+        "max": 81.98,
+        "values": [
+         81.98
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 80.04,
+        "median": 80.04,
+        "min": 80.04,
+        "max": 80.04,
+        "values": [
+         80.04
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 103.14,
+        "median": 103.14,
+        "min": 103.14,
+        "max": 103.14,
+        "values": [
+         103.14
+        ]
+       }
+      },
+      "processes": {
+       "upstream": {
+        "n": 1,
+        "mean": 13,
+        "median": 13,
+        "min": 13,
+        "max": 13,
+        "values": [
+         13
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 10,
+        "median": 10,
+        "min": 10,
+        "max": 10,
+        "values": [
+         10
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 10,
+        "median": 10,
+        "min": 10,
+        "max": 10,
+        "values": [
+         10
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 8,
+        "median": 8,
+        "min": 8,
+        "max": 8,
+        "values": [
+         8
+        ]
+       }
+      },
+      "pssDriftMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": -1.91,
+        "median": -1.91,
+        "min": -1.91,
+        "max": -1.91,
+        "values": [
+         -1.91
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": -7.29,
+        "median": -7.29,
+        "min": -7.29,
+        "max": -7.29,
+        "values": [
+         -7.29
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 27.86,
+        "median": 27.86,
+        "min": 27.86,
+        "max": 27.86,
+        "values": [
+         27.86
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": -0.89,
+        "median": -0.89,
+        "min": -0.89,
+        "max": -0.89,
+        "values": [
+         -0.89
+        ]
+       }
+      },
+      "compositorCpuPct": {
+       "upstream": {
+        "n": 1,
+        "mean": 0.1,
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1,
+        "values": [
+         0.1
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 0.1,
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1,
+        "values": [
+         0.1
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 0.1,
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1,
+        "values": [
+         0.1
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 0,
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [
+         0
+        ]
+       }
+      }
+     },
+     "compare": {
+      "fork0b vs upstream": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": 1.79,
+        "minDiff": 1.79,
+        "maxDiff": 1.79,
+        "relPct": 101.67
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -29.96,
+        "minDiff": -29.96,
+        "maxDiff": -29.96,
+        "relPct": -5.53
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -46.17,
+        "minDiff": -46.17,
+        "maxDiff": -46.17,
+        "relPct": -11.88
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -199.43,
+        "minDiff": -199.43,
+        "maxDiff": -199.43,
+        "relPct": -12.8
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": -0.11,
+        "minDiff": -0.11,
+        "maxDiff": -0.11,
+        "relPct": -0.14
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -3,
+        "minDiff": -3,
+        "maxDiff": -3,
+        "relPct": -23.08
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": 29.77,
+        "minDiff": 29.77,
+        "maxDiff": 29.77,
+        "relPct": -1560.73
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": 3.45
+       }
+      },
+      "fork0 vs upstream": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": 1.06,
+        "minDiff": 1.06,
+        "maxDiff": 1.06,
+        "relPct": 60.13
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -48.59,
+        "minDiff": -48.59,
+        "maxDiff": -48.59,
+        "relPct": -8.97
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -51.69,
+        "minDiff": -51.69,
+        "maxDiff": -51.69,
+        "relPct": -13.3
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -300.85,
+        "minDiff": -300.85,
+        "maxDiff": -300.85,
+        "relPct": -19.31
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 1.83,
+        "minDiff": 1.83,
+        "maxDiff": 1.83,
+        "relPct": 2.29
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -3,
+        "minDiff": -3,
+        "maxDiff": -3,
+        "relPct": -23.08
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": -5.39,
+        "minDiff": -5.39,
+        "maxDiff": -5.39,
+        "relPct": 282.49
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": 5.17
+       }
+      },
+      "final vs upstream": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -1.19,
+        "minDiff": -1.19,
+        "maxDiff": -1.19,
+        "relPct": -67.81
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -61.33,
+        "minDiff": -61.33,
+        "maxDiff": -61.33,
+        "relPct": -11.32
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -59.93,
+        "minDiff": -59.93,
+        "maxDiff": -59.93,
+        "relPct": -15.43
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -503.35,
+        "minDiff": -503.35,
+        "maxDiff": -503.35,
+        "relPct": -32.3
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 22.99,
+        "minDiff": 22.99,
+        "maxDiff": 22.99,
+        "relPct": 28.68
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -5,
+        "minDiff": -5,
+        "maxDiff": -5,
+        "relPct": -38.46
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": 1.02,
+        "minDiff": 1.02,
+        "maxDiff": 1.02,
+        "relPct": -53.41
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": -0.1,
+        "minDiff": -0.1,
+        "maxDiff": -0.1,
+        "relPct": -100
+       }
+      },
+      "fork0 vs fork0b": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -0.73,
+        "minDiff": -0.73,
+        "maxDiff": -0.73,
+        "relPct": -20.6
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -18.63,
+        "minDiff": -18.63,
+        "maxDiff": -18.63,
+        "relPct": -3.64
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -5.52,
+        "minDiff": -5.52,
+        "maxDiff": -5.52,
+        "relPct": -1.61
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -101.42,
+        "minDiff": -101.42,
+        "maxDiff": -101.42,
+        "relPct": -7.46
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 1.94,
+        "minDiff": 1.94,
+        "maxDiff": 1.94,
+        "relPct": 2.43
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": 0
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": -35.15,
+        "minDiff": -35.15,
+        "maxDiff": -35.15,
+        "relPct": -126.18
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": 1.67
+       }
+      },
+      "final vs fork0b": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -2.99,
+        "minDiff": -2.99,
+        "maxDiff": -2.99,
+        "relPct": -84.04
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -31.37,
+        "minDiff": -31.37,
+        "maxDiff": -31.37,
+        "relPct": -6.13
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -13.76,
+        "minDiff": -13.76,
+        "maxDiff": -13.76,
+        "relPct": -4.02
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -303.92,
+        "minDiff": -303.92,
+        "maxDiff": -303.92,
+        "relPct": -22.37
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 23.1,
+        "minDiff": 23.1,
+        "maxDiff": 23.1,
+        "relPct": 28.86
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -2,
+        "minDiff": -2,
+        "maxDiff": -2,
+        "relPct": -20
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": -28.75,
+        "minDiff": -28.75,
+        "maxDiff": -28.75,
+        "relPct": -103.19
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": -0.1,
+        "minDiff": -0.1,
+        "maxDiff": -0.1,
+        "relPct": -100
+       }
+      },
+      "final vs fork0": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -2.25,
+        "minDiff": -2.25,
+        "maxDiff": -2.25,
+        "relPct": -79.9
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -12.75,
+        "minDiff": -12.75,
+        "maxDiff": -12.75,
+        "relPct": -2.58
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -8.24,
+        "minDiff": -8.24,
+        "maxDiff": -8.24,
+        "relPct": -2.45
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -202.5,
+        "minDiff": -202.5,
+        "maxDiff": -202.5,
+        "relPct": -16.11
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 21.16,
+        "minDiff": 21.16,
+        "maxDiff": 21.16,
+        "relPct": 25.81
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -2,
+        "minDiff": -2,
+        "maxDiff": -2,
+        "relPct": -20
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": 6.41,
+        "minDiff": 6.41,
+        "maxDiff": 6.41,
+        "relPct": -87.82
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": -0.1,
+        "minDiff": -0.1,
+        "maxDiff": -0.1,
+        "relPct": -100
+       }
+      }
+     },
+     "perWindow": {},
+     "visibility": {
+      "upstream": [
+       "visible/true>visible/true"
+      ],
+      "fork0": [
+       "visible/true>visible/true"
+      ],
+      "fork0b": [
+       "visible/true>visible/true"
+      ],
+      "final": [
+       "visible/true>visible/true"
+      ]
+     },
+     "delivery": {},
+     "roles": {
+      "upstream": {
+       "main": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 7,
+       "gpu-process": 1
+      },
+      "fork0": {
+       "main": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 4,
+       "gpu-process": 1
+      },
+      "fork0b": {
+       "main": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 4,
+       "gpu-process": 1
+      },
+      "final": {
+       "main": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 2,
+       "gpu-process": 1
+      }
+     },
+     "netFromServerKB": [
+      347.9
+     ],
+     "trafficPosts": [
+      0
+     ],
+     "trafficMentions": [
+      0
+     ],
+     "trafficDms": [
+      0
+     ]
+    },
+    "traffic": {
+     "n": 1,
+     "hostBusyPct": [
+      6.9
+     ],
+     "stats": {
+      "cpuPct": {
+       "upstream": {
+        "n": 1,
+        "mean": 10.34,
+        "median": 10.34,
+        "min": 10.34,
+        "max": 10.34,
+        "values": [
+         10.34
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 10.14,
+        "median": 10.14,
+        "min": 10.14,
+        "max": 10.14,
+        "values": [
+         10.14
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 10.5,
+        "median": 10.5,
+        "min": 10.5,
+        "max": 10.5,
+        "values": [
+         10.5
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 8.57,
+        "median": 8.57,
+        "min": 8.57,
+        "max": 8.57,
+        "values": [
+         8.57
+        ]
+       }
+      },
+      "pssMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 575.38,
+        "median": 575.38,
+        "min": 575.38,
+        "max": 575.38,
+        "values": [
+         575.38
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 550.75,
+        "median": 550.75,
+        "min": 550.75,
+        "max": 550.75,
+        "values": [
+         550.75
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 560.59,
+        "median": 560.59,
+        "min": 560.59,
+        "max": 560.59,
+        "values": [
+         560.59
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 522.3,
+        "median": 522.3,
+        "min": 522.3,
+        "max": 522.3,
+        "values": [
+         522.3
+        ]
+       }
+      },
+      "ussMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 418.26,
+        "median": 418.26,
+        "min": 418.26,
+        "max": 418.26,
+        "values": [
+         418.26
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 390.04,
+        "median": 390.04,
+        "min": 390.04,
+        "max": 390.04,
+        "values": [
+         390.04
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 387.29,
+        "median": 387.29,
+        "min": 387.29,
+        "max": 387.29,
+        "values": [
+         387.29
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 365.65,
+        "median": 365.65,
+        "min": 365.65,
+        "max": 365.65,
+        "values": [
+         365.65
+        ]
+       }
+      },
+      "rssMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 1659.6,
+        "median": 1659.6,
+        "min": 1659.6,
+        "max": 1659.6,
+        "values": [
+         1659.6
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 1383.39,
+        "median": 1383.39,
+        "min": 1383.39,
+        "max": 1383.39,
+        "values": [
+         1383.39
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 1484.96,
+        "median": 1484.96,
+        "min": 1484.96,
+        "max": 1484.96,
+        "values": [
+         1484.96
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 1167.42,
+        "median": 1167.42,
+        "min": 1167.42,
+        "max": 1167.42,
+        "values": [
+         1167.42
+        ]
+       }
+      },
+      "drmMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 82.21,
+        "median": 82.21,
+        "min": 82.21,
+        "max": 82.21,
+        "values": [
+         82.21
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 82.4,
+        "median": 82.4,
+        "min": 82.4,
+        "max": 82.4,
+        "values": [
+         82.4
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 82.28,
+        "median": 82.28,
+        "min": 82.28,
+        "max": 82.28,
+        "values": [
+         82.28
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 96.07,
+        "median": 96.07,
+        "min": 96.07,
+        "max": 96.07,
+        "values": [
+         96.07
+        ]
+       }
+      },
+      "processes": {
+       "upstream": {
+        "n": 1,
+        "mean": 14,
+        "median": 14,
+        "min": 14,
+        "max": 14,
+        "values": [
+         14
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 11,
+        "median": 11,
+        "min": 11,
+        "max": 11,
+        "values": [
+         11
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 11,
+        "median": 11,
+        "min": 11,
+        "max": 11,
+        "values": [
+         11
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 9,
+        "median": 9,
+        "min": 9,
+        "max": 9,
+        "values": [
+         9
+        ]
+       }
+      },
+      "pssDriftMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": -5.3,
+        "median": -5.3,
+        "min": -5.3,
+        "max": -5.3,
+        "values": [
+         -5.3
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 22.94,
+        "median": 22.94,
+        "min": 22.94,
+        "max": 22.94,
+        "values": [
+         22.94
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 29.07,
+        "median": 29.07,
+        "min": 29.07,
+        "max": 29.07,
+        "values": [
+         29.07
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": -6.32,
+        "median": -6.32,
+        "min": -6.32,
+        "max": -6.32,
+        "values": [
+         -6.32
+        ]
+       }
+      },
+      "compositorCpuPct": {
+       "upstream": {
+        "n": 1,
+        "mean": 0.1,
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1,
+        "values": [
+         0.1
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 0.1,
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1,
+        "values": [
+         0.1
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 0.1,
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1,
+        "values": [
+         0.1
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 0,
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [
+         0
+        ]
+       }
+      }
+     },
+     "compare": {
+      "fork0b vs upstream": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": 0.16,
+        "minDiff": 0.16,
+        "maxDiff": 0.16,
+        "relPct": 1.55
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -14.79,
+        "minDiff": -14.79,
+        "maxDiff": -14.79,
+        "relPct": -2.57
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -30.98,
+        "minDiff": -30.98,
+        "maxDiff": -30.98,
+        "relPct": -7.41
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -174.64,
+        "minDiff": -174.64,
+        "maxDiff": -174.64,
+        "relPct": -10.52
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 0.06,
+        "minDiff": 0.06,
+        "maxDiff": 0.06,
+        "relPct": 0.08
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -3,
+        "minDiff": -3,
+        "maxDiff": -3,
+        "relPct": -21.43
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": 34.37,
+        "minDiff": 34.37,
+        "maxDiff": 34.37,
+        "relPct": -648.45
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": 3.39
+       }
+      },
+      "fork0 vs upstream": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -0.2,
+        "minDiff": -0.2,
+        "maxDiff": -0.2,
+        "relPct": -1.98
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -24.63,
+        "minDiff": -24.63,
+        "maxDiff": -24.63,
+        "relPct": -4.28
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -28.23,
+        "minDiff": -28.23,
+        "maxDiff": -28.23,
+        "relPct": -6.75
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -276.21,
+        "minDiff": -276.21,
+        "maxDiff": -276.21,
+        "relPct": -16.64
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 0.19,
+        "minDiff": 0.19,
+        "maxDiff": 0.19,
+        "relPct": 0.23
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -3,
+        "minDiff": -3,
+        "maxDiff": -3,
+        "relPct": -21.43
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": 28.24,
+        "minDiff": 28.24,
+        "maxDiff": 28.24,
+        "relPct": -532.7
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": 0
+       }
+      },
+      "final vs upstream": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -1.77,
+        "minDiff": -1.77,
+        "maxDiff": -1.77,
+        "relPct": -17.14
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -53.08,
+        "minDiff": -53.08,
+        "maxDiff": -53.08,
+        "relPct": -9.22
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -52.61,
+        "minDiff": -52.61,
+        "maxDiff": -52.61,
+        "relPct": -12.58
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -492.18,
+        "minDiff": -492.18,
+        "maxDiff": -492.18,
+        "relPct": -29.66
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 13.86,
+        "minDiff": 13.86,
+        "maxDiff": 13.86,
+        "relPct": 16.86
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -5,
+        "minDiff": -5,
+        "maxDiff": -5,
+        "relPct": -35.71
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": -1.02,
+        "minDiff": -1.02,
+        "maxDiff": -1.02,
+        "relPct": 19.22
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": -0.09,
+        "minDiff": -0.09,
+        "maxDiff": -0.09,
+        "relPct": -94.92
+       }
+      },
+      "fork0 vs fork0b": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -0.36,
+        "minDiff": -0.36,
+        "maxDiff": -0.36,
+        "relPct": -3.48
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -9.84,
+        "minDiff": -9.84,
+        "maxDiff": -9.84,
+        "relPct": -1.76
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": 2.75,
+        "minDiff": 2.75,
+        "maxDiff": 2.75,
+        "relPct": 0.71
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -101.57,
+        "minDiff": -101.57,
+        "maxDiff": -101.57,
+        "relPct": -6.84
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 0.13,
+        "minDiff": 0.13,
+        "maxDiff": 0.13,
+        "relPct": 0.15
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": 0
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": -6.14,
+        "minDiff": -6.14,
+        "maxDiff": -6.14,
+        "relPct": -21.11
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": -3.28
+       }
+      },
+      "final vs fork0b": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -1.93,
+        "minDiff": -1.93,
+        "maxDiff": -1.93,
+        "relPct": -18.41
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -38.29,
+        "minDiff": -38.29,
+        "maxDiff": -38.29,
+        "relPct": -6.83
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -21.63,
+        "minDiff": -21.63,
+        "maxDiff": -21.63,
+        "relPct": -5.59
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -317.54,
+        "minDiff": -317.54,
+        "maxDiff": -317.54,
+        "relPct": -21.38
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 13.8,
+        "minDiff": 13.8,
+        "maxDiff": 13.8,
+        "relPct": 16.77
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -2,
+        "minDiff": -2,
+        "maxDiff": -2,
+        "relPct": -18.18
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": -35.39,
+        "minDiff": -35.39,
+        "maxDiff": -35.39,
+        "relPct": -121.74
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": -0.1,
+        "minDiff": -0.1,
+        "maxDiff": -0.1,
+        "relPct": -95.08
+       }
+      },
+      "final vs fork0": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -1.57,
+        "minDiff": -1.57,
+        "maxDiff": -1.57,
+        "relPct": -15.47
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -28.45,
+        "minDiff": -28.45,
+        "maxDiff": -28.45,
+        "relPct": -5.17
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -24.38,
+        "minDiff": -24.38,
+        "maxDiff": -24.38,
+        "relPct": -6.25
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -215.96,
+        "minDiff": -215.96,
+        "maxDiff": -215.96,
+        "relPct": -15.61
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 13.67,
+        "minDiff": 13.67,
+        "maxDiff": 13.67,
+        "relPct": 16.59
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -2,
+        "minDiff": -2,
+        "maxDiff": -2,
+        "relPct": -18.18
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": -29.26,
+        "minDiff": -29.26,
+        "maxDiff": -29.26,
+        "relPct": -127.55
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": -0.09,
+        "minDiff": -0.09,
+        "maxDiff": -0.09,
+        "relPct": -94.92
+       }
+      }
+     },
+     "perWindow": {},
+     "visibility": {
+      "upstream": [
+       "visible/true>visible/true"
+      ],
+      "fork0": [
+       "visible/true>visible/true"
+      ],
+      "fork0b": [
+       "visible/true>visible/true"
+      ],
+      "final": [
+       "visible/true>visible/true"
+      ]
+     },
+     "delivery": {
+      "upstream": [
+       {
+        "homeSent": 16,
+        "homeShown": 16,
+        "lastShown": true,
+        "badgeMismatch": [],
+        "dmsUnreadShown": 6,
+        "dmUnreadServer": 6
+       }
+      ],
+      "fork0": [
+       {
+        "homeSent": 16,
+        "homeShown": 16,
+        "lastShown": true,
+        "badgeMismatch": [],
+        "dmsUnreadShown": 6,
+        "dmUnreadServer": 6
+       }
+      ],
+      "fork0b": [
+       {
+        "homeSent": 16,
+        "homeShown": 16,
+        "lastShown": true,
+        "badgeMismatch": [],
+        "dmsUnreadShown": 6,
+        "dmUnreadServer": 6
+       }
+      ],
+      "final": [
+       {
+        "homeSent": 16,
+        "homeShown": 16,
+        "lastShown": true,
+        "badgeMismatch": [],
+        "dmsUnreadShown": 6,
+        "dmUnreadServer": 6
+       }
+      ]
+     },
+     "roles": {
+      "upstream": {
+       "main": 1,
+       "utility:audio.Audio": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 7,
+       "gpu-process": 1
+      },
+      "fork0": {
+       "main": 1,
+       "utility:audio.Audio": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 4,
+       "gpu-process": 1
+      },
+      "fork0b": {
+       "main": 1,
+       "utility:audio.Audio": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 4,
+       "gpu-process": 1
+      },
+      "final": {
+       "main": 1,
+       "utility:audio.Audio": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 2,
+       "gpu-process": 1
+      }
+     },
+     "netFromServerKB": [
+      762.1
+     ],
+     "notifications": {
+      "upstream": [
+       11
+      ],
+      "fork0": [
+       11
+      ],
+      "fork0b": [
+       11
+      ],
+      "final": [
+       11
+      ]
+     },
+     "trafficPosts": [
+      58
+     ],
+     "trafficMentions": [
+      5
+     ],
+     "trafficDms": [
+      11
+     ]
+    },
+    "settled": {
+     "n": 1,
+     "hostBusyPct": [
+      5.3
+     ],
+     "stats": {
+      "cpuPct": {
+       "upstream": {
+        "n": 1,
+        "mean": 2.05,
+        "median": 2.05,
+        "min": 2.05,
+        "max": 2.05,
+        "values": [
+         2.05
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 3.13,
+        "median": 3.13,
+        "min": 3.13,
+        "max": 3.13,
+        "values": [
+         3.13
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 3.49,
+        "median": 3.49,
+        "min": 3.49,
+        "max": 3.49,
+        "values": [
+         3.49
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 0.79,
+        "median": 0.79,
+        "min": 0.79,
+        "max": 0.79,
+        "values": [
+         0.79
+        ]
+       }
+      },
+      "pssMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 568.14,
+        "median": 568.14,
+        "min": 568.14,
+        "max": 568.14,
+        "values": [
+         568.14
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 536.71,
+        "median": 536.71,
+        "min": 536.71,
+        "max": 536.71,
+        "values": [
+         536.71
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 547.27,
+        "median": 547.27,
+        "min": 547.27,
+        "max": 547.27,
+        "values": [
+         547.27
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 514.36,
+        "median": 514.36,
+        "min": 514.36,
+        "max": 514.36,
+        "values": [
+         514.36
+        ]
+       }
+      },
+      "ussMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 410.94,
+        "median": 410.94,
+        "min": 410.94,
+        "max": 410.94,
+        "values": [
+         410.94
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 375.98,
+        "median": 375.98,
+        "min": 375.98,
+        "max": 375.98,
+        "values": [
+         375.98
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 373.8,
+        "median": 373.8,
+        "min": 373.8,
+        "max": 373.8,
+        "values": [
+         373.8
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 356.7,
+        "median": 356.7,
+        "min": 356.7,
+        "max": 356.7,
+        "values": [
+         356.7
+        ]
+       }
+      },
+      "rssMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 1653.12,
+        "median": 1653.12,
+        "min": 1653.12,
+        "max": 1653.12,
+        "values": [
+         1653.12
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 1370.51,
+        "median": 1370.51,
+        "min": 1370.51,
+        "max": 1370.51,
+        "values": [
+         1370.51
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 1472.7,
+        "median": 1472.7,
+        "min": 1472.7,
+        "max": 1472.7,
+        "values": [
+         1472.7
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 1162.1,
+        "median": 1162.1,
+        "min": 1162.1,
+        "max": 1162.1,
+        "values": [
+         1162.1
+        ]
+       }
+      },
+      "drmMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": 83.67,
+        "median": 83.67,
+        "min": 83.67,
+        "max": 83.67,
+        "values": [
+         83.67
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 83.5,
+        "median": 83.5,
+        "min": 83.5,
+        "max": 83.5,
+        "values": [
+         83.5
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 83.5,
+        "median": 83.5,
+        "min": 83.5,
+        "max": 83.5,
+        "values": [
+         83.5
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 104.37,
+        "median": 104.37,
+        "min": 104.37,
+        "max": 104.37,
+        "values": [
+         104.37
+        ]
+       }
+      },
+      "processes": {
+       "upstream": {
+        "n": 1,
+        "mean": 14,
+        "median": 14,
+        "min": 14,
+        "max": 14,
+        "values": [
+         14
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 11,
+        "median": 11,
+        "min": 11,
+        "max": 11,
+        "values": [
+         11
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 11,
+        "median": 11,
+        "min": 11,
+        "max": 11,
+        "values": [
+         11
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 9,
+        "median": 9,
+        "min": 9,
+        "max": 9,
+        "values": [
+         9
+        ]
+       }
+      },
+      "pssDriftMiB": {
+       "upstream": {
+        "n": 1,
+        "mean": -19.36,
+        "median": -19.36,
+        "min": -19.36,
+        "max": -19.36,
+        "values": [
+         -19.36
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": -50.4,
+        "median": -50.4,
+        "min": -50.4,
+        "max": -50.4,
+        "values": [
+         -50.4
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": -8.4,
+        "median": -8.4,
+        "min": -8.4,
+        "max": -8.4,
+        "values": [
+         -8.4
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 12.65,
+        "median": 12.65,
+        "min": 12.65,
+        "max": 12.65,
+        "values": [
+         12.65
+        ]
+       }
+      },
+      "compositorCpuPct": {
+       "upstream": {
+        "n": 1,
+        "mean": 0.1,
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1,
+        "values": [
+         0.1
+        ]
+       },
+       "fork0": {
+        "n": 1,
+        "mean": 0.1,
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1,
+        "values": [
+         0.1
+        ]
+       },
+       "fork0b": {
+        "n": 1,
+        "mean": 0.1,
+        "median": 0.1,
+        "min": 0.1,
+        "max": 0.1,
+        "values": [
+         0.1
+        ]
+       },
+       "final": {
+        "n": 1,
+        "mean": 0,
+        "median": 0,
+        "min": 0,
+        "max": 0,
+        "values": [
+         0
+        ]
+       }
+      }
+     },
+     "compare": {
+      "fork0b vs upstream": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": 1.45,
+        "minDiff": 1.45,
+        "maxDiff": 1.45,
+        "relPct": 70.68
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -20.87,
+        "minDiff": -20.87,
+        "maxDiff": -20.87,
+        "relPct": -3.67
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -37.14,
+        "minDiff": -37.14,
+        "maxDiff": -37.14,
+        "relPct": -9.04
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -180.42,
+        "minDiff": -180.42,
+        "maxDiff": -180.42,
+        "relPct": -10.91
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": -0.17,
+        "minDiff": -0.17,
+        "maxDiff": -0.17,
+        "relPct": -0.2
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -3,
+        "minDiff": -3,
+        "maxDiff": -3,
+        "relPct": -21.43
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": 10.96,
+        "minDiff": 10.96,
+        "maxDiff": 10.96,
+        "relPct": -56.61
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": 1.64
+       }
+      },
+      "fork0 vs upstream": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": 1.08,
+        "minDiff": 1.08,
+        "maxDiff": 1.08,
+        "relPct": 52.9
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -31.42,
+        "minDiff": -31.42,
+        "maxDiff": -31.42,
+        "relPct": -5.53
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -34.96,
+        "minDiff": -34.96,
+        "maxDiff": -34.96,
+        "relPct": -8.51
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -282.61,
+        "minDiff": -282.61,
+        "maxDiff": -282.61,
+        "relPct": -17.1
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": -0.17,
+        "minDiff": -0.17,
+        "maxDiff": -0.17,
+        "relPct": -0.2
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -3,
+        "minDiff": -3,
+        "maxDiff": -3,
+        "relPct": -21.43
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": -31.05,
+        "minDiff": -31.05,
+        "maxDiff": -31.05,
+        "relPct": 160.41
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": -1.64
+       }
+      },
+      "final vs upstream": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -1.26,
+        "minDiff": -1.26,
+        "maxDiff": -1.26,
+        "relPct": -61.64
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -53.78,
+        "minDiff": -53.78,
+        "maxDiff": -53.78,
+        "relPct": -9.47
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -54.25,
+        "minDiff": -54.25,
+        "maxDiff": -54.25,
+        "relPct": -13.2
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -491.02,
+        "minDiff": -491.02,
+        "maxDiff": -491.02,
+        "relPct": -29.7
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 20.7,
+        "minDiff": 20.7,
+        "maxDiff": 20.7,
+        "relPct": 24.74
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -5,
+        "minDiff": -5,
+        "maxDiff": -5,
+        "relPct": -35.71
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": 32,
+        "minDiff": 32,
+        "maxDiff": 32,
+        "relPct": -165.35
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": -0.1,
+        "minDiff": -0.1,
+        "maxDiff": -0.1,
+        "relPct": -100
+       }
+      },
+      "fork0 vs fork0b": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -0.36,
+        "minDiff": -0.36,
+        "maxDiff": -0.36,
+        "relPct": -10.42
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -10.56,
+        "minDiff": -10.56,
+        "maxDiff": -10.56,
+        "relPct": -1.93
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": 2.18,
+        "minDiff": 2.18,
+        "maxDiff": 2.18,
+        "relPct": 0.58
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -102.18,
+        "minDiff": -102.18,
+        "maxDiff": -102.18,
+        "relPct": -6.94
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": 0
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": 0
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": -42.01,
+        "minDiff": -42.01,
+        "maxDiff": -42.01,
+        "relPct": 500.22
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": 0,
+        "minDiff": 0,
+        "maxDiff": 0,
+        "relPct": -3.23
+       }
+      },
+      "final vs fork0b": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -2.71,
+        "minDiff": -2.71,
+        "maxDiff": -2.71,
+        "relPct": -77.52
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -32.91,
+        "minDiff": -32.91,
+        "maxDiff": -32.91,
+        "relPct": -6.01
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -17.11,
+        "minDiff": -17.11,
+        "maxDiff": -17.11,
+        "relPct": -4.58
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -310.59,
+        "minDiff": -310.59,
+        "maxDiff": -310.59,
+        "relPct": -21.09
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 20.87,
+        "minDiff": 20.87,
+        "maxDiff": 20.87,
+        "relPct": 25
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -2,
+        "minDiff": -2,
+        "maxDiff": -2,
+        "relPct": -18.18
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": 21.05,
+        "minDiff": 21.05,
+        "maxDiff": 21.05,
+        "relPct": -250.62
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": -0.1,
+        "minDiff": -0.1,
+        "maxDiff": -0.1,
+        "relPct": -100
+       }
+      },
+      "final vs fork0": {
+       "cpuPct": {
+        "n": 1,
+        "meanDiff": -2.34,
+        "minDiff": -2.34,
+        "maxDiff": -2.34,
+        "relPct": -74.91
+       },
+       "pssMiB": {
+        "n": 1,
+        "meanDiff": -22.35,
+        "minDiff": -22.35,
+        "maxDiff": -22.35,
+        "relPct": -4.17
+       },
+       "ussMiB": {
+        "n": 1,
+        "meanDiff": -19.29,
+        "minDiff": -19.29,
+        "maxDiff": -19.29,
+        "relPct": -5.13
+       },
+       "rssMiB": {
+        "n": 1,
+        "meanDiff": -208.41,
+        "minDiff": -208.41,
+        "maxDiff": -208.41,
+        "relPct": -15.21
+       },
+       "drmMiB": {
+        "n": 1,
+        "meanDiff": 20.87,
+        "minDiff": 20.87,
+        "maxDiff": 20.87,
+        "relPct": 25
+       },
+       "processes": {
+        "n": 1,
+        "meanDiff": -2,
+        "minDiff": -2,
+        "maxDiff": -2,
+        "relPct": -18.18
+       },
+       "pssDriftMiB": {
+        "n": 1,
+        "meanDiff": 63.05,
+        "minDiff": 63.05,
+        "maxDiff": 63.05,
+        "relPct": -125.09
+       },
+       "compositorCpuPct": {
+        "n": 1,
+        "meanDiff": -0.1,
+        "minDiff": -0.1,
+        "maxDiff": -0.1,
+        "relPct": -100
+       }
+      }
+     },
+     "perWindow": {},
+     "visibility": {
+      "upstream": [
+       "visible/true>visible/true"
+      ],
+      "fork0": [
+       "visible/true>visible/true"
+      ],
+      "fork0b": [
+       "visible/true>visible/true"
+      ],
+      "final": [
+       "visible/true>visible/true"
+      ]
+     },
+     "delivery": {},
+     "roles": {
+      "upstream": {
+       "main": 1,
+       "utility:audio.Audio": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 7,
+       "gpu-process": 1
+      },
+      "fork0": {
+       "main": 1,
+       "utility:audio.Audio": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 4,
+       "gpu-process": 1
+      },
+      "fork0b": {
+       "main": 1,
+       "utility:audio.Audio": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 4,
+       "gpu-process": 1
+      },
+      "final": {
+       "main": 1,
+       "utility:audio.Audio": 1,
+       "utility:network.Network": 1,
+       "zygote": 3,
+       "renderer": 2,
+       "gpu-process": 1
+      }
+     },
+     "netFromServerKB": [
+      349.7
+     ],
+     "trafficPosts": [
+      0
+     ],
+     "trafficMentions": [
+      0
+     ],
+     "trafficDms": [
+      0
+     ]
+    }
+   },
+   "minimize": [],
+   "restore": [],
+   "cleanQuits": [
+    [
+     true,
+     true,
+     true,
+     true
+    ]
+   ]
+  }
+ },
+ "quietAll": {
+  "n": 1,
+  "sources": [
+   "idle/0"
+  ],
+  "hostBusyPct": [
+   5.3
+  ],
+  "stats": {
+   "cpuPct": {
+    "upstream": {
+     "n": 1,
+     "mean": 1.76,
+     "median": 1.76,
+     "sd": null,
+     "min": 1.76,
+     "max": 1.76,
+     "values": [
+      1.76
+     ]
+    },
+    "fork0": {
+     "n": 1,
+     "mean": 2.82,
+     "median": 2.82,
+     "sd": null,
+     "min": 2.82,
+     "max": 2.82,
+     "values": [
+      2.82
+     ]
+    },
+    "fork0b": {
+     "n": 1,
+     "mean": 3.55,
+     "median": 3.55,
+     "sd": null,
+     "min": 3.55,
+     "max": 3.55,
+     "values": [
+      3.55
+     ]
+    },
+    "final": {
+     "n": 1,
+     "mean": 0.57,
+     "median": 0.57,
+     "sd": null,
+     "min": 0.57,
+     "max": 0.57,
+     "values": [
+      0.57
+     ]
+    }
+   },
+   "pssMiB": {
+    "upstream": {
+     "n": 1,
+     "mean": 541.94,
+     "median": 541.94,
+     "sd": null,
+     "min": 541.94,
+     "max": 541.94,
+     "values": [
+      541.94
+     ]
+    },
+    "fork0": {
+     "n": 1,
+     "mean": 493.36,
+     "median": 493.36,
+     "sd": null,
+     "min": 493.36,
+     "max": 493.36,
+     "values": [
+      493.36
+     ]
+    },
+    "fork0b": {
+     "n": 1,
+     "mean": 511.98,
+     "median": 511.98,
+     "sd": null,
+     "min": 511.98,
+     "max": 511.98,
+     "values": [
+      511.98
+     ]
+    },
+    "final": {
+     "n": 1,
+     "mean": 480.61,
+     "median": 480.61,
+     "sd": null,
+     "min": 480.61,
+     "max": 480.61,
+     "values": [
+      480.61
+     ]
+    }
+   },
+   "ussMiB": {
+    "upstream": {
+     "n": 1,
+     "mean": 388.54,
+     "median": 388.54,
+     "sd": null,
+     "min": 388.54,
+     "max": 388.54,
+     "values": [
+      388.54
+     ]
+    },
+    "fork0": {
+     "n": 1,
+     "mean": 336.85,
+     "median": 336.85,
+     "sd": null,
+     "min": 336.85,
+     "max": 336.85,
+     "values": [
+      336.85
+     ]
+    },
+    "fork0b": {
+     "n": 1,
+     "mean": 342.37,
+     "median": 342.37,
+     "sd": null,
+     "min": 342.37,
+     "max": 342.37,
+     "values": [
+      342.37
+     ]
+    },
+    "final": {
+     "n": 1,
+     "mean": 328.61,
+     "median": 328.61,
+     "sd": null,
+     "min": 328.61,
+     "max": 328.61,
+     "values": [
+      328.61
+     ]
+    }
+   },
+   "rssMiB": {
+    "upstream": {
+     "n": 1,
+     "mean": 1558.16,
+     "median": 1558.16,
+     "sd": null,
+     "min": 1558.16,
+     "max": 1558.16,
+     "values": [
+      1558.16
+     ]
+    },
+    "fork0": {
+     "n": 1,
+     "mean": 1257.31,
+     "median": 1257.31,
+     "sd": null,
+     "min": 1257.31,
+     "max": 1257.31,
+     "values": [
+      1257.31
+     ]
+    },
+    "fork0b": {
+     "n": 1,
+     "mean": 1358.73,
+     "median": 1358.73,
+     "sd": null,
+     "min": 1358.73,
+     "max": 1358.73,
+     "values": [
+      1358.73
+     ]
+    },
+    "final": {
+     "n": 1,
+     "mean": 1054.81,
+     "median": 1054.81,
+     "sd": null,
+     "min": 1054.81,
+     "max": 1054.81,
+     "values": [
+      1054.81
+     ]
+    }
+   },
+   "drmMiB": {
+    "upstream": {
+     "n": 1,
+     "mean": 80.15,
+     "median": 80.15,
+     "sd": null,
+     "min": 80.15,
+     "max": 80.15,
+     "values": [
+      80.15
+     ]
+    },
+    "fork0": {
+     "n": 1,
+     "mean": 81.98,
+     "median": 81.98,
+     "sd": null,
+     "min": 81.98,
+     "max": 81.98,
+     "values": [
+      81.98
+     ]
+    },
+    "fork0b": {
+     "n": 1,
+     "mean": 80.04,
+     "median": 80.04,
+     "sd": null,
+     "min": 80.04,
+     "max": 80.04,
+     "values": [
+      80.04
+     ]
+    },
+    "final": {
+     "n": 1,
+     "mean": 103.14,
+     "median": 103.14,
+     "sd": null,
+     "min": 103.14,
+     "max": 103.14,
+     "values": [
+      103.14
+     ]
+    }
+   },
+   "processes": {
+    "upstream": {
+     "n": 1,
+     "mean": 13,
+     "median": 13,
+     "sd": null,
+     "min": 13,
+     "max": 13,
+     "values": [
+      13
+     ]
+    },
+    "fork0": {
+     "n": 1,
+     "mean": 10,
+     "median": 10,
+     "sd": null,
+     "min": 10,
+     "max": 10,
+     "values": [
+      10
+     ]
+    },
+    "fork0b": {
+     "n": 1,
+     "mean": 10,
+     "median": 10,
+     "sd": null,
+     "min": 10,
+     "max": 10,
+     "values": [
+      10
+     ]
+    },
+    "final": {
+     "n": 1,
+     "mean": 8,
+     "median": 8,
+     "sd": null,
+     "min": 8,
+     "max": 8,
+     "values": [
+      8
+     ]
+    }
+   },
+   "totalMiB": {
+    "upstream": {
+     "n": 1,
+     "mean": 622.09,
+     "median": 622.09,
+     "sd": null,
+     "min": 622.09,
+     "max": 622.09,
+     "values": [
+      622.09
+     ]
+    },
+    "fork0": {
+     "n": 1,
+     "mean": 575.34,
+     "median": 575.34,
+     "sd": null,
+     "min": 575.34,
+     "max": 575.34,
+     "values": [
+      575.34
+     ]
+    },
+    "fork0b": {
+     "n": 1,
+     "mean": 592.02,
+     "median": 592.02,
+     "sd": null,
+     "min": 592.02,
+     "max": 592.02,
+     "values": [
+      592.02
+     ]
+    },
+    "final": {
+     "n": 1,
+     "mean": 583.74,
+     "median": 583.74,
+     "sd": null,
+     "min": 583.74,
+     "max": 583.74,
+     "values": [
+      583.74
+     ]
+    }
+   }
+  },
+  "compare": {
+   "fork0b vs upstream": {
+    "cpuPct": {
+     "n": 1,
+     "meanDiff": 1.79,
+     "minDiff": 1.79,
+     "maxDiff": 1.79,
+     "relPct": 101.67
+    },
+    "pssMiB": {
+     "n": 1,
+     "meanDiff": -29.96,
+     "minDiff": -29.96,
+     "maxDiff": -29.96,
+     "relPct": -5.53
+    },
+    "ussMiB": {
+     "n": 1,
+     "meanDiff": -46.17,
+     "minDiff": -46.17,
+     "maxDiff": -46.17,
+     "relPct": -11.88
+    },
+    "rssMiB": {
+     "n": 1,
+     "meanDiff": -199.43,
+     "minDiff": -199.43,
+     "maxDiff": -199.43,
+     "relPct": -12.8
+    },
+    "drmMiB": {
+     "n": 1,
+     "meanDiff": -0.11,
+     "minDiff": -0.11,
+     "maxDiff": -0.11,
+     "relPct": -0.14
+    },
+    "processes": {
+     "n": 1,
+     "meanDiff": -3,
+     "minDiff": -3,
+     "maxDiff": -3,
+     "relPct": -23.08
+    },
+    "totalMiB": {
+     "n": 1,
+     "meanDiff": -30.07,
+     "minDiff": -30.07,
+     "maxDiff": -30.07,
+     "relPct": -4.83
+    }
+   },
+   "fork0 vs upstream": {
+    "cpuPct": {
+     "n": 1,
+     "meanDiff": 1.06,
+     "minDiff": 1.06,
+     "maxDiff": 1.06,
+     "relPct": 60.13
+    },
+    "pssMiB": {
+     "n": 1,
+     "meanDiff": -48.59,
+     "minDiff": -48.59,
+     "maxDiff": -48.59,
+     "relPct": -8.97
+    },
+    "ussMiB": {
+     "n": 1,
+     "meanDiff": -51.69,
+     "minDiff": -51.69,
+     "maxDiff": -51.69,
+     "relPct": -13.3
+    },
+    "rssMiB": {
+     "n": 1,
+     "meanDiff": -300.85,
+     "minDiff": -300.85,
+     "maxDiff": -300.85,
+     "relPct": -19.31
+    },
+    "drmMiB": {
+     "n": 1,
+     "meanDiff": 1.83,
+     "minDiff": 1.83,
+     "maxDiff": 1.83,
+     "relPct": 2.29
+    },
+    "processes": {
+     "n": 1,
+     "meanDiff": -3,
+     "minDiff": -3,
+     "maxDiff": -3,
+     "relPct": -23.08
+    },
+    "totalMiB": {
+     "n": 1,
+     "meanDiff": -46.75,
+     "minDiff": -46.75,
+     "maxDiff": -46.75,
+     "relPct": -7.52
+    }
+   },
+   "final vs upstream": {
+    "cpuPct": {
+     "n": 1,
+     "meanDiff": -1.19,
+     "minDiff": -1.19,
+     "maxDiff": -1.19,
+     "relPct": -67.81
+    },
+    "pssMiB": {
+     "n": 1,
+     "meanDiff": -61.33,
+     "minDiff": -61.33,
+     "maxDiff": -61.33,
+     "relPct": -11.32
+    },
+    "ussMiB": {
+     "n": 1,
+     "meanDiff": -59.93,
+     "minDiff": -59.93,
+     "maxDiff": -59.93,
+     "relPct": -15.43
+    },
+    "rssMiB": {
+     "n": 1,
+     "meanDiff": -503.35,
+     "minDiff": -503.35,
+     "maxDiff": -503.35,
+     "relPct": -32.3
+    },
+    "drmMiB": {
+     "n": 1,
+     "meanDiff": 22.99,
+     "minDiff": 22.99,
+     "maxDiff": 22.99,
+     "relPct": 28.68
+    },
+    "processes": {
+     "n": 1,
+     "meanDiff": -5,
+     "minDiff": -5,
+     "maxDiff": -5,
+     "relPct": -38.46
+    },
+    "totalMiB": {
+     "n": 1,
+     "meanDiff": -38.35,
+     "minDiff": -38.35,
+     "maxDiff": -38.35,
+     "relPct": -6.16
+    }
+   },
+   "fork0 vs fork0b": {
+    "cpuPct": {
+     "n": 1,
+     "meanDiff": -0.73,
+     "minDiff": -0.73,
+     "maxDiff": -0.73,
+     "relPct": -20.6
+    },
+    "pssMiB": {
+     "n": 1,
+     "meanDiff": -18.63,
+     "minDiff": -18.63,
+     "maxDiff": -18.63,
+     "relPct": -3.64
+    },
+    "ussMiB": {
+     "n": 1,
+     "meanDiff": -5.52,
+     "minDiff": -5.52,
+     "maxDiff": -5.52,
+     "relPct": -1.61
+    },
+    "rssMiB": {
+     "n": 1,
+     "meanDiff": -101.42,
+     "minDiff": -101.42,
+     "maxDiff": -101.42,
+     "relPct": -7.46
+    },
+    "drmMiB": {
+     "n": 1,
+     "meanDiff": 1.94,
+     "minDiff": 1.94,
+     "maxDiff": 1.94,
+     "relPct": 2.43
+    },
+    "processes": {
+     "n": 1,
+     "meanDiff": 0,
+     "minDiff": 0,
+     "maxDiff": 0,
+     "relPct": 0
+    },
+    "totalMiB": {
+     "n": 1,
+     "meanDiff": -16.69,
+     "minDiff": -16.69,
+     "maxDiff": -16.69,
+     "relPct": -2.82
+    }
+   },
+   "final vs fork0b": {
+    "cpuPct": {
+     "n": 1,
+     "meanDiff": -2.99,
+     "minDiff": -2.99,
+     "maxDiff": -2.99,
+     "relPct": -84.04
+    },
+    "pssMiB": {
+     "n": 1,
+     "meanDiff": -31.37,
+     "minDiff": -31.37,
+     "maxDiff": -31.37,
+     "relPct": -6.13
+    },
+    "ussMiB": {
+     "n": 1,
+     "meanDiff": -13.76,
+     "minDiff": -13.76,
+     "maxDiff": -13.76,
+     "relPct": -4.02
+    },
+    "rssMiB": {
+     "n": 1,
+     "meanDiff": -303.92,
+     "minDiff": -303.92,
+     "maxDiff": -303.92,
+     "relPct": -22.37
+    },
+    "drmMiB": {
+     "n": 1,
+     "meanDiff": 23.1,
+     "minDiff": 23.1,
+     "maxDiff": 23.1,
+     "relPct": 28.86
+    },
+    "processes": {
+     "n": 1,
+     "meanDiff": -2,
+     "minDiff": -2,
+     "maxDiff": -2,
+     "relPct": -20
+    },
+    "totalMiB": {
+     "n": 1,
+     "meanDiff": -8.28,
+     "minDiff": -8.28,
+     "maxDiff": -8.28,
+     "relPct": -1.4
+    }
+   },
+   "final vs fork0": {
+    "cpuPct": {
+     "n": 1,
+     "meanDiff": -2.25,
+     "minDiff": -2.25,
+     "maxDiff": -2.25,
+     "relPct": -79.9
+    },
+    "pssMiB": {
+     "n": 1,
+     "meanDiff": -12.75,
+     "minDiff": -12.75,
+     "maxDiff": -12.75,
+     "relPct": -2.58
+    },
+    "ussMiB": {
+     "n": 1,
+     "meanDiff": -8.24,
+     "minDiff": -8.24,
+     "maxDiff": -8.24,
+     "relPct": -2.45
+    },
+    "rssMiB": {
+     "n": 1,
+     "meanDiff": -202.5,
+     "minDiff": -202.5,
+     "maxDiff": -202.5,
+     "relPct": -16.11
+    },
+    "drmMiB": {
+     "n": 1,
+     "meanDiff": 21.16,
+     "minDiff": 21.16,
+     "maxDiff": 21.16,
+     "relPct": 25.81
+    },
+    "processes": {
+     "n": 1,
+     "meanDiff": -2,
+     "minDiff": -2,
+     "maxDiff": -2,
+     "relPct": -20
+    },
+    "totalMiB": {
+     "n": 1,
+     "meanDiff": 8.41,
+     "minDiff": 8.41,
+     "maxDiff": 8.41,
+     "relPct": 1.46
+    }
+   }
+  },
+  "below1pct": {
+   "upstream": "0/1",
+   "fork0": "0/1",
+   "fork0b": "0/1",
+   "final": "1/1"
+  }
+ },
+ "functional": {
+  "upstream": {
+   "checks": {
+    "menuBuilt": true,
+    "settingsOpens": true,
+    "settingsCloses": true,
+    "addressPreviewOnHover": true,
+    "loadingScreenOnReload": true,
+    "menuReloadWorks": true,
+    "menuBackWorks": true,
+    "sendAfterMenuActions": true,
+    "minimizeHidesPage": true,
+    "restoreShowsPage": true,
+    "quitViaAppExits": true,
+    "relaunchSignedInSameChannel": true,
+    "sendAfterRelaunch": true,
+    "mockOnlyRouting": true,
+    "quitExits": true,
+    "noOrphans": true
+   },
+   "failed": [],
+   "notes": {
+    "menuItems": 71,
+    "menuTop": [
+     "File",
+     "Edit",
+     "View",
+     "History",
+     "Window",
+     "Help"
+    ],
+    "settingsTabs": [
+     "General",
+     "Notifications",
+     "Language",
+     "Servers",
+     "Advanced"
+    ],
+    "minimize": {
+     "min": true,
+     "vis": false
+    },
+    "pageWhenMinimized": "hidden/true",
+    "restore": {
+     "min": false,
+     "vis": true
+    },
+    "pageAfterRestore": "visible/true",
+    "restoreNote": "window state and page visibility recover, but no frames are drawn after a client-requested restore in the headless compositor; verify drawing after restore on the real desktop",
+    "quitMs": 456.9,
+    "relaunchUsableMs": 3311.3,
+    "orphans": []
+   }
+  },
+  "fork0": {
+   "checks": {
+    "menuBuilt": true,
+    "settingsOpens": true,
+    "settingsHasLimit": true,
+    "settingsLimitPersists": true,
+    "sidebarFollowsLimit": true,
+    "dmUnreadsShown": true,
+    "filterToggleOff": true,
+    "filterBackOn": true,
+    "unreadBadgesCorrect": true,
+    "settingsCloses": true,
+    "addressPreviewOnHover": true,
+    "loadingScreenOnReload": true,
+    "menuReloadWorks": true,
+    "menuBackWorks": true,
+    "sendAfterMenuActions": true,
+    "minimizeHidesPage": true,
+    "restoreShowsPage": true,
+    "quitViaAppExits": true,
+    "relaunchSignedInSameChannel": true,
+    "sendAfterRelaunch": true,
+    "mockOnlyRouting": true,
+    "quitExits": true,
+    "noOrphans": true
+   },
+   "failed": [],
+   "notes": {
+    "menuItems": 71,
+    "menuTop": [
+     "File",
+     "Edit",
+     "View",
+     "History",
+     "Window",
+     "Help"
+    ],
+    "settingsTabs": [
+     "General",
+     "Notifications",
+     "Language",
+     "Servers",
+     "Advanced"
+    ],
+    "limitSaved": 7,
+    "sidebarAt7": {
+     "limit": 7,
+     "channelsShown": 7,
+     "dmsShown": 5,
+     "dmsUnreadShown": 5,
+     "dmUnreadServer": 5,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 24,
+     "hiddenMentionChannels": 5
+    },
+    "sidebarAt15": {
+     "limit": 15,
+     "channelsShown": 15,
+     "dmsShown": 5,
+     "dmsUnreadShown": 5,
+     "dmUnreadServer": 5,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 17,
+     "hiddenMentionChannels": 0
+    },
+    "hiddenUnread": {
+     "channels": 17,
+     "withMentions": 0
+    },
+    "filterOffChannels": 251,
+    "minimize": {
+     "min": true,
+     "vis": false
+    },
+    "pageWhenMinimized": "hidden/true",
+    "restore": {
+     "min": false,
+     "vis": true
+    },
+    "pageAfterRestore": "visible/true",
+    "restoreNote": "window state and page visibility recover, but no frames are drawn after a client-requested restore in the headless compositor; verify drawing after restore on the real desktop",
+    "quitMs": 406.1,
+    "relaunchUsableMs": 3342.6,
+    "orphans": []
+   }
+  },
+  "final": {
+   "checks": {
+    "menuBuilt": true,
+    "settingsOpens": true,
+    "settingsHasLimit": true,
+    "settingsLimitPersists": true,
+    "sidebarFollowsLimit": true,
+    "dmUnreadsShown": true,
+    "filterToggleOff": true,
+    "filterBackOn": true,
+    "unreadBadgesCorrect": true,
+    "settingsCloses": true,
+    "caretBlinksWhileTyping": true,
+    "caretSteadyAfterIdle": true,
+    "caretBlinksAgainOnInput": true,
+    "addressPreviewOnHover": true,
+    "loadingScreenOnReload": true,
+    "menuReloadWorks": true,
+    "menuBackWorks": true,
+    "sendAfterMenuActions": true,
+    "minimizeHidesPage": true,
+    "restoreShowsPage": true,
+    "quitViaAppExits": true,
+    "relaunchSignedInSameChannel": true,
+    "sendAfterRelaunch": true,
+    "mockOnlyRouting": true,
+    "quitExits": true,
+    "noOrphans": true
+   },
+   "failed": [],
+   "notes": {
+    "menuItems": 69,
+    "menuTop": [
+     "File",
+     "Edit",
+     "View",
+     "History",
+     "Window",
+     "Help"
+    ],
+    "settingsTabs": [
+     "General",
+     "Notifications",
+     "Language",
+     "Servers",
+     "Advanced"
+    ],
+    "limitSaved": 7,
+    "sidebarAt7": {
+     "limit": 7,
+     "channelsShown": 7,
+     "dmsShown": 5,
+     "dmsUnreadShown": 5,
+     "dmUnreadServer": 5,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 24,
+     "hiddenMentionChannels": 5
+    },
+    "sidebarAt15": {
+     "limit": 15,
+     "channelsShown": 15,
+     "dmsShown": 5,
+     "dmsUnreadShown": 5,
+     "dmUnreadServer": 5,
+     "missing": [],
+     "extra": [],
+     "badgeMismatch": [],
+     "hiddenUnreadChannels": 17,
+     "hiddenMentionChannels": 0
+    },
+    "hiddenUnread": {
+     "channels": 17,
+     "withMentions": 0
+    },
+    "filterOffChannels": 251,
+    "minimize": {
+     "min": true,
+     "vis": false
+    },
+    "pageWhenMinimized": "hidden/true",
+    "restore": {
+     "min": false,
+     "vis": true
+    },
+    "pageAfterRestore": "visible/true",
+    "restoreNote": "window state and page visibility recover, but no frames are drawn after a client-requested restore in the headless compositor; verify drawing after restore on the real desktop",
+    "quitMs": 408,
+    "relaunchUsableMs": 3201,
+    "orphans": []
+   }
+  }
+ }
+}

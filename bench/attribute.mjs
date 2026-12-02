@@ -240,7 +240,8 @@ function threadTicks(app) {
 }
 
 async function threads() {
-    const launchMode = 'packaged';
+    // --minimized needs the main-process inspector, which only the unpackaged build allows.
+    const launchMode = opt('minimized', false) ? 'unpackaged-inspect' : 'packaged';
     await ensureWarm(fixture, [variant], launchMode);
     const dir = cloneProfile(goldenDir(fixture, kindFor(launchMode, 'warm'), variant), path.join(BENCH_HOME, 'runs', `attrib-${variant}`));
     const app = await launch({variant, runDir: dir, slot, mode: launchMode});
@@ -248,6 +249,12 @@ async function threads() {
     try {
         await waitReady(app, server);
         await sleep(Number(opt('settle', 120)) * 1000);
+        if (opt('minimized', false)) {
+            const n = await app.inspector();
+            await n.eval(`process.mainModule.require('electron').BrowserWindow.getAllWindows().find((x) => !x.isDestroyed() && x.isVisible()).minimize()`);
+            out.minimized = true;
+            await sleep(30000);
+        }
         if (opt('blur', false)) {
             // Hypothesis test: no focused text field, so no blinking caret.
             out.blurred = await app.cdp.value(serverTarget(server), `(document.activeElement && document.activeElement.blur(), document.activeElement.tagName)`);
