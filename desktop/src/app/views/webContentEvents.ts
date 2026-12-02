@@ -9,6 +9,7 @@ import type {
 } from 'electron';
 import {BrowserWindow} from 'electron';
 
+import {isSingleSignOnURL, openEmbeddedLogin} from 'app/boosted/loginWindow';
 import CallsWidgetWindow from 'app/callsWidgetWindow';
 import MainWindow from 'app/mainWindow/mainWindow';
 import NavigationManager from 'app/navigationManager';
@@ -178,6 +179,13 @@ export class WebContentsEventManager {
             const serverURL = this.getServerURLFromWebContentsId(webContentsId);
             if (!serverURL) {
                 openExternalSafely(serializedURL, showInvalidLinkModal);
+                return {action: 'deny'};
+            }
+
+            // mm-boosted: single sign-on happens in a window of this application, not in the
+            // system browser (see app/boosted/loginWindow).
+            if (isSingleSignOnURL(serverURL, parsedURL)) {
+                openEmbeddedLogin(serverURL, parsedURL, () => WebContentsManager.getViewByWebContentsId(webContentsId)?.reload());
                 return {action: 'deny'};
             }
 
