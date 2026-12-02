@@ -9,7 +9,6 @@ import Joi from 'joi';
 import type {Theme} from '@mattermost/desktop-api';
 
 import popoutMenu from 'app/popoutMenu';
-import SidebarFilter from 'app/views/sidebarFilter';
 import WebContentsEventManager from 'app/views/webContentEvents';
 import type BaseWindow from 'app/windows/baseWindow';
 import AppState from 'common/appState';
@@ -122,7 +121,6 @@ export class WebContentsManager {
 
         this.addViewToMap(webContentsView);
         WebContentsEventManager.addWebContentsEventListeners(webContentsView.getWebContentsView().webContents);
-        SidebarFilter.registerView(view.serverId, webContentsView.getWebContentsView().webContents);
         return webContentsView;
     };
 

@@ -1,0 +1,810 @@
+// Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
+// See LICENSE.txt for license information.
+
+import fs from 'fs';
+import path from 'path';
+
+import {app} from 'electron';
+import {EventEmitter} from 'events';
+import Joi from 'joi';
+
+import {
+    buildDashboard,
+    buildModelRequest,
+    conversationDigest,
+    displayName,
+    isDirect,
+    listDirectMessages,
+    parseModelReply,
+    rankChannels,
+    tasksByEndpoint,
+    visiblePosts,
+    type ConversationInput,
+} from 'common/boosted/analysis';
+import type {
+    AnalysisTask,
+    BoostedState,
+    BoostedWindowKind,
+    ConversationAnalysis,
+    MMChannel,
+    MMMember,
+    MMPost,
+    MMUser,
+    ModelEndpoint,
+    ProfileInfo,
+    ProfilePatch,
+    SourceRef,
+} from 'common/boosted/types';
+import {Logger} from 'common/log';
+
+import {isMattermostId, MMClient, MMError} from './mmClient';
+import {complete, testEndpoint} from './modelClient';
+import settingsStore from './settingsStore';
+
+const log = new Logger('BoostedService');
+
+const POLL_INTERVAL_MS = Number(process.env.MM_BOOSTED_POLL_MS) || 30 * 1000;
+const EDIT_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
+const MAX_ACTIVE_CONVERSATIONS = 150;
+const MAX_ANALYSED_CONVERSATIONS = 60;
+const MODEL_CONCURRENCY = 2;
+const FAILURE_RETRY_MS = 5 * 60 * 1000;
+const ENDPOINT_PAUSE_MS = 60 * 1000;
+const CACHE_FILE = 'boosted-cache.json';
+const HOUR = 60 * 60 * 1000;
+
+type TaskResult = {digest: string; by: string; at: number};
+type CachedAnalysis = {
+    value: ConversationAnalysis;
+    tasks: Partial<Record<AnalysisTask, TaskResult>>;
+};
+
+type Job = {key: string; channelId: string; endpoint: ModelEndpoint; tasks: AnalysisTask[]; digest: string};
+
+const profileSchema = Joi.object({
+    first_name: Joi.string().max(64).allow(''),
+    last_name: Joi.string().max(64).allow(''),
+    nickname: Joi.string().max(64).allow(''),
+    position: Joi.string().max(128).allow(''),
+    username: Joi.string().pattern(/^[a-z0-9._-]{3,64}$/),
+});
+
+/**
+ * The one background service behind the three windows. It keeps a copy of the user's
+ * conversations in step with the server, ranks them, and asks the configured models about the
+ * conversations that changed. Windows only read its state, so opening a second or third window
+ * never causes another request.
+ */
+export class BoostedService extends EventEmitter {
+    private client: MMClient;
+    private running = false;
+    private syncing = false;
+    private syncAgain = false;
+    private pollTimer?: NodeJS.Timeout;
+    private syncTimer?: NodeJS.Timeout;
+    private emitTimer?: NodeJS.Timeout;
+    private saveTimer?: NodeJS.Timeout;
+    private socket?: WebSocket;
+    private socketAlive = false;
+    private lastEditSweep = 0;
+
+    private serverName: string | null = null;
+    private me: MMUser | null = null;
+    private teams = new Map<string, string>(); // id -> name
+    private channels = new Map<string, MMChannel>();
+    private members = new Map<string, MMMember>();
+    private users = new Map<string, MMUser>();
+    private checkedNames = new Set<string>(); // usernames already looked up
+    private posts = new Map<string, Map<string, MMPost>>(); // channel -> post id -> post
+    private postChannel = new Map<string, string>();
+    private syncedTo = new Map<string, number>(); // channel -> server time covered
+    private seenLastPostAt = new Map<string, number>();
+    private dirty = new Set<string>();
+    private syncedAt: number | null = null;
+
+    private analyses = new Map<string, CachedAnalysis>();
+    private queue: Job[] = [];
+    private inFlight = new Set<string>();
+    private failed = new Map<string, number>(); // job key -> time of failure
+    private pausedUntil = new Map<string, number>(); // endpoint id -> do not call before
+    private lastSuccessAt: number | null = null;
+    private lastError: string | null = null;
+    private selected: {dms: string | null; channels: string | null} = {dms: null, channels: null};
+
+    // Counters for tests and diagnostics: how many requests left for a model.
+    modelRequests = 0;
+
+    constructor(getServer: () => {url: URL; name: string} | undefined) {
+        super();
+        this.client = new MMClient(() => getServer()?.url);
+        this.getServer = getServer;
+    }
+
+    private getServer: () => {url: URL; name: string} | undefined;
+
+    // ---- lifecycle ----------------------------------------------------------
+
+    start = () => {
+        if (this.running) {
+            return;
+        }
+        log.info('start');
+        this.running = true;
+        this.serverName = this.getServer()?.name ?? null;
+        this.loadCache();
+        this.pollTimer = setInterval(() => this.scheduleSync(0), POLL_INTERVAL_MS);
+        this.scheduleSync(0);
+    };
+
+    stop = () => {
+        if (!this.running) {
+            return;
+        }
+        log.info('stop');
+        this.running = false;
+        clearInterval(this.pollTimer);
+        clearTimeout(this.syncTimer);
+        this.closeSocket();
+        this.me = null;
+        this.teams.clear();
+        this.channels.clear();
+        this.members.clear();
+        this.users.clear();
+        this.checkedNames.clear();
+        this.posts.clear();
+        this.postChannel.clear();
+        this.syncedTo.clear();
+        this.seenLastPostAt.clear();
+        this.dirty.clear();
+        this.queue = [];
+        this.analyses.clear();
+        this.syncedAt = null;
+        this.selected = {dms: null, channels: null};
+        this.emitState();
+    };
+
+    get isRunning() {
+        return this.running;
+    }
+
+    scheduleSync = (delay = 400) => {
+        if (!this.running) {
+            return;
+        }
+        clearTimeout(this.syncTimer);
+        this.syncTimer = setTimeout(() => this.sync(), delay);
+    };
+
+    settingsChanged = () => {
+        // The analysis window may have grown: fetch again from its start.
+        this.syncedTo.clear();
+        this.seenLastPostAt.clear();
+        this.failed.clear();
+        this.pausedUntil.clear();
+        this.emitState();
+        this.scheduleSync(0);
+    };
+
+    getSelected = () => this.selected;
+
+    setSelected = (kind: 'dms' | 'channels', channelId: string | null) => {
+        this.selected[kind] = channelId;
+        this.emitState();
+    };
+
+    // ---- synchronisation with the Mattermost server -------------------------
+
+    private windowStart = () => Date.now() - (settingsStore.get().analysisWindowHours * HOUR);
+
+    private sync = async () => {
+        if (!this.running) {
+            return;
+        }
+        if (this.syncing) {
+            this.syncAgain = true;
+            return;
+        }
+        this.syncing = true;
+        try {
+            if (!await this.client.hasSession()) {
+                return;
+            }
+            if (!this.me) {
+                this.me = await this.client.api<MMUser>('/users/me');
+                this.users.set(this.me.id, this.me);
+                const teams = await this.client.api<Array<{id: string; name: string}>>('/users/me/teams');
+                teams.forEach((t) => this.teams.set(t.id, t.name));
+                this.dropForeignCache();
+                this.openSocket();
+            }
+            const requestStart = Date.now();
+            const [channels, members] = await Promise.all([
+                this.client.api<MMChannel[]>('/users/me/channels'),
+                this.fetchMembers(),
+            ]);
+            this.channels = new Map(channels.filter((c) => !c.delete_at).map((c) => [c.id, c]));
+            this.members = new Map(members.map((m) => [m.channel_id, m]));
+
+            const since = this.windowStart();
+            const sweep = !this.socketAlive && requestStart - this.lastEditSweep > EDIT_SWEEP_INTERVAL_MS;
+            if (sweep) {
+                this.lastEditSweep = requestStart;
+            }
+            const active = [...this.channels.values()].
+                filter((c) => c.last_post_at >= since).
+                sort((a, b) => b.last_post_at - a.last_post_at).
+                slice(0, MAX_ACTIVE_CONVERSATIONS);
+            const toFetch = active.filter((c) => sweep || this.dirty.has(c.id) || this.seenLastPostAt.get(c.id) !== c.last_post_at);
+            this.dirty.clear();
+            await this.inBatches(toFetch, 4, async (channel) => {
+                await this.fetchPosts(channel, since, requestStart);
+                this.seenLastPostAt.set(channel.id, channel.last_post_at);
+            });
+            this.prune(since);
+            await this.fetchThreadRoots();
+            await this.fetchUsers();
+            this.syncedAt = Date.now();
+            this.planAnalysis();
+        } catch (error) {
+            if (error instanceof MMError && error.status === 401) {
+                log.info('session is no longer valid');
+            } else {
+                log.warn('sync failed', {message: (error as Error).message});
+            }
+        } finally {
+            this.syncing = false;
+            this.emitState();
+            if (this.syncAgain) {
+                this.syncAgain = false;
+                this.scheduleSync(200);
+            }
+        }
+    };
+
+    private inBatches = async <T>(items: T[], size: number, fn: (item: T) => Promise<void>) => {
+        const pending = [...items];
+        const worker = async () => {
+            for (let item = pending.shift(); item; item = pending.shift()) {
+                try {
+                    await fn(item); // eslint-disable-line no-await-in-loop
+                } catch (error) {
+                    log.debug('batch item failed', {message: (error as Error).message});
+                }
+            }
+        };
+        await Promise.all(Array.from({length: Math.min(size, items.length)}, worker));
+    };
+
+    private fetchMembers = async (): Promise<MMMember[]> => {
+        const all: MMMember[] = [];
+        for (let page = 0; page < 50; page++) {
+            // eslint-disable-next-line no-await-in-loop
+            const batch = await this.client.api<MMMember[]>(`/users/me/channel_members?page=${page}&per_page=200`);
+            all.push(...batch);
+            if (batch.length < 200) {
+                break;
+            }
+        }
+        return all;
+    };
+
+    private fetchPosts = async (channel: MMChannel, windowStart: number, requestStart: number) => {
+        const since = Math.max(windowStart, this.syncedTo.get(channel.id) ?? 0);
+        const result = await this.client.api<{posts: Record<string, MMPost>}>(`/channels/${channel.id}/posts?since=${Math.floor(since)}`);
+        let store = this.posts.get(channel.id);
+        if (!store) {
+            store = new Map();
+            this.posts.set(channel.id, store);
+        }
+        for (const post of Object.values(result.posts ?? {})) {
+            if (post.delete_at) {
+                store.delete(post.id);
+                this.postChannel.delete(post.id);
+            } else {
+                store.set(post.id, post);
+                this.postChannel.set(post.id, channel.id);
+            }
+        }
+
+        // Overlap a little: the server clock and ours need not agree to the millisecond.
+        this.syncedTo.set(channel.id, requestStart - 5000);
+    };
+
+    // A reply inside the window whose thread started before it: fetch the first message so
+    // the model sees what the reply is about.
+    private fetchThreadRoots = async () => {
+        const missing = new Set<string>();
+        for (const store of this.posts.values()) {
+            for (const post of store.values()) {
+                if (post.root_id && !this.postChannel.has(post.root_id)) {
+                    missing.add(post.root_id);
+                }
+            }
+        }
+        await this.inBatches([...missing].slice(0, 40), 4, async (id) => {
+            const root = await this.client.api<MMPost>(`/posts/${id}`);
+            if (root?.id && !root.delete_at && this.channels.has(root.channel_id)) {
+                let store = this.posts.get(root.channel_id);
+                if (!store) {
+                    store = new Map();
+                    this.posts.set(root.channel_id, store);
+                }
+                store.set(root.id, root);
+                this.postChannel.set(root.id, root.channel_id);
+            }
+        });
+    };
+
+    private prune = (since: number) => {
+        for (const [channelId, store] of this.posts) {
+            if (!this.channels.has(channelId)) {
+                store.forEach((p) => this.postChannel.delete(p.id));
+                this.posts.delete(channelId);
+                continue;
+            }
+            const roots = new Set([...store.values()].filter((p) => p.create_at >= since).map((p) => p.root_id).filter(Boolean));
+            for (const post of store.values()) {
+                if (post.create_at < since && !roots.has(post.id)) {
+                    store.delete(post.id);
+                    this.postChannel.delete(post.id);
+                }
+            }
+        }
+    };
+
+    private fetchUsers = async () => {
+        const wanted = new Set<string>();
+        for (const channel of this.channels.values()) {
+            if (channel.type === 'D') {
+                channel.name.split('__').forEach((id) => wanted.add(id));
+            }
+        }
+        for (const store of this.posts.values()) {
+            store.forEach((p) => wanted.add(p.user_id));
+        }
+
+        // People mentioned by name: they may be given as the owner of an action.
+        const names = new Set<string>();
+        for (const store of this.posts.values()) {
+            for (const post of store.values()) {
+                for (const match of post.message.matchAll(/(?:^|[^a-z0-9_.-])@([a-z0-9._-]{1,64})/gi)) {
+                    names.add(match[1].toLowerCase().replace(/[.]+$/, ''));
+                }
+            }
+        }
+        const knownNames = new Set([...this.users.values()].map((u) => u.username));
+        const unknownNames = [...names].filter((n) => !knownNames.has(n) && !this.checkedNames.has(n)).slice(0, 200);
+        if (unknownNames.length) {
+            unknownNames.forEach((n) => this.checkedNames.add(n));
+            try {
+                const found = await this.client.api<MMUser[]>('/users/usernames', {method: 'POST', body: unknownNames});
+                found.forEach((u) => this.users.set(u.id, u));
+            } catch {
+                // not essential
+            }
+        }
+        const missing = [...wanted].filter((id) => isMattermostId(id) && !this.users.has(id));
+        for (let i = 0; i < missing.length; i += 100) {
+            // eslint-disable-next-line no-await-in-loop
+            const users = await this.client.api<MMUser[]>('/users/ids', {method: 'POST', body: missing.slice(i, i + 100)});
+            users.forEach((u) => this.users.set(u.id, u));
+        }
+    };
+
+    // ---- live updates -------------------------------------------------------
+
+    private openSocket = async () => {
+        if (this.socket || typeof WebSocket === 'undefined') {
+            return;
+        }
+        try {
+            const token = await this.client.token();
+            if (!token) {
+                return;
+            }
+            const socket = new WebSocket(this.client.websocketURL());
+            this.socket = socket;
+            socket.addEventListener('open', () => {
+                socket.send(JSON.stringify({seq: 1, action: 'authentication_challenge', data: {token}}));
+            });
+            socket.addEventListener('message', (event) => this.onSocketMessage(String(event.data)));
+            const closed = () => {
+                if (this.socket !== socket) {
+                    return;
+                }
+                this.socket = undefined;
+                this.socketAlive = false;
+                if (this.running && this.me) {
+                    setTimeout(() => this.running && this.me && this.openSocket(), 15 * 1000).unref?.();
+                }
+            };
+            socket.addEventListener('close', closed);
+            socket.addEventListener('error', () => socket.close());
+        } catch {
+            this.socket = undefined;
+        }
+    };
+
+    private closeSocket = () => {
+        const socket = this.socket;
+        this.socket = undefined;
+        this.socketAlive = false;
+        try {
+            socket?.close();
+        } catch {
+            // already closed
+        }
+    };
+
+    private onSocketMessage = (raw: string) => {
+        let message: any;
+        try {
+            message = JSON.parse(raw);
+        } catch {
+            return;
+        }
+        if (message?.event === 'hello') {
+            this.socketAlive = true;
+            return;
+        }
+        if (typeof message?.event !== 'string') {
+            return;
+        }
+        let channelId: unknown = message.broadcast?.channel_id;
+        if (typeof message.data?.post === 'string') {
+            try {
+                channelId = JSON.parse(message.data.post).channel_id ?? channelId;
+            } catch {
+                // not a post
+            }
+        }
+        const relevant = ['posted', 'post_edited', 'post_deleted', 'channel_viewed', 'multiple_channels_viewed', 'post_unread', 'user_added', 'user_removed', 'channel_created', 'channel_deleted', 'channel_updated', 'direct_added', 'group_added', 'thread_updated', 'thread_read_changed'];
+        if (!relevant.includes(message.event)) {
+            return;
+        }
+        if (isMattermostId(channelId)) {
+            this.dirty.add(channelId);
+        }
+        this.scheduleSync(400);
+    };
+
+    // ---- model analysis -----------------------------------------------------
+
+    private conversationPosts = (channelId: string) => visiblePosts([...(this.posts.get(channelId)?.values() ?? [])], this.windowStart());
+
+    private conversationName = (channel: MMChannel): string => {
+        if (channel.type === 'D' && this.me) {
+            const other = channel.name.split('__').find((id) => id !== this.me!.id) ?? this.me.id;
+            return displayName(this.users.get(other));
+        }
+        return channel.display_name || channel.name;
+    };
+
+    private conversationPath = (channel: MMChannel): string => {
+        const team = this.teams.get(channel.team_id) ?? [...this.teams.values()][0] ?? '';
+        if (channel.type === 'D' && this.me) {
+            const other = channel.name.split('__').find((id) => id !== this.me!.id) ?? this.me.id;
+            const username = this.users.get(other)?.username;
+            return username ? `/${team}/messages/@${username}` : `/${team}/messages/${channel.name}`;
+        }
+        if (channel.type === 'G') {
+            return `/${team}/messages/${channel.name}`;
+        }
+        return `/${team}/channels/${channel.name}`;
+    };
+
+    private planAnalysis = () => {
+        const settings = settingsStore.get();
+        if (!settings.analysisEnabled || !this.me) {
+            this.queue = [];
+            return;
+        }
+        const candidates = [...this.channels.values()].
+            map((channel) => ({channel, posts: this.conversationPosts(channel.id)})).
+            filter((c) => c.posts.length > 0).
+            sort((a, b) => b.channel.last_post_at - a.channel.last_post_at).
+            slice(0, MAX_ANALYSED_CONVERSATIONS);
+        const queue: Job[] = [];
+        const now = Date.now();
+        for (const {channel, posts} of candidates) {
+            const digest = conversationDigest(posts);
+            const cached = this.analyses.get(channel.id);
+            for (const [endpointId, tasks] of tasksByEndpoint(settings, channel.type)) {
+                const endpoint = settings.endpoints.find((e) => e.id === endpointId)!;
+                if ((this.pausedUntil.get(endpointId) ?? 0) > now) {
+                    continue;
+                }
+                const by = `${endpoint.id}:${endpoint.model}`;
+                const needed = tasks.filter((t) => cached?.tasks[t]?.digest !== digest || cached?.tasks[t]?.by !== by);
+                if (!needed.length) {
+                    continue;
+                }
+                const key = `${channel.id}:${by}:${needed.join('+')}:${digest}`;
+                const failedAt = this.failed.get(key);
+                if (this.inFlight.has(key) || (failedAt && now - failedAt < FAILURE_RETRY_MS)) {
+                    continue;
+                }
+                queue.push({key, channelId: channel.id, endpoint, tasks: needed, digest});
+            }
+        }
+        this.queue = queue;
+        this.pump();
+    };
+
+    private pump = () => {
+        while (this.inFlight.size < MODEL_CONCURRENCY && this.queue.length) {
+            const job = this.queue.shift()!;
+            if (this.inFlight.has(job.key)) {
+                continue;
+            }
+            this.inFlight.add(job.key);
+            this.runJob(job).finally(() => {
+                this.inFlight.delete(job.key);
+                this.emitState();
+                this.pump();
+            });
+        }
+    };
+
+    private runJob = async (job: Job) => {
+        const channel = this.channels.get(job.channelId);
+        if (!channel || !this.me) {
+            return;
+        }
+        const posts = this.conversationPosts(job.channelId);
+        if (conversationDigest(posts) !== job.digest) {
+            return; // changed while queued: the next sync plans it again
+        }
+
+        // Checked again at the last moment: the user may have withdrawn the permission.
+        const allowed = tasksByEndpoint(settingsStore.get(), channel.type).get(job.endpoint.id) ?? [];
+        const tasks = job.tasks.filter((t) => allowed.includes(t));
+        if (!tasks.length) {
+            return;
+        }
+        const windowStart = this.windowStart();
+        const context = [...(this.posts.get(job.channelId)?.values() ?? [])].filter((p) => p.create_at < windowStart && !p.delete_at);
+        const request = buildModelRequest({
+            me: this.me,
+            conversationName: this.conversationName(channel),
+            conversationType: channel.type,
+            posts,
+            context,
+            users: this.users,
+            tasks,
+            now: Date.now(),
+        });
+        try {
+            this.modelRequests++;
+            const reply = await complete(job.endpoint, settingsStore.getKey(job.endpoint.id), request.messages);
+            const parsed = parseModelReply(reply, request, tasks, job.channelId);
+            const cached = this.analyses.get(job.channelId) ?? {value: {topics: [], actions: [], importance: null}, tasks: {}};
+            const stamp = {digest: job.digest, by: `${job.endpoint.id}:${job.endpoint.model}`, at: Date.now()};
+            for (const task of tasks) {
+                cached.tasks[task] = stamp;
+                if (task === 'topics') {
+                    cached.value.topics = parsed.topics;
+                } else if (task === 'actions') {
+                    cached.value.actions = parsed.actions;
+                } else {
+                    cached.value.importance = parsed.importance;
+                }
+            }
+            this.analyses.set(job.channelId, cached);
+            this.failed.delete(job.key);
+            this.lastSuccessAt = Date.now();
+            this.lastError = null;
+            this.saveCacheSoon();
+        } catch (error) {
+            // One failure pauses the endpoint: an unreachable model is asked once a minute,
+            // not once per conversation.
+            this.failed.set(job.key, Date.now());
+            this.pausedUntil.set(job.endpoint.id, Date.now() + ENDPOINT_PAUSE_MS);
+            this.queue = this.queue.filter((queued) => queued.endpoint.id !== job.endpoint.id);
+            this.lastError = (error as Error).message;
+            log.warn('analysis request failed', {endpoint: job.endpoint.id, reason: this.lastError});
+        }
+    };
+
+    // Only statements whose source messages still exist are shown.
+    private liveAnalysis = (channelId: string): ConversationAnalysis | undefined => {
+        const cached = this.analyses.get(channelId);
+        if (!cached) {
+            return undefined;
+        }
+        const alive = (sources: SourceRef[]) => sources.filter((s) => this.postChannel.get(s.postId) === channelId);
+        const topics = cached.value.topics.map((t) => ({...t, sources: alive(t.sources)})).filter((t) => t.sources.length);
+        const actions = cached.value.actions.map((a) => ({...a, sources: alive(a.sources)})).filter((a) => a.sources.length);
+        const sources = cached.value.importance ? alive(cached.value.importance.sources) : [];
+        return {topics, actions, importance: sources.length ? {...cached.value.importance!, sources} : null};
+    };
+
+    // ---- cache on disk ------------------------------------------------------
+
+    private cachePath = () => path.join(app.getPath('userData'), CACHE_FILE);
+    private cacheOwner: string | null = null;
+
+    private loadCache = () => {
+        try {
+            const data = JSON.parse(fs.readFileSync(this.cachePath(), 'utf8'));
+            if (data?.version === 1 && typeof data.userId === 'string') {
+                this.cacheOwner = data.userId;
+                this.analyses = new Map(Object.entries(data.analyses as Record<string, CachedAnalysis>));
+                this.lastSuccessAt = data.lastSuccessAt ?? null;
+            }
+        } catch {
+            // no cache yet
+        }
+    };
+
+    // Results computed for another account must not be shown to this one.
+    private dropForeignCache = () => {
+        if (this.cacheOwner && this.me && this.cacheOwner !== this.me.id) {
+            this.analyses.clear();
+            this.lastSuccessAt = null;
+        }
+        this.cacheOwner = this.me?.id ?? null;
+    };
+
+    private saveCacheSoon = () => {
+        clearTimeout(this.saveTimer);
+        this.saveTimer = setTimeout(() => {
+            if (!this.me) {
+                return;
+            }
+            const data = {version: 1, userId: this.me.id, lastSuccessAt: this.lastSuccessAt, analyses: Object.fromEntries(this.analyses)};
+            fs.promises.writeFile(this.cachePath(), JSON.stringify(data), {mode: 0o600}).catch(() => log.warn('could not save the analysis cache'));
+        }, 2000);
+    };
+
+    // ---- state for the windows ----------------------------------------------
+
+    getState = (): BoostedState => {
+        const settings = settingsStore.get();
+        const view = settingsStore.view();
+        const base: BoostedState = {
+            loggedIn: this.running,
+            serverName: this.serverName,
+            me: this.me,
+            dms: [],
+            channels: [],
+            topics: [],
+            actions: [],
+            analysis: {
+                enabled: settings.analysisEnabled,
+                state: 'off',
+                lastSuccessAt: this.lastSuccessAt,
+                lastError: this.lastError,
+                pending: this.queue.length + this.inFlight.size,
+            },
+            selected: {...this.selected},
+            syncedAt: this.syncedAt,
+            settings: view,
+        };
+        if (settings.analysisEnabled) {
+            if (base.analysis.pending) {
+                base.analysis.state = 'running';
+            } else {
+                base.analysis.state = this.lastError ? 'error' : 'idle';
+            }
+        }
+        if (!this.me) {
+            return base;
+        }
+        const now = Date.now();
+        const inputs: ConversationInput[] = [...this.channels.values()].map((channel) => ({
+            channel,
+            member: this.members.get(channel.id),
+            posts: this.conversationPosts(channel.id),
+            analysis: this.liveAnalysis(channel.id),
+            path: this.conversationPath(channel),
+            name: this.conversationName(channel),
+        }));
+        base.dms = listDirectMessages(inputs, settings.dmCount);
+        base.channels = rankChannels(inputs, this.me, settings.channelCount, now);
+        const dashboard = buildDashboard(inputs, (postId) => this.posts.get(this.postChannel.get(postId) ?? '')?.get(postId)?.create_at ?? 0, this.me);
+        base.topics = dashboard.topics;
+        base.actions = dashboard.actions;
+        return base;
+    };
+
+    private emitState = () => {
+        clearTimeout(this.emitTimer);
+        this.emitTimer = setTimeout(() => this.emit('state', this.getState()), 100);
+    };
+
+    // ---- links --------------------------------------------------------------
+
+    /**
+     * Turns a message or conversation id into the window and the route that show it. The ids
+     * come from our own state or are checked by the server: the user can only be sent to
+     * something their account may read.
+     */
+    resolveTarget = async (request: {postId?: string; channelId?: string}): Promise<{kind: Exclude<BoostedWindowKind, 'main'>; channelId: string; path: string}> => {
+        let channelId = request.channelId;
+        if (request.postId) {
+            if (!isMattermostId(request.postId)) {
+                throw new Error('Not a message id');
+            }
+            channelId = this.postChannel.get(request.postId) ?? (await this.client.api<MMPost>(`/posts/${request.postId}`)).channel_id;
+        }
+        if (!isMattermostId(channelId)) {
+            throw new Error('Not a conversation id');
+        }
+        let channel = this.channels.get(channelId);
+        if (!channel) {
+            channel = await this.client.api<MMChannel>(`/channels/${channelId}`);
+        }
+        const kind = isDirect(channel) ? 'dms' : 'channels';
+        if (request.postId) {
+            const team = this.teams.get(channel.team_id) ?? [...this.teams.values()][0] ?? '';
+            return {kind, channelId, path: `/${team}/pl/${request.postId}`};
+        }
+        return {kind, channelId, path: this.conversationPath(channel)};
+    };
+
+    // ---- profile ------------------------------------------------------------
+
+    getProfile = async (): Promise<ProfileInfo> => {
+        const user = await this.client.api<MMUser>('/users/me');
+        let config: Record<string, string> = {};
+        try {
+            config = await this.client.api<Record<string, string>>('/config/client?format=old');
+        } catch {
+            // without the configuration, let the server refuse what it does not allow
+        }
+        const service = user.auth_service ?? '';
+        const synced = (field: string) => {
+            if (!service) {
+                return false;
+            }
+            if (service === 'ldap' || service === 'saml') {
+                const prefix = service === 'ldap' ? 'Ldap' : 'Saml';
+                return config[`${prefix}${field}AttributeSet`] === 'true';
+            }
+            return field === 'FirstName' || field === 'LastName';
+        };
+        return {
+            user,
+            editable: {
+                first_name: !synced('FirstName'),
+                last_name: !synced('LastName'),
+                nickname: !synced('Nickname'),
+                position: !synced('Position'),
+                username: !service,
+            },
+        };
+    };
+
+    saveProfile = async (raw: unknown): Promise<MMUser> => {
+        const {value, error} = profileSchema.validate(raw, {stripUnknown: true});
+        if (error) {
+            throw new Error(error.message);
+        }
+        const {editable} = await this.getProfile();
+        const patch: ProfilePatch = {};
+        for (const key of Object.keys(value) as Array<keyof ProfilePatch>) {
+            if (editable[key]) {
+                patch[key] = value[key];
+            }
+        }
+        const user = await this.client.api<MMUser>('/users/me/patch', {method: 'PUT', body: patch});
+        this.me = user;
+        this.users.set(user.id, user);
+        this.emitState();
+        return user;
+    };
+
+    // ---- endpoints ----------------------------------------------------------
+
+    testEndpoint = async (endpointId: string): Promise<void> => {
+        const endpoint = settingsStore.get().endpoints.find((e) => e.id === endpointId);
+        if (!endpoint) {
+            throw new Error('Save the endpoint before testing it');
+        }
+        if (!endpoint.model) {
+            throw new Error('Enter a model name first');
+        }
+        await testEndpoint(endpoint, settingsStore.getKey(endpointId));
+    };
+}

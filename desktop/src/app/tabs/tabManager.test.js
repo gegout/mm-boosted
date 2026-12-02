@@ -149,6 +149,7 @@ describe('TabManager', () => {
     const mockMainWindow = {
         webContents: {
             send: jest.fn(),
+            focus: jest.fn(),
         },
         contentView: {
             addChildView: jest.fn(),
@@ -159,9 +160,11 @@ describe('TabManager', () => {
         setTitle: jest.fn(),
     };
 
+    // Signed out, the server view is shown in the main window, as upstream does. The signed-in
+    // case (the mm-boosted page takes its place) has its own tests below.
     const mockServer = {
         id: 'test-server-id',
-        isLoggedIn: true,
+        isLoggedIn: false,
     };
 
     beforeEach(() => {
@@ -1426,6 +1429,33 @@ describe('TabManager', () => {
             tabManager.handleClearCacheAndReload();
 
             expect(WebContentsManager.clearCacheAndReloadView).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('mm-boosted main page', () => {
+        beforeEach(() => {
+            MainWindow.window.fadeLoadingScreen = jest.fn();
+        });
+
+        it('keeps the server view out of the main window once signed in, and focuses the window', () => {
+            const tabManager = new TabManager();
+            ServerManager.getServer.mockReturnValue({...mockServer, isLoggedIn: true});
+            mockMainWindow.contentView.addChildView.mockClear();
+            mockMainWindow.webContents.focus.mockClear();
+            tabManager.switchToTab('test-tab-id');
+            expect(mockMainWindow.contentView.addChildView).not.toHaveBeenCalled();
+            expect(mockMainWindow.webContents.focus).toHaveBeenCalled();
+        });
+
+        it('shows the server view again after a logout', () => {
+            const tabManager = new TabManager();
+            ServerManager.getServer.mockReturnValue({...mockServer, isLoggedIn: true});
+            tabManager.switchToTab('test-tab-id');
+            mockMainWindow.contentView.addChildView.mockClear();
+            ServerManager.getServer.mockReturnValue({...mockServer, isLoggedIn: false});
+            ViewManager.getPrimaryView.mockReturnValue(mockView);
+            ServerManager.mockServerManager.emit('server-logged-in-changed', 'test-server-id', false);
+            expect(mockMainWindow.contentView.addChildView).toHaveBeenCalled();
         });
     });
 });

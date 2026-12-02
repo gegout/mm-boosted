@@ -5,6 +5,8 @@
 import React from 'react';
 import type {DropResult} from 'react-beautiful-dnd';
 
+import BoostedMain from 'renderer/boosted/BoostedMain';
+
 import type {UniqueView, UniqueServer} from 'types/config';
 import type {DownloadedItems} from 'types/downloads';
 
@@ -517,6 +519,7 @@ class MainPage extends React.PureComponent<Props, State> {
                 errorState={errorState}
                 errorMessage={tabStatus?.extra?.error}
                 errorUrl={tabStatus?.extra?.url}
+                body={<BoostedMain/>}
             >
                 {activeServer && (
                     <>

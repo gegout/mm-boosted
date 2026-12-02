@@ -55,9 +55,7 @@ import {
     POPOUT_CLOSED,
     WINDOW_CLOSE,
     UPDATE_POPOUT_TITLE_TEMPLATE,
-    SIDEBAR_FILTER_UPDATE,
 } from 'common/communication';
-import {SIDEBAR_FILTER_CSS, markSidebarChannels, sanitizeHiddenNames} from 'common/utils/sidebarFilter';
 
 import type {ExternalAPI} from 'types/externalAPI';
 
@@ -206,59 +204,6 @@ ipcRenderer.on('exit-fullscreen', () => {
     }
 });
 
-// --- mm-boosted: sidebar filter ------------------------------------------------
-// The main process sends the names of the channels to hide. Entries are marked
-// here, in the page, and one constant rule hides marked entries. When the list
-// changes only the entries that changed are touched, so the page is never
-// restyled as a whole.
-const SIDEBAR_CONTAINER_ID = 'SidebarContainer';
-let hiddenChannels = new Set<string>();
-let sidebarObserver: MutationObserver | undefined;
-let sidebarMarkQueued = false;
-
-const markSidebar = () => {
-    sidebarMarkQueued = false;
-    markSidebarChannels(document.getElementById(SIDEBAR_CONTAINER_ID) ?? document, hiddenChannels);
-};
-
-const queueSidebarMark = () => {
-    if (!sidebarMarkQueued) {
-        sidebarMarkQueued = true;
-        queueMicrotask(markSidebar);
-    }
-};
-
-// React re-renders the sidebar whenever channels, unreads or categories change.
-// Re-mark after any change inside it, and when the sidebar itself is (re)created.
-const onSidebarMutations = (records: MutationRecord[]) => {
-    for (const record of records) {
-        const target = record.target as Element;
-        if (target.nodeType === Node.ELEMENT_NODE && target.closest(`#${SIDEBAR_CONTAINER_ID}`)) {
-            queueSidebarMark();
-            return;
-        }
-        for (const node of record.addedNodes) {
-            const element = node as Element;
-            if (element.nodeType === Node.ELEMENT_NODE && (element.id === SIDEBAR_CONTAINER_ID || element.querySelector(`#${SIDEBAR_CONTAINER_ID}`))) {
-                queueSidebarMark();
-                return;
-            }
-        }
-    }
-};
-
-ipcRenderer.on(SIDEBAR_FILTER_UPDATE, (_, names: unknown) => {
-    hiddenChannels = new Set(sanitizeHiddenNames(names));
-    if (hiddenChannels.size && !sidebarObserver && document.documentElement) {
-        sidebarObserver = new MutationObserver(onSidebarMutations);
-        sidebarObserver.observe(document.documentElement, {childList: true, subtree: true});
-    } else if (!hiddenChannels.size && sidebarObserver) {
-        sidebarObserver.disconnect();
-        sidebarObserver = undefined;
-    }
-    markSidebar();
-});
-
 // --- mm-boosted: stop the text cursor blinking when nobody is typing ----------
 // A focused text field keeps its cursor blinking for as long as the window has
 // focus, which makes the renderer, the compositor and the GPU process draw two
@@ -293,7 +238,7 @@ window.addEventListener('DOMContentLoaded', onCaretActivity, {once: true});
 const CARET_IDLE_CSS = `html[${CARET_IDLE_ATTRIBUTE}] :is(textarea, input, [contenteditable]) { caret-animation: manual !important; }`;
 
 const insertBoostedCSS = () => {
-    webFrame.insertCSS(`${SIDEBAR_FILTER_CSS}\n${CARET_IDLE_CSS}`);
+    webFrame.insertCSS(CARET_IDLE_CSS);
 };
 if (document.documentElement) {
     insertBoostedCSS();

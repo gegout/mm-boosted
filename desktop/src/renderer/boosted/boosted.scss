@@ -1,0 +1,196 @@
+// mm-boosted: the main page and the list windows. Phase 1 keeps this plain; the visual design
+// is the subject of a later phase.
+.boosted {
+    --b-bg: rgb(var(--center-channel-bg-rgb, 255, 255, 255));
+    --b-fg: rgb(var(--center-channel-color-rgb, 63, 67, 80));
+    --b-soft: rgba(var(--center-channel-color-rgb, 63, 67, 80), 0.64);
+    --b-line: rgba(var(--center-channel-color-rgb, 63, 67, 80), 0.16);
+    --b-hover: rgba(var(--center-channel-color-rgb, 63, 67, 80), 0.08);
+    --b-accent: rgb(var(--button-bg-rgb, 28, 88, 217));
+    --b-danger: rgb(var(--error-text-color-rgb, 210, 75, 78));
+
+    color: var(--b-fg);
+    background: var(--b-bg);
+    font-family: 'Open Sans', system-ui, sans-serif;
+    font-size: 14px;
+    line-height: 20px;
+    -webkit-app-region: no-drag;
+
+    h1, h2, h3 { margin: 0; font-weight: 600; }
+    h1 { font-size: 16px; }
+    h2 { font-size: 16px; margin: 20px 0 8px; }
+    h3 { font-size: 14px; margin: 16px 0 6px; color: var(--b-soft); }
+    ul { list-style: none; margin: 0; padding: 0; }
+    small { color: var(--b-soft); display: block; }
+    button { font: inherit; color: inherit; cursor: pointer; }
+}
+
+.boosted-button {
+    border: 1px solid var(--b-line);
+    background: transparent;
+    border-radius: 4px;
+    padding: 4px 12px;
+    white-space: nowrap;
+
+    &:hover:not(:disabled) { background: var(--b-hover); }
+    &:disabled { opacity: 0.5; cursor: default; }
+    &--primary { background: var(--b-accent); border-color: var(--b-accent); color: #fff !important; }
+    &--primary:hover:not(:disabled) { background: var(--b-accent); filter: brightness(1.1); }
+}
+
+.boosted-link {
+    border: 0;
+    background: none;
+    padding: 0;
+    color: var(--b-accent) !important;
+    text-decoration: underline;
+}
+
+.boosted-empty { color: var(--b-soft); padding: 8px 0; }
+.boosted-message--ok { color: #1f8a5b; }
+.boosted-message--error { color: var(--b-danger); }
+
+// The tab strip belongs to the server view, which the main page replaces once signed in.
+body.boosted-covered #tabBar { visibility: hidden; }
+
+// ---- main window ----
+.boosted-main {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+}
+
+.boosted-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 10px 24px;
+    border-bottom: 1px solid var(--b-line);
+
+    &__who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &__windows { display: flex; gap: 8px; }
+}
+
+.boosted-tabs { display: flex; gap: 4px; }
+.boosted-tab {
+    border: 0;
+    background: none;
+    padding: 6px 12px;
+    border-radius: 4px;
+
+    &:hover { background: var(--b-hover); }
+    &--active { background: var(--b-hover); font-weight: 600; }
+}
+
+.boosted-content { flex: 1; overflow-y: auto; padding: 8px 24px 32px; }
+.boosted-section { max-width: 1100px; margin: 0 auto; }
+.boosted-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+
+.boosted-status {
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 12px;
+    padding: 8px 12px;
+    border-radius: 4px;
+    background: var(--b-hover);
+
+    &--error { color: var(--b-danger); }
+    &__time { color: var(--b-soft); white-space: nowrap; }
+}
+
+.boosted-item {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--b-line);
+
+    &__title { font-weight: 600; }
+    &__text { color: var(--b-soft); }
+    &__meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: var(--b-soft); font-size: 12px; margin-top: 2px; }
+}
+.boosted-action--done .boosted-item__title { text-decoration: line-through; color: var(--b-soft); }
+.boosted-owner, .boosted-due { color: var(--b-fg); }
+.boosted-sources { display: inline-flex; gap: 8px; }
+
+.boosted-form {
+    max-width: 640px;
+
+    label { display: block; margin: 10px 0; }
+    label > span { display: block; font-weight: 600; margin-bottom: 2px; }
+    input:not([type='checkbox']), select {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 6px 8px;
+        border: 1px solid var(--b-line);
+        border-radius: 4px;
+        background: var(--b-bg);
+        color: var(--b-fg);
+        font: inherit;
+    }
+    input:disabled { opacity: 0.6; }
+    .boosted-check { display: flex; align-items: center; gap: 8px; }
+    .boosted-check > span { font-weight: 400; margin: 0; }
+    &__actions { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+    &__actions--sticky { position: sticky; bottom: -32px; background: var(--b-bg); padding: 12px 0; border-top: 1px solid var(--b-line); }
+}
+.boosted-endpoint { border: 1px solid var(--b-line); border-radius: 4px; margin: 12px 0; padding: 4px 12px; }
+
+// ---- list windows ----
+.boosted-list-window {
+    position: fixed;
+    inset: 0;
+    display: flex;
+
+    &__drag { flex: 1; height: 40px; -webkit-app-region: drag; }
+    &--native &__drag { display: none; }
+}
+
+.boosted-list {
+    width: 340px;
+    box-sizing: border-box;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--b-line);
+
+    &__header { padding: 10px 12px 8px; border-bottom: 1px solid var(--b-line); -webkit-app-region: drag; }
+    &__nav { display: flex; gap: 8px; margin-top: 8px; -webkit-app-region: no-drag; }
+    &__note { margin: 0; padding: 8px 12px; color: var(--b-soft); font-size: 12px; line-height: 16px; }
+    .boosted-empty { padding: 12px; }
+}
+
+.boosted-entries { flex: 1; overflow-y: auto; }
+.boosted-entry {
+    border-bottom: 1px solid var(--b-line);
+
+    &--selected { background: var(--b-hover); }
+    &--unread &__name { font-weight: 700; }
+    &__open {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        width: 100%;
+        border: 0;
+        background: none;
+        padding: 8px 12px 4px;
+        text-align: left;
+    }
+    &__open:hover { background: var(--b-hover); }
+    &__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    &__badges { display: inline-flex; gap: 4px; }
+    &__time { color: var(--b-soft); font-size: 12px; white-space: nowrap; }
+    &__why { padding: 0 12px 8px; font-size: 12px; line-height: 16px; color: var(--b-soft); }
+    &__reason { display: block; }
+}
+.boosted-badge {
+    font-size: 11px;
+    line-height: 16px;
+    padding: 0 6px;
+    border-radius: 8px;
+    background: var(--b-hover);
+
+    &--mention { background: var(--b-danger); color: #fff; }
+    &--unread { background: var(--b-accent); color: #fff; }
+    &--important { background: #ffbc1f; color: #1b1d22; }
+}

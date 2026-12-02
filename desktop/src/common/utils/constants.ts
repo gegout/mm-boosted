@@ -20,6 +20,7 @@ export const DROPDOWN_IDLE_DESTROY_MS = 60 * 1000;
 // opened is freed sooner.
 export const DROPDOWN_PREPARED_DESTROY_MS = 15 * 1000;
 
+export const BOOSTED_LIST_WIDTH = 340;
 export const TAB_BAR_HEIGHT = 40;
 export const TAB_BAR_PADDING = 4;
 export const THREE_DOT_MENU_WIDTH = 40;

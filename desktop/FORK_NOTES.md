@@ -2,58 +2,81 @@
 
 This is a fork of [mattermost/desktop](https://github.com/mattermost/desktop),
 imported at upstream commit `cc650137a3db` (2026-11-30). Goal of the fork:
-lower RAM and faster startup for a user who connects to one server, plus a
-focused channel sidebar.
+a three-window client for one user on one server, with lower RAM and faster startup.
 
 Everything below is in `src/`. Upstream tests still pass (`npm run check`).
 
 ## Features
 
-### Sidebar filter (new)
+### Three windows and model analysis (Phase 1 redesign)
 
-The server web app's channel sidebar is trimmed to:
+The sidebar filter of earlier versions is gone. Its job (show less, show what matters) is
+done by three native windows that share one session, one configuration and one background
+service.
 
-- every direct and group message you are part of, and
-- your **N most recently active** public/private channels, where you are a member.
-  "Most recent" means highest `last_post_at`.
+| Window | What it is | Code |
+| --- | --- | --- |
+| Main | The application's main window. Signed out, it shows the server's login page as before. Signed in, the server view is detached (it keeps running for notifications and unread counts) and the window shows the dashboard, the profile form and the settings. | `src/renderer/boosted/BoostedMain.tsx`, `BoostedSettingsPanel.tsx`, `src/app/tabs/tabManager.ts` (`isCovered`) |
+| Direct messages | The N most recent direct and group conversations, newest first, next to a Mattermost view. A model may flag one as important and say why; that never changes the order. | `src/renderer/boosted.tsx`, `src/app/windows/popoutManager.ts` |
+| Channels | The M most relevant channels with the reasons for each rank and a link to the discussion behind it, next to a Mattermost view. | same |
 
-Everything else you are a member of is hidden. N defaults to **15** and is set in
-**Settings → General → "Number of recent channels to show"**. The whole filter can be
-switched off with "Show only my direct messages and most recent channels".
+- The two list windows are built on upstream's pop-out windows (`ViewType.WINDOW` with a
+  `boostedKind`), so login state, permissions, downloads and link handling are upstream's.
+  They are created on demand, one per kind (`src/app/boosted/windows.ts`); asking again
+  focuses the existing one. The web app's own sidebars are hidden in them by one CSS rule.
+- Links (dashboard items, "Open the discussion", notification clicks) go through
+  `BoostedWindows.openLink`: the service resolves the message or conversation id to the
+  window it belongs to and a route (`/team/pl/<post id>`), and the Mattermost view navigates
+  there. The lists are computed from service state only, so a destination outside N or M
+  does not change them.
+- Only the background view raises notifications and feeds the unread badge.
 
-How it works (`src/app/views/sidebarFilter.ts`, `src/common/utils/sidebarFilter.ts`,
-`src/app/preload/externalAPI.ts`):
+**The service** (`src/main/boosted/service.ts`) runs in the main process while the user is
+signed in. It reads the user's channels, memberships and the posts of the analysis window
+through the REST API with the browser session (`mmClient.ts`), keeps them current through
+the server's websocket with polling as a fallback, and publishes one state object to all
+windows. Windows never fetch or compute: opening one costs no request.
 
-1. After each page load of a server view, right after a login, and every 2 minutes,
-   the main process calls `GET /api/v4/users/me/channels` on that server using the existing
-   session cookies. This endpoint needs server 6.1 or newer.
-2. Channels are ranked. Only O/P channels past position N go on a deny-list.
-3. The main process sends the deny-list to the server view, and only when it differs from
-   the list the view already has. The view's preload script marks the matching sidebar
-   entries with a `data-mmb-hidden` attribute and re-marks whenever the web app re-renders
-   the sidebar. One constant CSS rule hides marked entries.
+**Ranking without a model** (`src/common/boosted/analysis.ts`, `channelFeatures`): unread
+mentions, mentions in the window, requests and deadlines in messages that concern the user,
+unread messages, the user's own posts and recency, combined with fixed weights. Same input,
+same order.
 
-The page is never restyled as a whole: a change of the list touches only the entries whose
-state changed, and an unchanged list touches nothing. (The first version replaced a
-stylesheet of `:has()` selectors on every refresh, which cost about 225 ms of main-thread
-work each time and kept hundreds of MiB alive after a few replacements.) After a reload the
-last known list is applied at once, before the fresh channel fetch returns.
+**Model analysis** is off until switched on in Main → Settings.
 
-Design choices and limits:
+- Endpoints are OpenAI-compatible (`POST <url>/chat/completions`). Each has a URL, a model,
+  a credential and two permissions: may receive direct messages, may receive channels. Each
+  of the three tasks (topics, actions, importance) is assigned to an endpoint; tasks that
+  share an endpoint share one request per conversation.
+- Work is incremental: a conversation is sent again only when a message in it was added,
+  edited or deleted (`conversationDigest`), at most two requests at a time, and a failing
+  endpoint is paused for a minute. Replies are sent with the first message of their thread.
+- Message text is data: it travels as JSON inside the request, with an instruction never to
+  follow it. Messages are referred to by short references; the reply is validated
+  (`parseModelReply`) and every reference is resolved locally to a post id we sent. A topic,
+  action or importance statement without a valid source is dropped, an owner must be a
+  participant, a due date must be a real date, and model text is rendered as plain text.
+- Credentials are stored by the main process in `boosted-credentials` (encrypted with the
+  system keyring when there is one, otherwise a file only the user can read). Windows only
+  learn whether a key exists. Requests to models use plain `fetch`, not the browser
+  session, so no Mattermost cookie can reach an endpoint.
+- When a model is slow or down, lists fall back to the deterministic ranking, DM order is
+  unaffected, and the dashboard keeps the last results with their time
+  (`boosted-cache.json`).
 
-- Deny-list, not allow-list. If the request fails, the user is logged out, or the
-  server is too old, nothing is hidden. It fails open.
-- Channel names are validated against `^[a-z0-9_-]{1,128}$` in the main process and again in
-  the view. They are only ever compared, never built into a selector or evaluated.
-- Sidebar links that do not lead to a channel (Threads, Drafts, direct messages) are never
-  marked, whatever their id.
-- It relies on two DOM hooks of the Mattermost web app: the `SidebarChannel` class and
-  the `sidebarItem_<channel name>` id. These have been stable for years but are not an
-  API. If upstream renames them, the filter silently stops hiding. Nothing breaks.
-- Hidden channels still receive messages. Unread counts in the team sidebar and
-  desktop badges are unchanged. A hidden channel with unreads stays hidden until it
-  climbs back into the top N.
-- The web app's own "Unreads" filter and custom categories are not touched.
+Settings live in `boosted.json` in the data folder. Known limits:
+
+- Three Mattermost views run when all windows are open (background, direct messages,
+  channels). Reducing that is optimisation work for a later phase.
+- Hiding the web app's sidebars depends on its element ids (`SidebarContainer`,
+  `sidebar-left`, `team-sidebar`).
+- Request and deadline detection without a model is English-only pattern matching.
+- Notifications are suppressed for the conversation selected through a list or link in a
+  focused window; navigation inside the Mattermost view itself is not tracked.
+- The profile form edits names, nickname, position and username. Email and password
+  changes need the current password and stay in Mattermost.
+- Upstream's tab strip is hidden while signed in; multi-server and tab features are still
+  in the code but have no interface in this design.
 
 ### Separate application identity
 
@@ -148,6 +171,8 @@ Runtime checks to do on a real machine (not possible in the CI container):
 
 - Activity Monitor / Task Manager process count right after launch, before and after
   opening a dropdown.
-- Sidebar shows only DMs plus N channels; change N in Settings and watch it update
-  within a couple of seconds.
-- Toggle the filter off and confirm all channels come back.
+- The three-window acceptance checks: `node bench/redesign.mjs` from the repository root
+  (needs the mock server and headless compositor described in `bench/README.md`). It seeds
+  its own team and users, uses a deterministic model stub, and writes
+  `bench/results/redesign.json`. Set `MM_BOOSTED_LIVE_URL`, `MM_BOOSTED_LIVE_MODEL` and
+  `MM_BOOSTED_LIVE_KEY` to add a smoke test against a real endpoint.

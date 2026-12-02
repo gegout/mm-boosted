@@ -7,6 +7,16 @@
 import {ipcRenderer, contextBridge} from 'electron';
 
 import {
+    BOOSTED_GET_STATE,
+    BOOSTED_STATE,
+    BOOSTED_OPEN_WINDOW,
+    BOOSTED_OPEN_LINK,
+    BOOSTED_GET_PROFILE,
+    BOOSTED_SAVE_PROFILE,
+    BOOSTED_SAVE_SETTINGS,
+    BOOSTED_SET_ENDPOINT_KEY,
+    BOOSTED_TEST_ENDPOINT,
+    BOOSTED_REFRESH,
     GET_LANGUAGE_INFORMATION,
     GET_SESSION_ATTRIBUTES,
     QUIT,
@@ -312,6 +322,24 @@ contextBridge.exposeInMainWorld('desktop', {
     loadingScreen: {
         loadingScreenAnimationFinished: () => ipcRenderer.send(LOADING_SCREEN_ANIMATION_FINISHED),
         onToggleLoadingScreenVisibility: (listener) => ipcRenderer.on(TOGGLE_LOADING_SCREEN_VISIBILITY, (_, toggle) => listener(toggle)),
+    },
+
+    // mm-boosted: the three windows talk to the shared service through these calls only
+    boosted: {
+        getState: () => ipcRenderer.invoke(BOOSTED_GET_STATE),
+        onState: (listener) => {
+            const handler = (_, state) => listener(state);
+            ipcRenderer.on(BOOSTED_STATE, handler);
+            return () => ipcRenderer.off(BOOSTED_STATE, handler);
+        },
+        openWindow: (kind) => ipcRenderer.invoke(BOOSTED_OPEN_WINDOW, kind),
+        openLink: (request) => ipcRenderer.invoke(BOOSTED_OPEN_LINK, request),
+        getProfile: () => ipcRenderer.invoke(BOOSTED_GET_PROFILE),
+        saveProfile: (patch) => ipcRenderer.invoke(BOOSTED_SAVE_PROFILE, patch),
+        saveSettings: (settings) => ipcRenderer.invoke(BOOSTED_SAVE_SETTINGS, settings),
+        setEndpointKey: (endpointId, key) => ipcRenderer.invoke(BOOSTED_SET_ENDPOINT_KEY, endpointId, key),
+        testEndpoint: (endpointId) => ipcRenderer.invoke(BOOSTED_TEST_ENDPOINT, endpointId),
+        refresh: () => ipcRenderer.invoke(BOOSTED_REFRESH),
     },
 
     modals: {

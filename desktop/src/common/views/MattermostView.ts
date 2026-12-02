@@ -27,12 +27,16 @@ export class MattermostView {
     parentViewId?: string;
     props?: PopoutViewProps;
 
+    // mm-boosted: set on the views of the direct-message and channel windows
+    boostedKind?: 'dms' | 'channels';
+
     constructor(
         server: MattermostServer,
         type: ViewType,
         initialPath?: string,
         parentViewId?: string,
         props?: PopoutViewProps,
+        boostedKind?: 'dms' | 'channels',
     ) {
         this.id = uuid();
         this.serverId = server.id;
@@ -41,6 +45,7 @@ export class MattermostView {
         this.initialPath = initialPath;
         this.parentViewId = parentViewId;
         this.props = props;
+        this.boostedKind = boostedKind;
     }
 
     getLoadingURL = (): URL => {

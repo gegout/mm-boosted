@@ -81,9 +81,6 @@ jest.mock('main/security/permissionsManager', () => ({
 jest.mock('main/server/serverInfo', () => ({
     ServerInfo: jest.fn(),
 }));
-jest.mock('app/views/sidebarFilter', () => ({
-    registerView: jest.fn(),
-}));
 jest.mock('app/views/loadingScreen', () => ({
     show: jest.fn(),
     fade: jest.fn(),

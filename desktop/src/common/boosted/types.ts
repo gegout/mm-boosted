@@ -1,0 +1,174 @@
+// Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
+// See LICENSE.txt for license information.
+
+// Shared types of the mm-boosted redesign: three windows (main, direct messages, channels)
+// fed by one background service in the main process.
+
+export type BoostedWindowKind = 'main' | 'dms' | 'channels';
+export type AnalysisTask = 'topics' | 'actions' | 'importance';
+export const ANALYSIS_TASKS: AnalysisTask[] = ['topics', 'actions', 'importance'];
+
+export type ModelEndpoint = {
+    id: string;
+    name: string;
+    url: string; // OpenAI-compatible base URL, e.g. https://host/v1
+    model: string;
+    allowDMs: boolean; // direct and group messages may be sent to this endpoint
+    allowChannels: boolean; // public and private channels may be sent to this endpoint
+};
+
+export type BoostedSettings = {
+    dmCount: number; // N
+    channelCount: number; // M
+    analysisEnabled: boolean;
+    analysisWindowHours: number;
+    endpoints: ModelEndpoint[];
+    tasks: Record<AnalysisTask, string | null>; // task -> endpoint id
+};
+
+// What a renderer may know about an endpoint: never the credential itself.
+export type EndpointView = ModelEndpoint & {hasKey: boolean};
+export type SettingsView = Omit<BoostedSettings, 'endpoints'> & {endpoints: EndpointView[]};
+
+export type MMUser = {
+    id: string;
+    username: string;
+    first_name?: string;
+    last_name?: string;
+    nickname?: string;
+    position?: string;
+    email?: string;
+    auth_service?: string;
+    delete_at?: number;
+};
+
+export type MMChannel = {
+    id: string;
+    team_id: string;
+    type: string; // O, P, D, G
+    name: string;
+    display_name: string;
+    last_post_at: number;
+    total_msg_count: number;
+    delete_at?: number;
+};
+
+export type MMMember = {
+    channel_id: string;
+    msg_count: number;
+    mention_count: number;
+    last_viewed_at: number;
+};
+
+export type MMPost = {
+    id: string;
+    channel_id: string;
+    user_id: string;
+    root_id: string;
+    create_at: number;
+    update_at: number;
+    edit_at?: number;
+    delete_at: number;
+    message: string;
+    type: string;
+};
+
+export type SourceRef = {
+    postId: string;
+    channelId: string;
+};
+
+export type Topic = {
+    id: string;
+    title: string;
+    summary: string;
+    channelId: string;
+    conversation: string;
+    sources: SourceRef[];
+    at: number; // time of the latest source message
+};
+
+export type ActionItem = {
+    id: string;
+    task: string;
+    owner: string | null; // username, only when the messages establish it
+    due: string | null; // YYYY-MM-DD, only when the messages establish it
+    status: 'open' | 'done';
+    conversation: string;
+    sources: SourceRef[];
+    at: number;
+};
+
+export type Importance = {
+    score: number; // 0..100
+    reason: string;
+    sources: SourceRef[];
+};
+
+export type ConversationAnalysis = {
+    topics: Array<Omit<Topic, 'id' | 'conversation' | 'channelId' | 'at'>>;
+    actions: Array<Omit<ActionItem, 'id' | 'conversation' | 'at'>>;
+    importance: Importance | null;
+};
+
+export type ListEntry = {
+    channelId: string;
+    type: string;
+    name: string; // what to show
+    path: string; // route inside the Mattermost web app
+    lastPostAt: number;
+    unread: number;
+    mentions: number;
+    score?: number; // channels only
+    reasons: string[]; // why it ranks here / why it is flagged
+    important?: boolean; // DMs only: flagged by the model
+    driver?: SourceRef; // the discussion behind the ranking or the flag
+    fromModel: boolean;
+};
+
+export type AnalysisStatus = {
+    enabled: boolean;
+    state: 'off' | 'idle' | 'running' | 'error';
+    lastSuccessAt: number | null;
+    lastError: string | null;
+    pending: number;
+};
+
+export type BoostedState = {
+    loggedIn: boolean;
+    serverName: string | null;
+    me: MMUser | null;
+    dms: ListEntry[];
+    channels: ListEntry[];
+    topics: Topic[];
+    actions: ActionItem[];
+    analysis: AnalysisStatus;
+    selected: {dms: string | null; channels: string | null};
+    syncedAt: number | null;
+    settings: SettingsView;
+};
+
+export type ProfilePatch = {
+    first_name?: string;
+    last_name?: string;
+    nickname?: string;
+    position?: string;
+    username?: string;
+};
+
+export type ProfileInfo = {
+    user: MMUser;
+    editable: Record<keyof ProfilePatch, boolean>;
+};
+
+export type OpenLinkRequest = {postId?: string; channelId?: string};
+export type Result<T = undefined> = {ok: true; value?: T} | {ok: false; error: string};
+
+export const DEFAULT_SETTINGS: BoostedSettings = {
+    dmCount: 10,
+    channelCount: 10,
+    analysisEnabled: false,
+    analysisWindowHours: 72,
+    endpoints: [],
+    tasks: {topics: null, actions: null, importance: null},
+};

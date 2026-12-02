@@ -5,6 +5,8 @@ import type {ipcRenderer, Rectangle} from 'electron/renderer';
 
 import type {Theme} from '@mattermost/desktop-api';
 
+import type {BoostedSettings, BoostedState, BoostedWindowKind, MMUser, OpenLinkRequest, ProfileInfo, ProfilePatch, Result, SettingsView} from 'common/boosted/types';
+
 import type {CombinedConfig, LocalConfiguration, UniqueServer, Server, UniqueView} from './config';
 import type {DownloadedItem, DownloadedItems, DownloadsMenuOpenEventPayload} from './downloads';
 import type {UniqueServerWithPermissions, Permissions} from './permissions';
@@ -133,6 +135,19 @@ declare global {
             openWindowsCameraPreferences: () => void;
             openWindowsMicrophonePreferences: () => void;
             getMediaAccessStatus: (mediaType: 'microphone' | 'camera' | 'screen') => Promise<'not-determined' | 'granted' | 'denied' | 'restricted' | 'unknown'>;
+
+            boosted: {
+                getState: () => Promise<Result<BoostedState>>;
+                onState: (listener: (state: BoostedState) => void) => () => void;
+                openWindow: (kind: BoostedWindowKind) => Promise<Result<boolean>>;
+                openLink: (request: OpenLinkRequest) => Promise<Result<boolean>>;
+                getProfile: () => Promise<Result<ProfileInfo>>;
+                saveProfile: (patch: ProfilePatch) => Promise<Result<MMUser>>;
+                saveSettings: (settings: BoostedSettings) => Promise<Result<SettingsView>>;
+                setEndpointKey: (endpointId: string, key: string) => Promise<Result<SettingsView>>;
+                testEndpoint: (endpointId: string) => Promise<Result<void>>;
+                refresh: () => Promise<Result<void>>;
+            };
 
             modals: {
                 cancelModal: <T>(data?: T) => void;

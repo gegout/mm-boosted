@@ -270,5 +270,14 @@ export const SESSION_ATTRIBUTES_RESEND_REQUESTED = 'session-attributes-resend-re
 export const SESSION_ATTRIBUTES_FIELD_UPDATED = 'session-attributes-field-updated';
 export const GET_SESSION_ATTRIBUTES = 'get-session-attributes';
 
-// Sidebar filter (mm-boosted): main process -> server view, list of channel names to hide
-export const SIDEBAR_FILTER_UPDATE = 'sidebar-filter-update';
+// mm-boosted: three windows and the shared analysis service
+export const BOOSTED_GET_STATE = 'boosted-get-state';
+export const BOOSTED_STATE = 'boosted-state';
+export const BOOSTED_OPEN_WINDOW = 'boosted-open-window';
+export const BOOSTED_OPEN_LINK = 'boosted-open-link';
+export const BOOSTED_GET_PROFILE = 'boosted-get-profile';
+export const BOOSTED_SAVE_PROFILE = 'boosted-save-profile';
+export const BOOSTED_SAVE_SETTINGS = 'boosted-save-settings';
+export const BOOSTED_SET_ENDPOINT_KEY = 'boosted-set-endpoint-key';
+export const BOOSTED_TEST_ENDPOINT = 'boosted-test-endpoint';
+export const BOOSTED_REFRESH = 'boosted-refresh';

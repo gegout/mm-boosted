@@ -89,6 +89,12 @@ export class AppState extends EventEmitter {
     updateMentions = (viewId: string, mentions: number) => {
         ViewManager.getViewLog(viewId, 'AppState').silly('updateMentions', mentions);
 
+        // mm-boosted: the list windows show the same account as the background view; counting
+        // their mentions too would double the badge.
+        if (ViewManager.getView(viewId)?.boostedKind) {
+            return;
+        }
+
         this.mentions.set(viewId, mentions);
         this.reduceNotificationsPerServer(this.mentionsPerServer, this.mentions, (base, value) => (base ?? 0) + (value ?? 0));
         this.emitStatusForView(viewId);
@@ -96,6 +102,9 @@ export class AppState extends EventEmitter {
 
     updateUnreads = (viewId: string, unreads: boolean) => {
         ViewManager.getViewLog(viewId, 'AppState').silly('updateUnreads', unreads);
+        if (ViewManager.getView(viewId)?.boostedKind) {
+            return;
+        }
 
         this.unreads.set(viewId, unreads);
         this.reduceNotificationsPerServer(this.unreadsPerServer, this.unreads, (base, value) => base || value || false);

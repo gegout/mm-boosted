@@ -168,10 +168,20 @@ export class TabManager extends EventEmitter {
         }
 
         const view = this.getCurrentActiveTabView();
+        if (view && this.isCovered(view.serverId)) {
+            MainWindow.get()?.webContents.focus();
+            return;
+        }
         if (view) {
             view.focus();
         }
     };
+
+    // mm-boosted: once the user is signed in, the main window shows the profile, settings and
+    // dashboard page of its own renderer. The server view keeps running (it delivers
+    // notifications and unread counts) but is not attached to the window. Signed out, the
+    // server view is shown as before so the user can log in.
+    private isCovered = (serverId: string) => Boolean(ServerManager.getServer(serverId)?.isLoggedIn);
 
     switchToTab = (viewId: string) => {
         log.debug('switchToTab', {viewId});
@@ -377,6 +387,14 @@ export class TabManager extends EventEmitter {
                     forEach((tab) => ViewManager.removeView(tab.id));
             }
         }
+
+        // Show the login page again after a logout, and the mm-boosted page after a login.
+        if (ServerManager.getCurrentServerId() === serverId) {
+            const current = this.activeTabs.get(serverId);
+            if (current) {
+                this.setActiveTab(current);
+            }
+        }
     };
 
     private scheduleDeferredLoads = () => {
@@ -415,6 +433,15 @@ export class TabManager extends EventEmitter {
             this.removeCurrentVisibleTab();
             MainWindow.window?.fadeLoadingScreen();
             log.verbose(`switchToTab: Tab ${viewId} is in error state, will not show`);
+            return;
+        }
+
+        if (this.isCovered(view.serverId)) {
+            this.removeCurrentVisibleTab();
+            MainWindow.window?.fadeLoadingScreen();
+            if (!ModalManager.isModalDisplayed()) {
+                mainWindow.webContents.focus();
+            }
             return;
         }
 

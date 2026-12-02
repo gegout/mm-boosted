@@ -2,7 +2,7 @@
 // See LICENSE.txt for license information.
 
 import type {IpcMainEvent, IpcMainInvokeEvent, WebContentsView} from 'electron';
-import {ipcMain} from 'electron';
+import {app, ipcMain} from 'electron';
 import Joi from 'joi';
 
 import type {PopoutViewProps} from '@mattermost/desktop-api';
@@ -43,7 +43,7 @@ import Config from 'common/config';
 import {POPOUT_RATE_LIMIT} from 'common/constants';
 import {Logger} from 'common/log';
 import ServerManager from 'common/servers/serverManager';
-import {DEFAULT_RHS_WINDOW_WIDTH, TAB_BAR_HEIGHT} from 'common/utils/constants';
+import {BOOSTED_LIST_WIDTH, DEFAULT_RHS_WINDOW_WIDTH, TAB_BAR_HEIGHT} from 'common/utils/constants';
 import {ipcValidate, popoutViewPropsSchema} from 'common/Validator';
 import type {MattermostView} from 'common/views/MattermostView';
 import {ViewType} from 'common/views/MattermostView';
@@ -53,6 +53,8 @@ import ThemeManager from 'main/themeManager';
 import {getWindowBoundaries} from 'main/utils';
 
 const log = new Logger('PopoutManager');
+
+const BOOSTED_EMBED_CSS = '#SidebarContainer, #sidebar-left, .team-sidebar, #team_sidebar { display: none !important; }';
 
 export class PopoutManager {
     private popoutWindows: Map<string, BaseWindow>;
@@ -136,6 +138,11 @@ export class PopoutManager {
                 options.height = mainWindow.getSize()[1] - TAB_BAR_HEIGHT;
             }
         }
+        if (view.boostedKind) {
+            options.width = 1180;
+            options.height = 760;
+            options.minWidth = 760;
+        }
         const window = new BaseWindow(options);
         performanceMonitor.registerView(`PopoutWindow-${view.id}`, window.browserWindow.webContents);
         window.registerThemeManager((webContents) => ThemeManager.registerPopoutView(webContents, view.id));
@@ -156,7 +163,9 @@ export class PopoutManager {
             this.handleViewUpdated(viewId);
             window.browserWindow.show();
         });
-        window.browserWindow.loadURL('mattermost-desktop://renderer/popout.html').catch(
+        const boostedKind = ViewManager.getView(viewId)?.boostedKind;
+        const page = boostedKind ? `boosted.html?view=${boostedKind}` : 'popout.html';
+        window.browserWindow.loadURL(`mattermost-desktop://renderer/${page}`).catch(
             (reason) => {
                 log.error('failed to load', {reason});
             });
@@ -178,8 +187,15 @@ export class PopoutManager {
             MenuManager.refreshMenu();
         };
         const updateTargetURL = (url: string) => window.showURLView(url);
-        const setBounds = this.setBounds(window, webContentsView);
+        const boostedKind = ViewManager.getView(viewId)?.boostedKind;
+        const setBounds = this.setBounds(window, webContentsView, boostedKind ? BOOSTED_LIST_WIDTH : 0);
         const close = this.onClosePopout(viewId);
+        if (boostedKind) {
+            // The window's own list replaces the web app's sidebars.
+            webContentsView.webContents.on('dom-ready', () => {
+                webContentsView.webContents.insertCSS(BOOSTED_EMBED_CSS).catch(() => {});
+            });
+        }
 
         mattermostWebContentsView.on(LOADSCREEN_END, loadScreenEnd);
         mattermostWebContentsView.on(LOAD_FAILED, loadFailed);
@@ -243,10 +259,12 @@ export class PopoutManager {
         };
     };
 
-    private setBounds = (window: BaseWindow, webContentsView: WebContentsView) => {
+    private setBounds = (window: BaseWindow, webContentsView: WebContentsView, leftOffset = 0) => {
         return () => {
             if (window.browserWindow) {
                 const windowBounds = Config.useNativeTitleBar ? {...window.browserWindow.getContentBounds(), y: 0, x: 0} : getWindowBoundaries(window.browserWindow);
+                windowBounds.x += leftOffset;
+                windowBounds.width = Math.max(0, windowBounds.width - leftOffset);
                 webContentsView.setBounds(windowBounds);
             }
         };
@@ -259,7 +277,7 @@ export class PopoutManager {
         if (view && view.type === ViewType.WINDOW) {
             const window = this.popoutWindows.get(viewId);
             if (window?.browserWindow && !window.browserWindow.isDestroyed() && !window.browserWindow.webContents.isDestroyed()) {
-                const title = ViewManager.getViewTitle(viewId);
+                const title = view.boostedKind ? `${view.boostedKind === 'dms' ? 'Direct messages' : 'Channels'} - ${app.name}` : ViewManager.getViewTitle(viewId);
                 window.browserWindow.setTitle(title);
                 window.browserWindow.webContents.send(UPDATE_POPOUT_TITLE, viewId, title);
             }

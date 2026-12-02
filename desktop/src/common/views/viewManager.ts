@@ -99,7 +99,7 @@ export class ViewManager extends EventEmitter {
         return Boolean(Config.viewLimit && this.views.size >= Config.viewLimit);
     };
 
-    createView = (server: MattermostServer, type: ViewType, initialPath?: string, parentViewId?: string, props?: PopoutViewProps) => {
+    createView = (server: MattermostServer, type: ViewType, initialPath?: string, parentViewId?: string, props?: PopoutViewProps, boostedKind?: 'dms' | 'channels') => {
         log.debug('createView', {serverId: server.id, parentViewId, type});
 
         if (this.isViewLimitReached()) {
@@ -107,7 +107,7 @@ export class ViewManager extends EventEmitter {
             return undefined;
         }
 
-        const newView = new MattermostView(server, type, initialPath, parentViewId, props);
+        const newView = new MattermostView(server, type, initialPath, parentViewId, props, boostedKind);
         this.views.set(newView.id, newView);
 
         if (type === ViewType.TAB && !this.serverPrimaryViews.has(server.id)) {

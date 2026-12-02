@@ -105,6 +105,12 @@ jest.mock('common/views/viewManager', () => ({
     showById: jest.fn(),
     isPrimaryView: jest.fn(),
 }));
+jest.mock('app/boosted/windows', () => ({
+    init: jest.fn(),
+    isActive: jest.fn(() => false),
+    isShowing: jest.fn(() => false),
+    openLink: jest.fn(() => Promise.reject(new Error('not available'))),
+}));
 jest.mock('app/mainWindow/mainWindow', () => ({
     get: jest.fn(),
     show: jest.fn(),

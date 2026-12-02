@@ -12,6 +12,7 @@ import './BasePage.scss';
 
 type Props = {
     children?: React.ReactNode;
+    body?: React.ReactNode;
     appName: string;
     title?: string;
     errorUrl?: string;
@@ -28,6 +29,7 @@ export enum ErrorState {
 
 export default function BasePage({
     children,
+    body,
     appName,
     errorUrl,
     openMenu,
@@ -69,7 +71,7 @@ export default function BasePage({
                     {children}
                 </TopBar>
                 <div className='BasePage__body'>
-                    {errorComponent}
+                    {errorComponent ?? body}
                 </div>
             </div>
         </>

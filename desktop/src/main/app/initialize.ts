@@ -10,6 +10,7 @@ import installExtension, {REACT_DEVELOPER_TOOLS, REDUX_DEVTOOLS} from 'electron-
 import isDev from 'electron-is-dev';
 import Joi from 'joi';
 
+import BoostedWindows from 'app/boosted/windows';
 import MainWindow from 'app/mainWindow/mainWindow';
 import MenuManager from 'app/menus';
 import NavigationManager from 'app/navigationManager';
@@ -330,6 +331,7 @@ async function initializeAfterAppReady() {
     ServerManager.on(SERVER_ADDED, PreAuthManager.loadPreAuthSecretForServer);
     ServerManager.init();
     ServerManager.off(SERVER_ADDED, PreAuthManager.loadPreAuthSecretForServer);
+    BoostedWindows.init();
 
     app.setAppUserModelId('Gegout.MMBoosted'); // Use explicit AppUserModelID
     const defaultSession = session.defaultSession;

@@ -28,6 +28,7 @@ module.exports = merge(base, {
         loadingScreen: './src/renderer/modals/loadingScreen/index.tsx',
         welcomeScreen: './src/renderer/modals/welcomeScreen/welcomeScreen.tsx',
         popout: './src/renderer/popout.tsx',
+        boosted: './src/renderer/boosted.tsx',
     },
     output: {
         path: process.env.NODE_ENV === 'test' ? path.resolve(__dirname, 'e2e/dist/renderer') : path.resolve(__dirname, 'dist/renderer'),
@@ -40,6 +41,12 @@ module.exports = merge(base, {
         },
     },
     plugins: [
+        new HtmlWebpackPlugin({
+            title: 'mm-boosted',
+            template: 'src/renderer/index.html',
+            chunks: ['boosted'],
+            filename: 'boosted.html',
+        }),
         new HtmlWebpackPlugin({
             title: 'Mattermost Desktop App',
             template: 'src/renderer/index.html',

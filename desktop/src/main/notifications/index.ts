@@ -5,6 +5,7 @@ import {app, shell, Notification, ipcMain} from 'electron';
 import isDev from 'electron-is-dev';
 import {getDoNotDisturb as getDarwinDoNotDisturb} from 'macos-notification-state';
 
+import BoostedWindows from 'app/boosted/windows';
 import MainWindow from 'app/mainWindow/mainWindow';
 import TabManager from 'app/tabs/tabManager';
 import WebContentsManager from 'app/views/webContentsManager';
@@ -67,6 +68,7 @@ class NotificationManager {
             log.error('missing view', {webcontentsId: webcontents.id});
             return {status: 'error', reason: 'missing_view'};
         }
+
         const server = ServerManager.getServer(view.serverId);
         if (!server) {
             log.error('missing server', {serverId: view.serverId});
@@ -76,6 +78,12 @@ class NotificationManager {
         if (!viewManager.isPrimaryView(view.id)) {
             log.debug('should not notify for this view', {webcontentsId: webcontents.id});
             return {status: 'not_sent', reason: 'view_should_not_notify'};
+        }
+
+        // mm-boosted: nothing to announce for the conversation the user is looking at in a
+        // focused direct-message or channel window.
+        if (BoostedWindows.isShowing(channelId)) {
+            return {status: 'not_sent', reason: 'window_is_focused'};
         }
 
         const options = {
@@ -97,6 +105,12 @@ class NotificationManager {
             log.debug('notification click', server.id, mention.uId);
 
             this.allActiveNotifications?.delete(mention.uId);
+
+            if (BoostedWindows.isActive()) {
+                // mm-boosted: open the conversation in the window it belongs to.
+                BoostedWindows.openLink({channelId}).catch(() => MainWindow.show());
+                return;
+            }
 
             // Show the window after navigation has finished to avoid the focus handler
             // being called before the current channel has updated

@@ -1,13 +1,19 @@
 # mm-boosted
 
-A lighter fork of the [Mattermost Desktop](https://github.com/mattermost/desktop) app,
-tuned for someone who connects to a single server and wants a focused sidebar.
+A fork of the [Mattermost Desktop](https://github.com/mattermost/desktop) app for one
+person on one server: three windows built around what needs your attention, on a lighter
+runtime.
 
 ## What's different from upstream
 
-- **Sidebar filter.** The channel sidebar shows only your direct and group messages,
-  plus your N most recently active channels. N defaults to 15 and lives in
-  Settings → General. The filter can be switched off there too.
+- **Three windows.** *Main* holds your profile, all mm-boosted settings and a dashboard of
+  key topics and open actions, each linked to its message. *Direct messages* shows your N
+  most recent conversations. *Channels* shows the M channels most relevant to you, with the
+  reason and the discussion behind each rank. Reading, replying and threads work in both.
+- **Optional model analysis.** Off by default. You add OpenAI-compatible endpoints, choose
+  which model extracts topics, extracts actions and scores importance, and decide for each
+  endpoint whether it may see direct messages, channels or both. Without a model, channels
+  are ranked by mentions, requests, unread activity and recency.
 - **Fewer processes at startup.** The server dropdown, downloads dropdown and downloads
   menu renderers are created when needed (starting as the pointer reaches their button) and
   freed a minute after close, instead of living from launch.

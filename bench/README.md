@@ -20,6 +20,16 @@ Every unit of work (one launch, one session) is appended to a JSONL file under
 interrupted suite continues from the last finished unit. Invalid units stay in the file,
 marked `valid: false`, and are repeated.
 
+## Redesign acceptance checks
+
+`node bench/redesign.mjs` verifies the three-window design end to end on the working tree
+(`npm run build` in `desktop/` first; the `dev` variant in `variants.json` points at it). It
+creates its own team, users and conversations on the mock server, signs in through the real
+login page, runs a deterministic model stub on loopback (`redesign/stub.mjs`) and drives the
+windows through the debugging port. Results go to `results/redesign.json`. The performance
+scenarios below predate the redesign: `functional` and `dropdown` test the removed sidebar
+filter and the hidden tab strip and need rework before the next measurement.
+
 ## Layout
 
 | Path | What |
