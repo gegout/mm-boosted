@@ -264,23 +264,17 @@ try {
             }
             return out;
         });
-        await run('W5', 'Window lifecycle', 'A list window closed while it is still loading leaves no stray window and raises no error', async () => {
-            const reports = () => fs.readdirSync(path.join(S.runDir, 'config/app')).filter((f) => f.startsWith('uncaughtException')).length;
-            const stray = () => (S.realCompositor ? S.toplevels().length - 0 : null);
-            const before = reports();
-            for (const [kind, ms] of [['channels', 1000], ['dms', 2000], ['channels', 3000]]) {
-                await S.closeWindow(kind);
-                await S.openFrom('main', kind);
-                await sleep(ms);
-                await S.closeWindow(kind);
-            }
-            await sleep(4500);
-            assert(appAlive(), 'the application died');
-            assert(reports() === before, `${reports() - before} error reports were written`);
-            const native = (await S.windows()).length;
-            assert(stray() === null || stray() === native, `the compositor shows ${stray()} windows, the application has ${native}`);
+        await run('W6', 'Window lifecycle', 'In a list window the conversation never covers the list, after loading and after a reload', async () => {
             await ensureWindows();
-            return {windows: native};
+            const layout = async () => (await S.node.eval(`require('electron').BrowserWindow.getAllWindows().filter((w) => /^(Direct messages|Channels)/.test(w.getTitle())).map((w) => w.contentView.children.filter((c) => /^http/.test(c.webContents?.getURL() || '')).map((c) => c.getBounds().x))`)).value;
+            await sleep(3000);
+            const loaded = await layout();
+            assert(loaded.length === 2 && loaded.every((xs) => xs.length === 1 && xs[0] >= 340), 'a conversation view covers the list after loading: ' + JSON.stringify(loaded));
+            await S.node.eval(`require('electron').BrowserWindow.getAllWindows().filter((w) => /^(Direct messages|Channels)/.test(w.getTitle())).forEach((w) => w.contentView.children.filter((c) => /^http/.test(c.webContents?.getURL() || '')).forEach((c) => c.webContents.reload()))`);
+            await sleep(6000);
+            const reloaded = await layout();
+            assert(reloaded.length === 2 && reloaded.every((xs) => xs.length === 1 && xs[0] >= 340), 'a conversation view covers the list after a reload: ' + JSON.stringify(reloaded));
+            return {loaded, reloaded};
         });
         await run('S1', 'Login and session', 'Both list windows share the session (no second login) and show tester', async () => {
             for (const kind of ['dms', 'channels']) {
@@ -869,7 +863,7 @@ try {
             const s = await S.waitState((x) => !x.loggedIn && !x.me && x.dms.length === 0 && x.channels.length === 0 && x.topics.length === 0 && x.actions.length === 0, 'the state to be cleared', 180000);
             const w = await S.openWindows();
             assert(w.filter((x) => x.kind !== 'main').length === 0, 'a list window is still open after the session expired: ' + JSON.stringify(w.map((x) => x.kind)));
-            assert(await S.shell(`!document.querySelector('#boosted-main')`), 'the main page still shows private content');
+            assert(!(await S.cdp.waitFor(SHELL, `!document.querySelector('#boosted-main')`, {timeoutMs: 5000})).timeout, 'the main page still shows private content');
             const login = await S.cdp.waitFor(S.isServer, `!!document.getElementById('input_loginId')`, {timeoutMs: 60000});
             assert(!login.timeout, 'no login page after expiry');
             void s;
@@ -887,13 +881,36 @@ try {
             await S.waitState((x) => !x.loggedIn && x.dms.length === 0 && x.topics.length === 0, 'sign-out to clear the state', 60000);
             const w = await S.openWindows();
             assert(w.filter((x) => x.kind !== 'main').length === 0, 'a list window survived the sign-out');
-            assert(await S.shell(`!document.querySelector('#boosted-main')`), 'the main page is still shown after sign-out');
+            assert(!(await S.cdp.waitFor(SHELL, `!document.querySelector('#boosted-main')`, {timeoutMs: 5000})).timeout, 'the main page is still shown after sign-out');
             assert((await api('me', 'GET', '/users/me')).username === 'tester', 'the harness session should be unaffected');
             await S.loginUI('tester', fx.password);
             await S.waitMain();
             await S.waitState((x) => x.me && x.syncedAt, 'sync after the last login', 60000);
             return {};
         }, {timeoutS: 300});
+        await run('W5', 'Window lifecycle', 'A list window closed while it is still loading leaves no stray window and raises no error', async () => {
+            const reports = () => fs.readdirSync(path.join(S.runDir, 'config/app')).filter((f) => f.startsWith('uncaughtException')).length;
+            const stray = () => (S.realCompositor ? S.toplevels().length - 0 : null);
+            const before = reports();
+            for (const [kind, ms] of [['channels', 1000], ['dms', 2000], ['channels', 3000]]) {
+                await S.closeWindow(kind);
+                if (kind === 'channels') { // on a channel without unread messages: the fixture stays as it is
+                    await S.shell(`window.desktop.boosted.openLink({channelId: '${ch('quiet1')}'})`);
+                    assert(await S.cdp.waitTarget(LIST.channels, 30000), 'the Channels window did not appear');
+                } else {
+                    await S.openFrom('main', kind);
+                }
+                await sleep(ms);
+                await S.closeWindow(kind);
+            }
+            await sleep(4500);
+            assert(appAlive(), 'the application died');
+            assert(reports() === before, `${reports() - before} error reports were written`);
+            const native = (await S.windows()).length;
+            assert(stray() === null || stray() === native, `the compositor shows ${stray()} windows, the application has ${native}`);
+            await ensureWindows();
+            return {windows: native};
+        });
         await run('W4', 'Window lifecycle', 'Minimise and restore, close and reopen in different orders, Main closed while others stay', async () => {
             await ensureWindows();
             const out = {};
@@ -1225,7 +1242,7 @@ try {
         }, {timeoutS: 300});
         await run('Z4', 'Stability and resources', 'No uncaught error was reported during the whole session', async () => {
             const files = fs.readdirSync(path.join(S.runDir, 'config/app')).filter((f) => f.startsWith('uncaughtException'));
-            assert(files.length === 0, `${files.length} error reports: ` + fs.readFileSync(path.join(S.runDir, 'config/app', files[0] || ''), 'utf8').split('\n').slice(2, 4).join(' ').slice(0, 200));
+            assert(files.length === 0, `${files.length} error reports: ` + (files[0] ? fs.readFileSync(path.join(S.runDir, 'config/app', files[0]), 'utf8').split('\n').slice(2, 4).join(' ').slice(0, 200) : ''));
             return {};
         });
         await run('Z3', 'Model behavior and privacy', 'The application only talked to the relay and the model stub on loopback', async () => {

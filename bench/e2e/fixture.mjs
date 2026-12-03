@@ -3,6 +3,7 @@
 // passwords are reset to throwaway values for the run) plus a few generated users so that there
 // are more direct conversations than the list shows. Channels carry a run suffix and are removed
 // with the generated users by cleanup().
+import {execFileSync} from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -23,7 +24,43 @@ export function cleanup(container) {
     for (let i = 0; i < channels.length; i += 10) {
         mmctl(container, ['channel', 'delete', '--confirm', ...channels.slice(i, i + 10).map((c) => `mock:${c.name}`)]);
     }
-    return {...r, channels: channels.length};
+    return {...r, channels: channels.length, orphanDms: purgeOrphanDms(container)};
+}
+
+// Deleting a user leaves its direct conversations behind, visible to the other member. Left
+// alone they pile up run after run (five per run) and change what every later run measures.
+// The mock server offers no API for removing them, so they are removed in its database.
+const ORPHANS = `create temp table gone as select c.id from channels c where c.type = 'D' and exists (select 1 from regexp_split_to_table(c.name, '__') as uid where not exists (select 1 from users u where u.id = uid));
+delete from posts where channelid in (select id from gone);
+delete from channelmembers where channelid in (select id from gone);
+delete from channelmemberhistory where channelid in (select id from gone);
+delete from sidebarchannels where channelid in (select id from gone);
+delete from threadmemberships where postid in (select postid from threads where channelid in (select id from gone));
+delete from threads where channelid in (select id from gone);
+delete from drafts where channelid in (select id from gone);
+delete from fileinfo where channelid in (select id from gone);
+delete from preferences where category = 'direct_channel_show' and not exists (select 1 from users u where u.id = preferences.name);
+delete from channels where id in (select id from gone);
+select count(*) from gone;`;
+export function purgeOrphanDms(container) {
+    try {
+        const out = execFileSync('lxc', ['exec', container, '--', 'su', 'postgres', '-c', `psql -At -d mattermost -c "${ORPHANS.replace(/\n/g, ' ')}"`], {encoding: 'utf8', timeout: 120000});
+        const n = Number(out.trim().split('\n').pop());
+        if (n > 0) {
+            execFileSync('lxc', ['exec', container, '--', 'systemctl', 'restart', 'mattermost'], {timeout: 120000}); // the server caches channels
+            for (let i = 0; i < 120; i++) {
+                try {
+                    execFileSync('lxc', ['exec', container, '--', 'curl', '-sf', 'http://localhost:8065/api/v4/system/ping'], {timeout: 5000});
+                    break;
+                } catch {
+                    execFileSync('sleep', ['1']);
+                }
+            }
+        }
+        return n;
+    } catch (e) {
+        return 'failed: ' + String(e.message).split('\n')[0].slice(0, 120);
+    }
 }
 
 export async function buildFixture({url, container, runId = crypto.randomBytes(3).toString('hex')}) {

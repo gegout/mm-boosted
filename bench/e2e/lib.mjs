@@ -134,6 +134,11 @@ export class Session {
         assert(!r.error, 'main-process query failed: ' + r.error);
         return r.value.map((w) => {
             const kind = w.title.startsWith('Direct messages') ? 'dms' : w.title.startsWith('Channels') ? 'channels' : 'main';
+            if (this.realCompositor) {
+                // Wayland does not tell a window that it is minimised: ask the compositor.
+                w.minimized = this.inCompositorState(kind, 'minimized');
+                w.focused = this.inCompositorState(kind, 'focused');
+            }
             return {kind, windowId: w.id, state: w.minimized ? 'minimized' : 'normal', visible: w.shown && !w.minimized ? 'visible' : 'hidden', shown: w.shown, focused: w.focused};
         }).filter((w) => w.shown || w.kind !== 'main' || true);
     }
@@ -159,9 +164,16 @@ export class Session {
 
     // Whether the compositor itself holds the window minimised.
     minimizedInCompositor(kind) {
+        return this.inCompositorState(kind, 'minimized');
+    }
+
+    inCompositorState(kind, state) {
         const title = this.toplevels().find((t) => (kind === 'main' ? !t.startsWith('Direct messages') && !t.startsWith('Channels') : t.startsWith(TITLE[kind])));
+        if (!title) {
+            return false;
+        }
         try {
-            this.wl('toplevel', 'find', `title:${title}`, 'state:minimized');
+            this.wl('toplevel', 'find', `title:${title}`, `state:${state}`);
             return true;
         } catch {
             return false;
@@ -183,7 +195,7 @@ export class Session {
         const target = JSON.parse(await this.cdp.value(where, `(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return JSON.stringify(r ? [Math.round(r.x + (r.width / 2)), Math.round(r.y + (r.height / 2))] : null); })()`));
         assert(target, 'nothing to click: ' + selector);
         this.wl('pointer', 'move', '-5000', '-5000');
-        this.wl('pointer', 'move', '400', '300');
+        this.wl('pointer', 'move', '150', '300'); // inside the main page and inside a list window's list
         for (let i = 0; i < 6; i++) {
             await sleep(150);
             const at = JSON.parse(await this.cdp.value(where, 'JSON.stringify(window.__mm)'));
@@ -198,8 +210,25 @@ export class Session {
     }
 
     async setWindowState(kind, state) {
-        if (state === 'normal' && this.realCompositor) {
-            this.activate(kind);
+        if (state !== 'closed' && this.realCompositor) {
+            // As a user does it: through the compositor (title bar button, task bar).
+            for (let attempt = 0; ; attempt++) { // a title can change between reading it and using it
+                try {
+                    if (state === 'normal') {
+                        this.activate(kind);
+                    } else {
+                        const title = this.toplevels().find((t) => (kind === 'main' ? !t.startsWith('Direct messages') && !t.startsWith('Channels') : t.startsWith(TITLE[kind])));
+                        assert(title, `${kind}: the compositor lists no such window`);
+                        this.wl('toplevel', 'minimize', `title:${title}`);
+                    }
+                    break;
+                } catch (e) {
+                    if (attempt >= 8) {
+                        throw new Error(`${kind} -> ${state}: ${String(e.message).split('\n')[0]} | ${this.toplevels().join(' ; ')}`);
+                    }
+                    await sleep(400);
+                }
+            }
             await sleep(300);
             return;
         }

@@ -1,0 +1,298 @@
+{
+ "label": "verify3",
+ "at": "2026-12-03T10:02:37.050Z",
+ "commit": "c787312",
+ "scale": 1,
+ "elapsedS": 398,
+ "counts": {
+  "PASS": 14,
+  "FAIL": 4,
+  "BLOCKED": 0,
+  "UNTESTED": 0
+ },
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "perf": {
+  "startMs": [
+   3509,
+   2606,
+   2530,
+   3005,
+   3194,
+   2907
+  ],
+  "openFirstMs": [
+   81,
+   129
+  ],
+  "openAgainMs": [
+   96,
+   10,
+   45,
+   10,
+   12,
+   9,
+   11,
+   11,
+   7,
+   11,
+   8,
+   17,
+   14,
+   14,
+   7,
+   14,
+   9,
+   9,
+   12,
+   14,
+   10,
+   12,
+   10,
+   12,
+   13
+  ],
+  "switchMs": [
+   311
+  ],
+  "linkMs": [],
+  "sendMs": [
+   715,
+   948
+  ],
+  "dashboardMs": [],
+  "idle": {},
+  "soak": {},
+  "startStats": {
+   "n": 6,
+   "median": 2956,
+   "p95": 3430,
+   "min": 2530,
+   "max": 3509
+  },
+  "openFirst": {
+   "n": 2,
+   "median": 105,
+   "p95": 127,
+   "min": 81,
+   "max": 129
+  },
+  "openAgain": {
+   "n": 25,
+   "median": 11,
+   "p95": 39,
+   "min": 7,
+   "max": 96
+  },
+  "switch": {
+   "n": 1,
+   "median": 311,
+   "p95": 311,
+   "min": 311,
+   "max": 311
+  },
+  "link": {
+   "n": 0
+  },
+  "send": {
+   "n": 2,
+   "median": 832,
+   "p95": 936,
+   "min": 715,
+   "max": 948
+  },
+  "dashboard": {
+   "n": 0
+  }
+ },
+ "modelRequests": 0,
+ "results": [
+  {
+   "id": "L1",
+   "area": "Login and session",
+   "title": "A wrong password is refused and nothing private is shown",
+   "status": "PASS",
+   "detail": {},
+   "atS": 1,
+   "seconds": 5.3
+  },
+  {
+   "id": "L2",
+   "area": "Login and session",
+   "title": "Login as tester through the normal login page; identity and first sync",
+   "status": "PASS",
+   "detail": {
+    "loginToSyncMs": 1193,
+    "dms": 8,
+    "channels": 10
+   },
+   "atS": 7,
+   "seconds": 1.2
+  },
+  {
+   "id": "W1",
+   "area": "Window lifecycle",
+   "title": "All six navigation paths; one native window per view",
+   "status": "PASS",
+   "detail": {
+    "paths": 6
+   },
+   "atS": 8,
+   "seconds": 3.8
+  },
+  {
+   "id": "W2",
+   "area": "Window lifecycle",
+   "title": "Opening the same view at the same moment from two windows creates one window",
+   "status": "PASS",
+   "detail": {},
+   "atS": 12,
+   "seconds": 5.4
+  },
+  {
+   "id": "W3",
+   "area": "Window lifecycle",
+   "title": "The opened window takes focus",
+   "status": "FAIL",
+   "detail": "the pointer is not over the page that holds #boosted-open-channels",
+   "atS": 17,
+   "seconds": 4.1
+  },
+  {
+   "id": "S1",
+   "area": "Login and session",
+   "title": "Both list windows share the session (no second login) and show tester",
+   "status": "PASS",
+   "detail": {},
+   "atS": 21,
+   "seconds": 0
+  },
+  {
+   "id": "M1",
+   "area": "Messaging and consistency",
+   "title": "Channel post, DM and thread reply reach the server once, checked from the recipients",
+   "status": "PASS",
+   "detail": {
+    "channel": "95n3dkw5zinobng7559kqxmf7r",
+    "dm": "roo6mqmukffmpk7pbebz75jaow",
+    "reply": "b8613ahygtfi7f6t9e714cfrry"
+   },
+   "atS": 21,
+   "seconds": 3.7
+  },
+  {
+   "id": "M2",
+   "area": "Messaging and consistency",
+   "title": "An incoming message appears in the open conversation and as unread in the list",
+   "status": "PASS",
+   "detail": {
+    "top": "bob"
+   },
+   "atS": 25,
+   "seconds": 1
+  },
+  {
+   "id": "F1",
+   "area": "Failure and recovery",
+   "title": "Route to the server cut for 25 s: windows stay usable, messages sent meanwhile arrive after reconnection, exactly once",
+   "status": "PASS",
+   "detail": {
+    "top": "alice"
+   },
+   "atS": 58,
+   "seconds": 28.4
+  },
+  {
+   "id": "F2",
+   "area": "Failure and recovery",
+   "title": "Acknowledgements delayed by 4 s: a sent message exists exactly once",
+   "status": "PASS",
+   "detail": {},
+   "atS": 86,
+   "seconds": 22
+  },
+  {
+   "id": "F3",
+   "area": "Failure and recovery",
+   "title": "Model endpoint outage: lists fall back, cached results stay dated, analysis resumes",
+   "status": "FAIL",
+   "detail": "timed out waiting for the error state; analysis={\"enabled\":false,\"state\":\"off\",\"lastSuccessAt\":null,\"lastError\":null,\"pending\":0,\"blocked\":null}",
+   "atS": 108,
+   "seconds": 90.3
+  },
+  {
+   "id": "F4",
+   "area": "Failure and recovery",
+   "title": "Mock server restart: the application reconnects by itself and no message is lost",
+   "status": "PASS",
+   "detail": {},
+   "atS": 199,
+   "seconds": 13.1
+  },
+  {
+   "id": "F5",
+   "area": "Failure and recovery",
+   "title": "A crashed conversation renderer does not take the application down and the window recovers",
+   "status": "PASS",
+   "detail": {},
+   "atS": 212,
+   "seconds": 7.1
+  },
+  {
+   "id": "F6",
+   "area": "Failure and recovery",
+   "title": "Abrupt termination: session, settings and cached results survive; no process is left behind",
+   "status": "FAIL",
+   "detail": "timed out waiting for state after relaunch; analysis={\"enabled\":false,\"state\":\"off\",\"lastSuccessAt\":null,\"lastError\":null,\"pending\":0,\"blocked\":null}",
+   "atS": 219,
+   "seconds": 100.7
+  },
+  {
+   "id": "L3",
+   "area": "Login and session",
+   "title": "Session expiry: the application returns to the login page and clears private content everywhere",
+   "status": "PASS",
+   "detail": {},
+   "atS": 320,
+   "seconds": 4.2
+  },
+  {
+   "id": "L4",
+   "area": "Login and session",
+   "title": "Login again, then sign out from Main: every window is cleared",
+   "status": "PASS",
+   "detail": {},
+   "atS": 324,
+   "seconds": 4.5
+  },
+  {
+   "id": "W5",
+   "area": "Window lifecycle",
+   "title": "A list window closed while it is still loading leaves no stray window and raises no error",
+   "status": "PASS",
+   "detail": {
+    "windows": 1
+   },
+   "atS": 328,
+   "seconds": 18.1
+  },
+  {
+   "id": "W4",
+   "area": "Window lifecycle",
+   "title": "Minimise and restore, close and reopen in different orders, Main closed while others stay",
+   "status": "FAIL",
+   "detail": "not every window was minimised: [[\"channels\",\"minimized\"],[\"dms\",\"minimized\"],[\"main\",\"normal\"]]",
+   "atS": 346,
+   "seconds": 4
+  }
+ ]
+}

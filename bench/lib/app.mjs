@@ -459,7 +459,9 @@ export async function launch({variant, runDir, slot = 0, mode = 'packaged', debu
         port = 9400 + (slot * 20) + (portSeq++ % 10);
     }
     const inspectPort = mode === 'unpackaged-inspect' ? port + 10 : 0;
-    const args = ['--password-store=basic'];
+    // Test instances must stay silent: the notification chime would otherwise play through the
+    // real sound server of the person working on this machine.
+    const args = ['--password-store=basic', '--mute-audio'];
     if (debug) {
         args.push(`--remote-debugging-port=${port}`);
     }
@@ -479,6 +481,12 @@ export async function launch({variant, runDir, slot = 0, mode = 'packaged', debu
     args.push(...extraArgs);
     const env = {...process.env, XDG_CONFIG_HOME: path.join(runDir, 'config'), XDG_CACHE_HOME: path.join(runDir, 'cache')};
     delete env.DISPLAY;
+    if (display === 'weston') {
+        env.PIPEWIRE_RUNTIME_DIR = '/nonexistent';
+        env.PULSE_SERVER = 'unix:/nonexistent/pulse';
+        env.PULSE_RUNTIME_PATH = '/nonexistent';
+        env.ALSA_CONFIG_PATH = '/dev/null';
+    }
     delete env.ELECTRON_RUN_AS_NODE;
     delete env.NODE_OPTIONS;
     let westonPid = 0;

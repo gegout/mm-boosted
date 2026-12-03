@@ -1,0 +1,829 @@
+{
+ "label": "verify4",
+ "at": "2026-12-03T10:17:38.925Z",
+ "commit": "c787312",
+ "scale": 1,
+ "elapsedS": 599,
+ "counts": {
+  "PASS": 40,
+  "FAIL": 1,
+  "BLOCKED": 0,
+  "UNTESTED": 0
+ },
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "perf": {
+  "startMs": [
+   2890,
+   2326,
+   2603,
+   2714,
+   2766,
+   2875,
+   2634,
+   2601,
+   2728,
+   2917
+  ],
+  "openFirstMs": [
+   69,
+   116,
+   57,
+   108,
+   71,
+   114,
+   61,
+   108,
+   49,
+   126
+  ],
+  "openAgainMs": [
+   97,
+   25,
+   29,
+   5,
+   10,
+   13,
+   11,
+   6,
+   7,
+   8,
+   8,
+   9,
+   8,
+   10,
+   9,
+   11,
+   11,
+   9,
+   12,
+   6,
+   10,
+   9,
+   12,
+   10,
+   11,
+   10,
+   9,
+   7,
+   13,
+   8,
+   9,
+   7,
+   6,
+   8,
+   11,
+   11,
+   10
+  ],
+  "switchMs": [
+   272,
+   88,
+   54,
+   44,
+   53,
+   45,
+   45,
+   43,
+   48,
+   54,
+   59,
+   42,
+   43,
+   43,
+   50,
+   43,
+   41,
+   67,
+   44,
+   47,
+   45,
+   43,
+   54,
+   46,
+   34,
+   42,
+   39,
+   40,
+   41,
+   39,
+   48,
+   36,
+   47,
+   40,
+   42,
+   45,
+   52,
+   24,
+   46,
+   57,
+   47,
+   47,
+   52,
+   52,
+   41,
+   41,
+   53,
+   43,
+   26,
+   23,
+   63,
+   46,
+   25,
+   44,
+   88,
+   41,
+   74,
+   47,
+   31,
+   55,
+   25,
+   23,
+   95,
+   32,
+   31,
+   43,
+   21,
+   74,
+   32,
+   49,
+   46,
+   18,
+   63,
+   49,
+   49,
+   47,
+   44,
+   66,
+   53,
+   57,
+   44
+  ],
+  "linkMs": [
+   685,
+   653,
+   356
+  ],
+  "sendMs": [
+   759,
+   838,
+   653,
+   673,
+   678,
+   678,
+   656,
+   661,
+   660,
+   669,
+   797,
+   705,
+   702,
+   819,
+   720,
+   761,
+   824,
+   710,
+   749,
+   851,
+   732,
+   708
+  ],
+  "dashboardMs": [],
+  "idle": {
+   "closeWindows": {
+    "open": {
+     "pssMiB": 1030,
+     "ussMiB": 841,
+     "processes": 21,
+     "renderers": 12
+    },
+    "closed": {
+     "pssMiB": 505,
+     "ussMiB": 325,
+     "processes": 10,
+     "renderers": 4
+    }
+   }
+  },
+  "soak": {},
+  "startStats": {
+   "n": 10,
+   "median": 2721,
+   "p95": 2905,
+   "min": 2326,
+   "max": 2917
+  },
+  "openFirst": {
+   "n": 10,
+   "median": 90,
+   "p95": 121,
+   "min": 49,
+   "max": 126
+  },
+  "openAgain": {
+   "n": 37,
+   "median": 10,
+   "p95": 26,
+   "min": 5,
+   "max": 97
+  },
+  "switch": {
+   "n": 81,
+   "median": 45,
+   "p95": 74,
+   "min": 18,
+   "max": 272
+  },
+  "link": {
+   "n": 3,
+   "median": 653,
+   "p95": 682,
+   "min": 356,
+   "max": 685
+  },
+  "send": {
+   "n": 22,
+   "median": 709,
+   "p95": 837,
+   "min": 653,
+   "max": 851
+  },
+  "dashboard": {
+   "n": 0
+  }
+ },
+ "modelRequests": 161,
+ "results": [
+  {
+   "id": "L1",
+   "area": "Login and session",
+   "title": "A wrong password is refused and nothing private is shown",
+   "status": "PASS",
+   "detail": {},
+   "atS": 1,
+   "seconds": 5
+  },
+  {
+   "id": "L2",
+   "area": "Login and session",
+   "title": "Login as tester through the normal login page; identity and first sync",
+   "status": "PASS",
+   "detail": {
+    "loginToSyncMs": 854,
+    "dms": 8,
+    "channels": 10
+   },
+   "atS": 6,
+   "seconds": 0.9
+  },
+  {
+   "id": "W1",
+   "area": "Window lifecycle",
+   "title": "All six navigation paths; one native window per view",
+   "status": "PASS",
+   "detail": {
+    "paths": 6
+   },
+   "atS": 7,
+   "seconds": 3.9
+  },
+  {
+   "id": "W2",
+   "area": "Window lifecycle",
+   "title": "Opening the same view at the same moment from two windows creates one window",
+   "status": "PASS",
+   "detail": {},
+   "atS": 11,
+   "seconds": 5.3
+  },
+  {
+   "id": "W3",
+   "area": "Window lifecycle",
+   "title": "The opened window takes focus",
+   "status": "PASS",
+   "detail": {
+    "newWindow": "channels",
+    "main->dms": "dms",
+    "dms->channels": "channels",
+    "channels->main": "main"
+   },
+   "atS": 16,
+   "seconds": 6.8
+  },
+  {
+   "id": "W6",
+   "area": "Window lifecycle",
+   "title": "In a list window the conversation never covers the list, after loading and after a reload",
+   "status": "PASS",
+   "detail": {
+    "loaded": [
+     [
+      340
+     ],
+     [
+      340
+     ]
+    ],
+    "reloaded": [
+     [
+      340
+     ],
+     [
+      340
+     ]
+    ]
+   },
+   "atS": 23,
+   "seconds": 9.1
+  },
+  {
+   "id": "S1",
+   "area": "Login and session",
+   "title": "Both list windows share the session (no second login) and show tester",
+   "status": "PASS",
+   "detail": {},
+   "atS": 32,
+   "seconds": 0
+  },
+  {
+   "id": "M1",
+   "area": "Messaging and consistency",
+   "title": "Channel post, DM and thread reply reach the server once, checked from the recipients",
+   "status": "PASS",
+   "detail": {
+    "channel": "dy9howa7bty5tmay5qcouqe56c",
+    "dm": "ap4sed7wminyfjij7f84d6x7pc",
+    "reply": "q7w64ei63jrx5xhc1rewgttafc"
+   },
+   "atS": 32,
+   "seconds": 3.6
+  },
+  {
+   "id": "M2",
+   "area": "Messaging and consistency",
+   "title": "An incoming message appears in the open conversation and as unread in the list",
+   "status": "PASS",
+   "detail": {
+    "top": "bob"
+   },
+   "atS": 36,
+   "seconds": 0.7
+  },
+  {
+   "id": "C1",
+   "area": "Profile and configuration",
+   "title": "A profile field and the status are edited from Main and stored by the server",
+   "status": "PASS",
+   "detail": {},
+   "atS": 68,
+   "seconds": 3.2
+  },
+  {
+   "id": "C2",
+   "area": "Profile and configuration",
+   "title": "N and M: valid values apply at once and independently; invalid input is refused without damage",
+   "status": "PASS",
+   "detail": {
+    "one": {
+     "dms": 1,
+     "channels": 1,
+     "n": 1,
+     "m": 1,
+     "msg": "Settings saved."
+    },
+    "nOnly": {
+     "dms": 8,
+     "channels": 1,
+     "n": 8,
+     "m": 1,
+     "msg": "Settings saved."
+    },
+    "above": {
+     "dms": 8,
+     "channels": 43,
+     "n": 28,
+     "m": 63,
+     "msg": "Settings saved."
+    },
+    "bad:0": [
+     1,
+     1
+    ],
+    "bad:-3": [
+     1,
+     1
+    ],
+    "bad:": [
+     1,
+     1
+    ],
+    "bad:abc": [
+     1,
+     1
+    ],
+    "bad:1e9": [
+     200,
+     200
+    ],
+    "bad:2.5": [
+     200,
+     200
+    ],
+    "final": {
+     "dms": 5,
+     "channels": 5,
+     "n": 5,
+     "m": 5,
+     "msg": "Settings saved."
+    }
+   },
+   "atS": 72,
+   "seconds": 16
+  },
+  {
+   "id": "D1",
+   "area": "Recent DMs",
+   "title": "Order follows the latest message: incoming, outgoing, an older conversation, simultaneous arrivals",
+   "status": "PASS",
+   "detail": {
+    "top": [
+     "rddb235ahugo",
+     "rddb235agina",
+     "carol"
+    ]
+   },
+   "atS": 87,
+   "seconds": 4.9
+  },
+  {
+   "id": "D2",
+   "area": "Recent DMs",
+   "title": "N / N+1 boundary and unread transitions",
+   "status": "PASS",
+   "detail": {
+    "entered": "erin",
+    "unreadBefore": 3
+   },
+   "atS": 92,
+   "seconds": 1.4
+  },
+  {
+   "id": "R1",
+   "area": "Important channels",
+   "title": "Known fixture: a direct request in a quiet channel outranks busy chatter; reasons match the source posts",
+   "status": "PASS",
+   "detail": {
+    "quietreq": 0,
+    "busy": 1,
+    "release": 3
+   },
+   "atS": 94,
+   "seconds": 0
+  },
+  {
+   "id": "R2",
+   "area": "Important channels",
+   "title": "M / M+1 boundary, and a request that was dealt with stops ranking high",
+   "status": "PASS",
+   "detail": {
+    "before": 38,
+    "after": 27
+   },
+   "atS": 94,
+   "seconds": 3.3
+  },
+  {
+   "id": "R3",
+   "area": "Important channels",
+   "title": "Muted, archived and left channels: muted ranks below unmuted, archived and left disappear",
+   "status": "PASS",
+   "detail": {
+    "muted": [
+     42,
+     3
+    ]
+   },
+   "atS": 97,
+   "seconds": 4.8
+  },
+  {
+   "id": "A1",
+   "area": "Model behavior and privacy",
+   "title": "Two models: each task goes to its model; with DMs not allowed nothing from a DM is sent, including a fresh marker",
+   "status": "PASS",
+   "detail": {
+    "requests": 20,
+    "conversations": 78
+   },
+   "atS": 102,
+   "seconds": 3.7
+  },
+  {
+   "id": "A2",
+   "area": "Dashboard and deep links",
+   "title": "Topics across threads, duplicate and completed actions, missing owner or date, all linked to their posts",
+   "status": "PASS",
+   "detail": {
+    "topics": 3,
+    "actions": 4
+   },
+   "atS": 106,
+   "seconds": 0
+  },
+  {
+   "id": "A3",
+   "area": "Dashboard and deep links",
+   "title": "Edited evidence updates the result; deleted evidence removes it, even when the model answers late",
+   "status": "PASS",
+   "detail": {},
+   "atS": 106,
+   "seconds": 27.7
+  },
+  {
+   "id": "A4",
+   "area": "Dashboard and deep links",
+   "title": "Links reach the exact message inside and outside N and M; the lists stay as configured",
+   "status": "PASS",
+   "detail": {
+    "far-away runbook": "outside",
+    "budget numbers": "outside",
+    "review the release notes": "any"
+   },
+   "atS": 133,
+   "seconds": 3.1
+  },
+  {
+   "id": "A5",
+   "area": "Model behavior and privacy",
+   "title": "Windows do not multiply analysis: closing and reopening them causes no request",
+   "status": "PASS",
+   "detail": {},
+   "atS": 137,
+   "seconds": 8.8
+  },
+  {
+   "id": "A6",
+   "area": "Model behavior and privacy",
+   "title": "Malformed, contradictory and rate-limited answers, a fabricated source and embedded instructions do no harm; the endpoint recovers",
+   "status": "PASS",
+   "detail": {
+    "callsWhileLimited": 0
+   },
+   "atS": 145,
+   "seconds": 21.7
+  },
+  {
+   "id": "X1",
+   "area": "Messaging and consistency",
+   "title": "Unicode, multiline, a long message, an attachment and a burst arrive exactly once",
+   "status": "PASS",
+   "detail": {
+    "unicode": 1,
+    "long": 1
+   },
+   "atS": 167,
+   "seconds": 11.4
+  },
+  {
+   "id": "X2",
+   "area": "Messaging and consistency",
+   "title": "A draft survives incoming activity and rapid switching; nothing is stale afterwards",
+   "status": "PASS",
+   "detail": {},
+   "atS": 178,
+   "seconds": 2.5
+  },
+  {
+   "id": "E1",
+   "area": "Concurrent and stale events",
+   "title": "N and M changed during incoming traffic, a view closed during analysis, access revoked while its thread is shown",
+   "status": "PASS",
+   "detail": {},
+   "atS": 181,
+   "seconds": 15.4
+  },
+  {
+   "id": "F1",
+   "area": "Failure and recovery",
+   "title": "Route to the server cut for 25 s: windows stay usable, messages sent meanwhile arrive after reconnection, exactly once",
+   "status": "PASS",
+   "detail": {
+    "top": "alice"
+   },
+   "atS": 247,
+   "seconds": 32.4
+  },
+  {
+   "id": "F2",
+   "area": "Failure and recovery",
+   "title": "Acknowledgements delayed by 4 s: a sent message exists exactly once",
+   "status": "PASS",
+   "detail": {},
+   "atS": 280,
+   "seconds": 22
+  },
+  {
+   "id": "F3",
+   "area": "Failure and recovery",
+   "title": "Model endpoint outage: lists fall back, cached results stay dated, analysis resumes",
+   "status": "PASS",
+   "detail": {},
+   "atS": 302,
+   "seconds": 61.2
+  },
+  {
+   "id": "F4",
+   "area": "Failure and recovery",
+   "title": "Mock server restart: the application reconnects by itself and no message is lost",
+   "status": "PASS",
+   "detail": {},
+   "atS": 363,
+   "seconds": 6.6
+  },
+  {
+   "id": "F5",
+   "area": "Failure and recovery",
+   "title": "A crashed conversation renderer does not take the application down and the window recovers",
+   "status": "PASS",
+   "detail": {},
+   "atS": 369,
+   "seconds": 7.4
+  },
+  {
+   "id": "F6",
+   "area": "Failure and recovery",
+   "title": "Abrupt termination: session, settings and cached results survive; no process is left behind",
+   "status": "PASS",
+   "detail": {
+    "relaunchMs": 2890
+   },
+   "atS": 377,
+   "seconds": 10.3
+  },
+  {
+   "id": "L3",
+   "area": "Login and session",
+   "title": "Session expiry: the application returns to the login page and clears private content everywhere",
+   "status": "PASS",
+   "detail": {},
+   "atS": 387,
+   "seconds": 4.4
+  },
+  {
+   "id": "L4",
+   "area": "Login and session",
+   "title": "Login again, then sign out from Main: every window is cleared",
+   "status": "PASS",
+   "detail": {},
+   "atS": 392,
+   "seconds": 4.6
+  },
+  {
+   "id": "W5",
+   "area": "Window lifecycle",
+   "title": "A list window closed while it is still loading leaves no stray window and raises no error",
+   "status": "PASS",
+   "detail": {
+    "windows": 1
+   },
+   "atS": 396,
+   "seconds": 18.1
+  },
+  {
+   "id": "W4",
+   "area": "Window lifecycle",
+   "title": "Minimise and restore, close and reopen in different orders, Main closed while others stay",
+   "status": "FAIL",
+   "detail": "Command failed: /home/cgegout/.local/share/mm-boosted-bench/labwc/root/usr/bin/wlrctl toplevel minimize title:mm-boosted",
+   "atS": 414,
+   "seconds": 0.1
+  },
+  {
+   "id": "Q1",
+   "area": "Stability and resources",
+   "title": "Responsiveness: startup, window opens, switching, links and sending are within budget",
+   "status": "PASS",
+   "detail": {
+    "start": {
+     "n": 10,
+     "median": 2721,
+     "p95": 2905,
+     "min": 2326,
+     "max": 2917
+    },
+    "openFirst": {
+     "n": 10,
+     "median": 90,
+     "p95": 121,
+     "min": 49,
+     "max": 126
+    },
+    "openAgain": {
+     "n": 37,
+     "median": 10,
+     "p95": 26,
+     "min": 5,
+     "max": 97
+    },
+    "sw": {
+     "n": 81,
+     "median": 45,
+     "p95": 74,
+     "min": 18,
+     "max": 272
+    },
+    "link": {
+     "n": 3,
+     "median": 653,
+     "p95": 682,
+     "min": 356,
+     "max": 685
+    },
+    "send": {
+     "n": 22,
+     "median": 709,
+     "p95": 837,
+     "min": 653,
+     "max": 851
+    },
+    "dashboard": {
+     "n": 0
+    }
+   },
+   "atS": 461,
+   "seconds": 87.6
+  },
+  {
+   "id": "Q2",
+   "area": "Stability and resources",
+   "title": "Memory returns after the list windows are closed",
+   "status": "PASS",
+   "detail": {
+    "open": {
+     "pssMiB": 1030,
+     "ussMiB": 841,
+     "processes": 21,
+     "renderers": 12
+    },
+    "closed": {
+     "pssMiB": 505,
+     "ussMiB": 325,
+     "processes": 10,
+     "renderers": 4
+    }
+   },
+   "atS": 549,
+   "seconds": 37.9
+  },
+  {
+   "id": "Z1",
+   "area": "Messaging and consistency",
+   "title": "Exact delivery: every message of the campaign exists once on the server; none is duplicated",
+   "status": "PASS",
+   "detail": {
+    "messages": 60,
+    "checked": 58
+   },
+   "atS": 587,
+   "seconds": 0.5
+  },
+  {
+   "id": "Z2",
+   "area": "Failure and recovery",
+   "title": "Settings and results persist across a clean restart; shutdown is graceful and leaves no process",
+   "status": "PASS",
+   "detail": {
+    "quit": 5
+   },
+   "atS": 587,
+   "seconds": 11.9
+  },
+  {
+   "id": "Z4",
+   "area": "Stability and resources",
+   "title": "No uncaught error was reported during the whole session",
+   "status": "PASS",
+   "detail": {},
+   "atS": 599,
+   "seconds": 0
+  },
+  {
+   "id": "Z3",
+   "area": "Model behavior and privacy",
+   "title": "The application only talked to the relay and the model stub on loopback",
+   "status": "PASS",
+   "detail": {},
+   "atS": 599,
+   "seconds": 0.2
+  }
+ ]
+}
