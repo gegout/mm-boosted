@@ -1,0 +1,214 @@
+{
+ "label": "idlecpu-initial-noprofile",
+ "seconds": 420,
+ "foreground": {
+  "wall": 420,
+  "totalCpuPct": 2.09,
+  "rows": [
+   {
+    "pid": 3037146,
+    "role": "renderer",
+    "what": "window server/mock/channels/town-square",
+    "cpuPct": 0.76
+   },
+   {
+    "pid": 3037522,
+    "role": "renderer",
+    "what": "window server/mock/messages/@alice",
+    "cpuPct": 0.38
+   },
+   {
+    "pid": 3037042,
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.35
+   },
+   {
+    "pid": 3037561,
+    "role": "renderer",
+    "what": "window server/mock/channels/release-a9ee3e",
+    "cpuPct": 0.21
+   },
+   {
+    "pid": 3037090,
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.15
+   },
+   {
+    "pid": 3037093,
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.09
+   },
+   {
+    "pid": 3037529,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=dms",
+    "cpuPct": 0.04
+   },
+   {
+    "pid": 3037568,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=channels",
+    "cpuPct": 0.03
+   },
+   {
+    "pid": 3037131,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/index.html",
+    "cpuPct": 0.02
+   }
+  ],
+  "mainProfileTopSelfMs": null,
+  "windows": [
+   "channels:normal",
+   "dms:normal",
+   "main:normal"
+  ]
+ },
+ "minimized": {
+  "wall": 420,
+  "totalCpuPct": 3.69,
+  "rows": [
+   {
+    "pid": 3037522,
+    "role": "renderer",
+    "what": "window server/mock/messages/@alice",
+    "cpuPct": 1.26
+   },
+   {
+    "pid": 3037561,
+    "role": "renderer",
+    "what": "window server/mock/channels/release-a9ee3e",
+    "cpuPct": 0.91
+   },
+   {
+    "pid": 3037146,
+    "role": "renderer",
+    "what": "window server/mock/channels/town-square",
+    "cpuPct": 0.77
+   },
+   {
+    "pid": 3037042,
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.43
+   },
+   {
+    "pid": 3037093,
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.16
+   },
+   {
+    "pid": 3037529,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=dms",
+    "cpuPct": 0.05
+   },
+   {
+    "pid": 3037568,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=channels",
+    "cpuPct": 0.04
+   },
+   {
+    "pid": 3037131,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/index.html",
+    "cpuPct": 0.04
+   },
+   {
+    "pid": 3037090,
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.02
+   }
+  ],
+  "mainProfileTopSelfMs": null,
+  "windows": [
+   "channels:minimized",
+   "dms:minimized",
+   "main:minimized"
+  ]
+ },
+ "afterRestore": {
+  "dms": {
+   "ms": 154,
+   "page": "{\"vis\":\"visible\",\"focus\":false,\"path\":\"/mock/messages/@bob\",\"composer\":true,\"inner\":[1180,720],\"posts\":0,\"list\":[1174,492]}",
+   "list": "{\"vis\":\"visible\",\"entries\":10}"
+  },
+  "channels": {
+   "ms": 126,
+   "page": "{\"vis\":\"visible\",\"focus\":false,\"path\":\"/mock/channels/busy-a9ee3e\",\"composer\":true,\"inner\":[1180,720],\"posts\":0,\"list\":[1174,492]}",
+   "list": "{\"vis\":\"visible\",\"entries\":10}"
+  }
+ },
+ "restored": {
+  "wall": 420,
+  "totalCpuPct": 2.54,
+  "rows": [
+   {
+    "pid": 3037090,
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.92
+   },
+   {
+    "pid": 3037146,
+    "role": "renderer",
+    "what": "window server/mock/channels/town-square",
+    "cpuPct": 0.63
+   },
+   {
+    "pid": 3037042,
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.32
+   },
+   {
+    "pid": 3037522,
+    "role": "renderer",
+    "what": "window server/mock/messages/@bob",
+    "cpuPct": 0.26
+   },
+   {
+    "pid": 3037561,
+    "role": "renderer",
+    "what": "window server/mock/channels/busy-a9ee3e",
+    "cpuPct": 0.25
+   },
+   {
+    "pid": 3037093,
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.1
+   },
+   {
+    "pid": 3037568,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=channels",
+    "cpuPct": 0.02
+   },
+   {
+    "pid": 3037529,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=dms",
+    "cpuPct": 0.02
+   },
+   {
+    "pid": 3037131,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/index.html",
+    "cpuPct": 0.02
+   }
+  ],
+  "mainProfileTopSelfMs": null,
+  "windows": [
+   "channels:normal",
+   "dms:normal",
+   "main:normal"
+  ]
+ }
+}

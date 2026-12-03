@@ -30,15 +30,62 @@ export function allowedOrigins() {
 
 // ---- headless compositor ---------------------------------------------------
 const westons = new Map();
+// labwc (wlroots, headless backend) is used where windows must really be minimised, restored
+// and focused: Weston's shell cannot restore a minimised window and its headless backend has
+// no seat. Select it with BENCH_COMPOSITOR=labwc. It is unpacked under BENCH_HOME/labwc.
+const LABWC = path.join(BENCH_HOME, 'labwc');
+export const labwcEnv = (slot) => ({XDG_RUNTIME_DIR: path.join(LABWC, `run-${slot}`), WAYLAND_DISPLAY: 'wayland-0', LD_LIBRARY_PATH: path.join(LABWC, 'root/usr/lib/x86_64-linux-gnu')});
+async function ensureLabwc(slot) {
+    const run = path.join(LABWC, `run-${slot}`);
+    const sock = path.join(run, 'wayland-0');
+    const pidFile = path.join(BENCH_HOME, `weston/wl-bench-${slot}.pid`);
+    const oldPid = Number(fs.existsSync(pidFile) ? fs.readFileSync(pidFile, 'utf8') : 0);
+    if (oldPid && fs.existsSync(`/proc/${oldPid}`) && fs.existsSync(sock) && fs.readFileSync(`/proc/${oldPid}/cmdline`, 'utf8').includes('labwc')) {
+        westons.set(slot, oldPid);
+        return {name: sock, pid: oldPid};
+    }
+    stopWeston(slot);
+    fs.rmSync(run, {recursive: true, force: true});
+    fs.mkdirSync(run, {recursive: true, mode: 0o700});
+    const log = fs.openSync(path.join(LABWC, `labwc-${slot}.log`), 'w');
+    const env = {...process.env, ...labwcEnv(slot), WLR_BACKENDS: 'headless', WLR_LIBINPUT_NO_DEVICES: '1', WLR_RENDERER: 'gles2', WLR_HEADLESS_OUTPUTS: '1'};
+    delete env.WAYLAND_DISPLAY;
+    delete env.DISPLAY;
+    const child = spawn(path.join(LABWC, 'root/usr/bin/labwc'), ['-C', path.join(LABWC, 'cfg')], {detached: true, stdio: ['ignore', log, log], env});
+    child.unref();
+    fs.writeFileSync(pidFile, String(child.pid));
+    for (let i = 0; i < 100 && !fs.existsSync(sock); i++) {
+        await sleep(50);
+    }
+    if (!fs.existsSync(sock)) {
+        throw new Error('labwc did not start, see labwc-' + slot + '.log');
+    }
+    await sleep(500);
+
+    // A virtual keyboard held open for the compositor's lifetime gives the seat a keyboard, so
+    // windows receive keyboard focus as they do on a desktop. It is a child of labwc's process
+    // group and ends with it.
+    const kb = spawn(path.join(LABWC, 'root/usr/bin/wtype'), ['-s', '2000000000', ''], {detached: false, stdio: 'ignore', env: {...process.env, ...labwcEnv(slot)}});
+    kb.unref();
+    fs.writeFileSync(pidFile + '.kb', String(kb.pid));
+    await sleep(300);
+    westons.set(slot, child.pid);
+    return {name: sock, pid: child.pid};
+}
+
 export async function ensureWeston(slot = 0) {
+    if (process.env.BENCH_COMPOSITOR === 'labwc') {
+        return ensureLabwc(slot);
+    }
     const name = `wl-bench-${slot}`;
     const sock = path.join(process.env.XDG_RUNTIME_DIR, name);
     const pidFile = path.join(BENCH_HOME, `weston/${name}.pid`);
     const oldPid = Number(fs.existsSync(pidFile) ? fs.readFileSync(pidFile, 'utf8') : 0);
-    if (oldPid && fs.existsSync(`/proc/${oldPid}`) && fs.existsSync(sock)) {
+    if (oldPid && fs.existsSync(`/proc/${oldPid}`) && fs.existsSync(sock) && fs.readFileSync(`/proc/${oldPid}/cmdline`, 'utf8').includes('weston')) {
         westons.set(slot, oldPid);
         return {name, pid: oldPid};
     }
+    stopWeston(slot);
     for (const f of [sock, sock + '.lock']) {
         fs.rmSync(f, {force: true});
     }
@@ -119,6 +166,12 @@ export function stopWeston(slot) {
         }
         fs.rmSync(pidFile, {force: true});
     }
+    if (fs.existsSync(pidFile + '.kb')) {
+        try {
+            process.kill(Number(fs.readFileSync(pidFile + '.kb', 'utf8')), 'SIGTERM');
+        } catch { /* gone */ }
+        fs.rmSync(pidFile + '.kb', {force: true});
+    }
 }
 
 // ---- profiles --------------------------------------------------------------
@@ -197,6 +250,12 @@ export function assertIsolated(runDir) {
         throw new Error('profile has no server list: ' + runDir);
     }
     const ok = allowedOrigins();
+
+    // The end-to-end campaign reaches the mock server through a relay on loopback, which it
+    // names here. Nothing else on loopback is accepted.
+    if (process.env.BENCH_LOOPBACK_RELAY && /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env.BENCH_LOOPBACK_RELAY)) {
+        ok.add(process.env.BENCH_LOOPBACK_RELAY);
+    }
     for (const s of cfg.servers) {
         const o = new URL(s.url).origin;
         if (!ok.has(o) || /canonical/i.test(s.url)) {

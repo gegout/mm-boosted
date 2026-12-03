@@ -4,7 +4,7 @@
 import http from 'node:http';
 
 export async function startStub() {
-    const stub = {requests: [], mode: 'ok', delayMs: 0, server: null, url: ''};
+    const stub = {requests: [], mode: 'ok', modes: {}, slowMs: 20000, delayMs: 0, server: null, url: ''};
     const answer = (payload) => {
         const want = payload.reply_schema || '';
         const me = payload.user.username;
@@ -84,7 +84,22 @@ export async function startStub() {
             if (stub.delayMs) {
                 await new Promise((r) => setTimeout(r, stub.delayMs));
             }
-            if (stub.mode === 'fail') {
+            // Behaviour can be set for everything (stub.mode) or per model name (stub.modes).
+            const mode = stub.modes[body.model] || stub.mode;
+            if (mode === 'slow') {
+                await new Promise((r) => setTimeout(r, stub.slowMs));
+            }
+            if (mode === 'rate') {
+                res.writeHead(429, {'Content-Type': 'application/json'});
+                res.end('{"error":"rate limited"}');
+                return;
+            }
+            if (mode === 'malformed' && payload?.conversations) {
+                res.writeHead(200, {'Content-Type': 'application/json'});
+                res.end(JSON.stringify({choices: [{message: {role: 'assistant', content: 'Sure! Here is what I found: {"conversations": [[[ not json'}}]}));
+                return;
+            }
+            if (mode === 'fail') {
                 res.writeHead(500, {'Content-Type': 'application/json'});
                 res.end('{"error":"stub failure"}');
                 return;
@@ -94,6 +109,14 @@ export async function startStub() {
                 const conversations = {};
                 for (const c of payload.conversations) {
                     conversations[c.id] = answer({...payload, conversation: c, messages: c.messages});
+                    if (mode === 'contradictory') {
+                        // Claims that contradict the messages and each other: a source that does
+                        // not exist, a source from another conversation, an action both open and done.
+                        const first = c.messages[0].ref;
+                        conversations[c.id].topics = [{title: 'CONTRADICT invented', summary: '', refs: ['m99999']}];
+                        conversations[c.id].actions = [{task: 'CONTRADICT task', owner: null, due: null, status: 'open', refs: [first]}, {task: 'CONTRADICT task', owner: null, due: null, status: 'done', refs: [first]}];
+                        conversations[c.id].importance = {score: 100, reason: 'CONTRADICT', refs: ['m99998']};
+                    }
                 }
                 content = JSON.stringify({conversations});
             }

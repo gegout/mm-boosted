@@ -28,7 +28,7 @@ export class MM {
     }
 }
 
-function mmctl(container, args) {
+export function mmctl(container, args) {
     for (let attempt = 0; attempt < 3; attempt++) {
         const r = shTry('timeout', ['90', 'lxc', 'exec', container, '--', '/opt/mattermost/bin/mmctl', '--local', ...args]);
         if (r.code === 0) {

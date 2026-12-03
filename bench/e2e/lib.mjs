@@ -1,0 +1,329 @@
+// Shared driver for the end-to-end campaign: one application session against the mock server
+// through the relay, driven through the real UI over the debugging port.
+import fs from 'node:fs';
+import path from 'node:path';
+import {BENCH_HOME, sleep, median, quantile} from '../lib/util.mjs';
+import {execFileSync} from 'node:child_process';
+import {newProfile, launch, labwcEnv} from '../lib/app.mjs';
+import {quit, SHELL} from '../lib/session.mjs';
+import {sampleTree, totals, CpuAccumulator, CLK_TCK} from '../lib/proc.mjs';
+
+export const LIST = {dms: 'boosted.html?view=dms', channels: 'boosted.html?view=channels'};
+export const TITLE = {main: 'main', dms: 'Direct messages', channels: 'Channels'};
+export {SHELL, sleep};
+
+export function assert(cond, message) {
+    if (!cond) {
+        throw new Error(message);
+    }
+}
+
+export function stats(values) {
+    const v = values.filter((x) => Number.isFinite(x));
+    if (!v.length) {
+        return {n: 0};
+    }
+    return {n: v.length, median: Math.round(median(v)), p95: Math.round(quantile(v, 0.95)), min: Math.round(Math.min(...v)), max: Math.round(Math.max(...v))};
+}
+
+export class Session {
+    constructor({fx, stub, proxy, variant = 'dev', mode = 'unpackaged-inspect', slot = 5, name = 'e2e'}) {
+        Object.assign(this, {fx, stub, proxy, variant, mode, slot});
+        this.runDir = path.join(BENCH_HOME, 'runs', name);
+        this.serverOrigin = new URL(fx.url).origin;
+        this.viewOf = {};
+        this.primaryId = null;
+    }
+
+    // A brand-new, signed-out profile for the mock server.
+    freshProfile() {
+        // Anything still running on this run directory is a leftover of an interrupted run: it
+        // would be counted in this run's measurements.
+        const mine = `XDG_CONFIG_HOME=${path.join(this.runDir, 'config')}`;
+        for (const pid of fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d))) {
+            try {
+                if (fs.readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(mine)) {
+                    process.kill(Number(pid), 'SIGKILL');
+                }
+            } catch { /* not ours, or gone */ }
+        }
+        newProfile(this.runDir, 'light');
+        const dictionaries = path.join(BENCH_HOME, 'dictionaries');
+        if (fs.existsSync(dictionaries)) {
+            fs.cpSync(dictionaries, path.join(this.runDir, 'config/app/Dictionaries'), {recursive: true});
+        }
+    }
+
+    isServer = (t) => t.url.startsWith(this.serverOrigin);
+
+    async start() {
+        this.t0 = Date.now();
+        this.app = await launch({variant: this.variant, runDir: this.runDir, slot: this.slot, mode: this.mode, extraArgs: [this.proxy.arg]});
+        this.cdp = await this.app.connect();
+        this.node = this.app.inspectPort ? await this.app.inspector() : null;
+        this.viewOf = {};
+        this.primaryId = null;
+        return this.app;
+    }
+
+    async stop() {
+        if (this.app) {
+            return quit(this.app).catch(() => null);
+        }
+        return null;
+    }
+
+    shell = (expr, o) => this.cdp.value(SHELL, expr, o);
+    list = (kind, expr, o) => this.cdp.value(LIST[kind], expr, o);
+    click = (where, selector) => this.cdp.value(where, `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
+    setInput = (where, selector, value) => this.cdp.value(where, `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, ${JSON.stringify(String(value))}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', {bubbles: true})); return true; })()`);
+
+    async state() {
+        return JSON.parse(await this.shell(`window.desktop.boosted.getState().then((r) => JSON.stringify(r.value))`));
+    }
+
+    async waitState(pred, what, timeoutMs = 60000) {
+        const t0 = Date.now();
+        for (;;) {
+            const s = await this.state();
+            if (pred(s)) {
+                return s;
+            }
+            if (Date.now() - t0 > timeoutMs) {
+                throw new Error(`timed out waiting for ${what}; analysis=${JSON.stringify(s.analysis)}`);
+            }
+            await sleep(300);
+        }
+    }
+
+    async saveSettings(patch) {
+        const r = JSON.parse(await this.shell(`(async () => { const s = (await window.desktop.boosted.getState()).value.settings; const next = {...s, ...${JSON.stringify(patch)}}; next.endpoints = next.endpoints.map(({hasKey, ...e}) => e); return JSON.stringify(await window.desktop.boosted.saveSettings(next)); })()`));
+        assert(r.ok, 'saveSettings: ' + r.error);
+        return r.value;
+    }
+
+    async serverTargets() {
+        return (await this.cdp.targets()).filter((t) => t.type === 'page' && this.isServer(t));
+    }
+
+    // Types the credentials into the web app's own login page.
+    async loginUI(username, password) {
+        const m = this.isServer;
+        await this.cdp.waitTarget(m, 60000);
+        const r = await this.cdp.waitFor(m, `!!document.getElementById('input_loginId')`, {timeoutMs: 60000});
+        assert(!r.timeout, 'the login page did not appear');
+        await this.cdp.eval(m, `(() => { for (const id of ['input_loginId', 'input_password-input']) { const el = document.getElementById(id); el.focus(); el.select(); document.execCommand('delete'); } })()`);
+        await this.cdp.eval(m, `document.getElementById('input_loginId').focus()`);
+        await this.cdp.type(m, username);
+        await this.cdp.eval(m, `document.getElementById('input_password-input').focus()`);
+        await this.cdp.type(m, password);
+        await this.cdp.eval(m, `document.getElementById('saveSetting').click()`);
+    }
+
+    async waitMain(timeoutMs = 60000) {
+        const r = await this.cdp.waitFor(SHELL, `!!document.querySelector('#boosted-main')`, {timeoutMs});
+        assert(!r.timeout, 'the main page did not appear');
+        this.primaryId = (await this.serverTargets())[0]?.targetId ?? null;
+        return r.t;
+    }
+
+    // Native windows as the main process sees them: one entry per top-level window of ours,
+    // with its native id and whether it is visible, minimised or focused.
+    async windows() {
+        const r = await this.node.eval(`require('electron').BrowserWindow.getAllWindows().filter((w) => w.getBounds().width > 400).map((w) => ({id: w.id, title: w.getTitle(), shown: w.isVisible(), minimized: w.isMinimized(), focused: w.isFocused()}))`, 10000);
+        assert(!r.error, 'main-process query failed: ' + r.error);
+        return r.value.map((w) => {
+            const kind = w.title.startsWith('Direct messages') ? 'dms' : w.title.startsWith('Channels') ? 'channels' : 'main';
+            return {kind, windowId: w.id, state: w.minimized ? 'minimized' : 'normal', visible: w.shown && !w.minimized ? 'visible' : 'hidden', shown: w.shown, focused: w.focused};
+        }).filter((w) => w.shown || w.kind !== 'main' || true);
+    }
+
+    // Only windows the user can see or has minimised count as open; a hidden Main does not.
+    async openWindows() {
+        return (await this.windows()).filter((w) => w.shown);
+    }
+
+    // The compositor's own view of the windows (labwc only): what a task bar would show and do.
+    get realCompositor() {
+        return process.env.BENCH_COMPOSITOR === 'labwc';
+    }
+
+    wl(...args) {
+        const env = labwcEnv(this.app.slot);
+        return execFileSync(path.join(BENCH_HOME, 'labwc/root/usr/bin/wlrctl'), args, {env: {...process.env, ...env}, encoding: 'utf8', timeout: 10000});
+    }
+
+    toplevels() {
+        return this.wl('toplevel', 'list').split('\n').filter(Boolean).map((l) => l.slice(l.indexOf(': ') + 2));
+    }
+
+    // Whether the compositor itself holds the window minimised.
+    minimizedInCompositor(kind) {
+        const title = this.toplevels().find((t) => (kind === 'main' ? !t.startsWith('Direct messages') && !t.startsWith('Channels') : t.startsWith(TITLE[kind])));
+        try {
+            this.wl('toplevel', 'find', `title:${title}`, 'state:minimized');
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    // Restores and activates a window the way a task bar does.
+    activate(kind) {
+        const title = this.toplevels().find((t) => (kind === 'main' ? !t.startsWith('Direct messages') && !t.startsWith('Channels') : t.startsWith(TITLE[kind])));
+        assert(title, `${kind}: the compositor lists no such window`);
+        this.wl('toplevel', 'focus', `title:${title}`);
+    }
+
+    // A click with the compositor's pointer (labwc only): real input, with the serial that a
+    // window needs to ask for focus on another window. The pointer is steered by reading back
+    // where the page sees it, so no knowledge of window positions is needed.
+    async realClick(where, selector) {
+        await this.cdp.eval(where, `window.__mm = null; if (!window.__mmOn) { window.__mmOn = true; addEventListener('mousemove', (e) => { window.__mm = [e.clientX, e.clientY]; }, true); }`);
+        const target = JSON.parse(await this.cdp.value(where, `(() => { const r = document.querySelector(${JSON.stringify(selector)})?.getBoundingClientRect(); return JSON.stringify(r ? [Math.round(r.x + (r.width / 2)), Math.round(r.y + (r.height / 2))] : null); })()`));
+        assert(target, 'nothing to click: ' + selector);
+        this.wl('pointer', 'move', '-5000', '-5000');
+        this.wl('pointer', 'move', '400', '300');
+        for (let i = 0; i < 6; i++) {
+            await sleep(150);
+            const at = JSON.parse(await this.cdp.value(where, 'JSON.stringify(window.__mm)'));
+            assert(at, 'the pointer is not over the page that holds ' + selector);
+            if (Math.abs(at[0] - target[0]) <= 2 && Math.abs(at[1] - target[1]) <= 2) {
+                this.wl('pointer', 'click');
+                return true;
+            }
+            this.wl('pointer', 'move', String(target[0] - at[0]), String(target[1] - at[1]));
+        }
+        throw new Error('the pointer did not reach ' + selector);
+    }
+
+    async setWindowState(kind, state) {
+        if (state === 'normal' && this.realCompositor) {
+            this.activate(kind);
+            await sleep(300);
+            return;
+        }
+        const title = kind === 'main' ? null : TITLE[kind];
+        const pick = title ? `w.getTitle().startsWith('${title}')` : `!w.getTitle().startsWith('Direct messages') && !w.getTitle().startsWith('Channels')`;
+        let r;
+        for (let i = 0; i < 25; i++) { // a window that was just created gets its title when its page has loaded
+            r = await this.node.eval(`(() => { const w = require('electron').BrowserWindow.getAllWindows().filter((w) => w.getBounds().width > 400).find((w) => ${pick}); if (!w) return 'missing'; ${state === 'minimized' ? 'w.minimize()' : state === 'closed' ? 'w.close()' : 'w.restore(); w.show()'}; return 'ok'; })()`, 10000);
+            if (r.value !== 'missing' || state === 'closed') {
+                break;
+            }
+            await sleep(200);
+        }
+        assert(r.value === 'ok', `${kind}: ${r.error || r.value}`);
+    }
+
+    async visibleKinds() {
+        return (await this.windows()).filter((w) => w.shown).map((w) => w.kind).sort();
+    }
+
+    async webView(kind) {
+        const targets = await this.cdp.targets();
+        if (this.viewOf[kind] && targets.some((t) => t.targetId === this.viewOf[kind])) {
+            return (t) => t.targetId === this.viewOf[kind];
+        }
+        const known = new Set([this.primaryId, ...Object.values(this.viewOf)]);
+        for (let i = 0; i < 100; i++) {
+            const fresh = (await this.serverTargets()).filter((t) => !known.has(t.targetId));
+            if (fresh.length) {
+                this.viewOf[kind] = fresh[0].targetId;
+                return (t) => t.targetId === this.viewOf[kind];
+            }
+            await sleep(200);
+        }
+        throw new Error(`no Mattermost view found for the ${kind} window`);
+    }
+
+    async openFrom(from, to) {
+        const where = from === 'main' ? SHELL : LIST[from];
+        const t0 = Date.now();
+        await this.cdp.waitFor(where, `!!document.getElementById('boosted-open-${to}')`, {timeoutMs: 15000});
+        const r = await this.cdp.value(where, `(() => { const b = document.getElementById('boosted-open-${to}'); if (!b) return 'no button'; b.click(); return 'ok'; })()`);
+        assert(r === 'ok', `window ${from} has no button for ${to}`);
+        if (to !== 'main') {
+            assert(await this.cdp.waitTarget(LIST[to], 30000), `${to} window did not appear`);
+            await this.webView(to);
+        }
+        return Date.now() - t0;
+    }
+
+    async closeWindow(kind) {
+        await this.setWindowState(kind, 'closed').catch(() => {});
+        if (kind !== 'main') {
+            delete this.viewOf[kind];
+        }
+        await sleep(1200);
+    }
+
+    async openEntry(kind, channelId, marker, timeoutMs = 30000) {
+        const t0 = Date.now();
+        // The list is drawn from a state broadcast: allow it one second to show a new entry.
+        const shown = await this.cdp.waitFor(LIST[kind], `!!document.querySelector('.boosted-entry[data-channel-id="${channelId}"] .boosted-entry__open')`, {timeoutMs: 1000});
+        this.listLagMs = Math.max(this.listLagMs || 0, Date.now() - t0);
+        assert(!shown.timeout && await this.click(LIST[kind], `.boosted-entry[data-channel-id="${channelId}"] .boosted-entry__open`), `${kind}: entry ${channelId} is not in the list`);
+        const view = await this.webView(kind);
+        const r = await this.cdp.waitFor(view, marker ? `[...document.querySelectorAll('#postListContent [id^="post_"]')].some((p) => p.innerText.includes(${JSON.stringify(marker)}))` : `!!document.getElementById('post_textbox')`, {timeoutMs});
+        assert(!r.timeout, `${kind}: the conversation did not open`);
+        return {view, ms: Date.now() - t0};
+    }
+
+    // Types into the composer and presses Enter; delivery is confirmed on the server through the
+    // account given in `as` (by default the sender), and the post id is returned.
+    async sendIn(view, channelId, text, {as = 'me', retries = 4} = {}) {
+        const t0 = Date.now();
+        for (let attempt = 0; attempt < retries; attempt++) {
+            await this.cdp.eval(view, `document.getElementById('post_textbox').focus()`);
+            await this.cdp.type(view, text);
+            await sleep(250);
+            await this.cdp.key(view, 'Enter', {code: 'Enter', vk: 13});
+            for (let i = 0; i < 8; i++) {
+                await sleep(250);
+                const posts = await this.fx.api(as, 'GET', `/channels/${channelId}/posts?per_page=10`);
+                const hit = Object.values(posts.posts).filter((p) => p.message === text);
+                if (hit.length) {
+                    return {id: hit[0].id, copies: hit.length, ms: Date.now() - t0, attempts: attempt + 1};
+                }
+            }
+            await this.cdp.eval(view, `(() => { const t = document.getElementById('post_textbox'); t.focus(); t.select(); document.execCommand('delete'); })()`);
+        }
+        throw new Error('the message did not reach the server: ' + text.slice(0, 40));
+    }
+
+    async mainSection(id, panel = 'boosted') {
+        assert(await this.click(SHELL, `#boosted-tab-${id}`), 'no tab ' + id);
+        await sleep(300);
+        if (id === 'settings') {
+            assert(await this.click(SHELL, `#boosted-panel-${panel}`), 'no settings panel ' + panel);
+            await sleep(400);
+        }
+    }
+
+    // Process-tree CPU (percent of one logical core) and memory over a period.
+    async measure(seconds, {every = 5} = {}) {
+        const acc = new CpuAccumulator();
+        const pss = [];
+        const uss = [];
+        let last;
+        acc.update(sampleTree(this.app.pid, this.app.marker, {memory: false}));
+        const t0 = Date.now();
+        while (Date.now() - t0 < seconds * 1000) {
+            await sleep(Math.min(every * 1000, (seconds * 1000) - (Date.now() - t0)));
+            last = sampleTree(this.app.pid, this.app.marker, {memory: true});
+            acc.update(last);
+            const t = totals(last);
+            pss.push(t.pss / 1024);
+            uss.push(t.uss / 1024);
+        }
+        const wall = (Date.now() - t0) / 1000;
+        const t = totals(last);
+        return {seconds: Math.round(wall), cpuPct: Math.round((acc.total / CLK_TCK / wall) * 10000) / 100, pssMiB: Math.round(median(pss)), ussMiB: Math.round(median(uss)), peakPssMiB: Math.round(Math.max(...pss)), processes: t.n, renderers: t.renderers, byRole: Object.fromEntries(Object.entries(t.byRole).map(([k, v]) => [k, {n: v.n, pssMiB: Math.round(v.pss / 1024)}]))};
+    }
+
+    snapshot() {
+        const t = totals(sampleTree(this.app.pid, this.app.marker, {memory: true}));
+        return {pssMiB: Math.round(t.pss / 1024), ussMiB: Math.round(t.uss / 1024), processes: t.n, renderers: t.renderers};
+    }
+}

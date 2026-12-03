@@ -30,6 +30,30 @@ windows through the debugging port. Results go to `results/redesign.json`. The p
 scenarios below predate the redesign: `functional` and `dropdown` test the removed sidebar
 filter and the hidden tab strip and need rework before the next measurement.
 
+## End-to-end stability campaign
+
+`campaign.mjs` runs the three-window application against the mock server as `tester`, through
+the real login page, in six timed phases (functional, boundary, failure and recovery, a
+75-minute soak, repeated measurements, final checks). It needs the unpackaged production bundle
+(`npm run build-prod` in `desktop/`): the harness identifies and minimises native windows
+through the main-process inspector, which the packaged build disables on purpose.
+
+    sh bench/e2e/setup-labwc.sh                                   # once
+    BENCH_COMPOSITOR=labwc node bench/campaign.mjs --label run1   # full campaign
+    BENCH_COMPOSITOR=labwc node bench/campaign.mjs --label quick --only P1,P2,P3 --all-cases
+    BENCH_COMPOSITOR=labwc node bench/e2e/idlecpu.mjs --no-profile --seconds 300   # idle CPU per process
+
+- `e2e/budgets.mjs` holds the numeric budgets; they were fixed before the first run.
+- `e2e/fixture.mjs` builds the deterministic fixture and removes it afterwards.
+- `e2e/proxy.mjs` is the forward proxy used to cut, delay and restore the route to the server.
+  It refuses every destination but the mock server.
+- `redesign/stub.mjs` is the local model endpoint (valid, slow, malformed, contradictory,
+  rate-limited and failed answers; two models).
+- labwc is used instead of Weston because windows must really be restored and focused: Weston's
+  shell cannot restore a minimised window and its headless backend has no keyboard.
+- Results go to `results/campaign-<label>.json`; a checkpoint with the commit, the cases done,
+  the open issues and the next command is kept in `$BENCH_HOME/CHECKPOINT-E2E.md`.
+
 ## Layout
 
 | Path | What |

@@ -1,0 +1,389 @@
+{
+ "label": "initial-soakrepro",
+ "at": "2026-12-03T05:33:13.042Z",
+ "commit": "d9da653",
+ "scale": 0.25,
+ "elapsedS": 1155,
+ "counts": {
+  "PASS": 0,
+  "FAIL": 1,
+  "BLOCKED": 0,
+  "UNTESTED": 0
+ },
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "perf": {
+  "startMs": [],
+  "openFirstMs": [],
+  "openAgainMs": [
+   39,
+   38,
+   43,
+   37,
+   36,
+   83,
+   43,
+   40,
+   36
+  ],
+  "switchMs": [
+   396,
+   376,
+   236,
+   385,
+   360,
+   400,
+   160,
+   314,
+   308,
+   373,
+   254,
+   214,
+   323,
+   353,
+   185,
+   331,
+   334,
+   303,
+   249,
+   213,
+   360,
+   369,
+   177,
+   283,
+   316,
+   323,
+   255,
+   314,
+   441,
+   378,
+   270,
+   290,
+   349,
+   460,
+   281,
+   211,
+   343,
+   363,
+   169
+  ],
+  "linkMs": [],
+  "sendMs": [
+   997,
+   818,
+   822,
+   801,
+   1005,
+   3076,
+   786,
+   807,
+   1079,
+   3122,
+   736,
+   800,
+   1009,
+   756,
+   798,
+   776,
+   961,
+   3195,
+   789
+  ],
+  "dashboardMs": [
+   451,
+   663,
+   679,
+   664,
+   390,
+   447,
+   681,
+   672,
+   385,
+   401,
+   382,
+   677,
+   416,
+   74,
+   690,
+   693,
+   693,
+   615,
+   685,
+   697,
+   708,
+   682,
+   407,
+   672,
+   693,
+   422,
+   399,
+   686,
+   676,
+   386,
+   675,
+   668,
+   396,
+   698,
+   95,
+   703,
+   699,
+   387,
+   413,
+   688,
+   680,
+   734,
+   676,
+   673,
+   755,
+   665,
+   688,
+   683,
+   430,
+   674,
+   713,
+   678,
+   382,
+   667,
+   683
+  ],
+  "idle": {},
+  "soak": {
+   "missing": [
+    "3iadihx7fbfkigfq9unoppgtzy",
+    "5xqasekosjdxdjj4worprppw7a",
+    "n3pqa3seiiyuiba9qrqucdtk3e"
+   ],
+   "cycles": 55,
+   "errors": [
+    "cycle 1: dms: the conversation did not open",
+    "cycle 2: dms: the conversation did not open",
+    "cycle 3: dms: the conversation did not open",
+    "cycle 4: dms: the conversation did not open",
+    "cycle 5: dms: the conversation did not open",
+    "cycle 6: dms: the conversation did not open",
+    "cycle 7: dms: the conversation did not open",
+    "cycle 8: dms: the conversation did not open",
+    "cycle 9: dms: the conversation did not open",
+    "cycle 10: dms: the conversation did not open",
+    "cycle 11: dms: the conversation did not open",
+    "cycle 12: dms: the conversation did not open",
+    "cycle 13: dms: the conversation did not open",
+    "cycle 14: dms: the conversation did not open",
+    "cycle 15: dms: the conversation did not open",
+    "cycle 16: dms: the conversation did not open"
+   ],
+   "idle1": {
+    "seconds": 120,
+    "cpuPct": 3.04,
+    "pssMiB": 828,
+    "ussMiB": 639,
+    "peakPssMiB": 936,
+    "processes": 18,
+    "renderers": 12,
+    "byRole": {
+     "main": {
+      "n": 1,
+      "pssMiB": 122
+     },
+     "utility:network.Network": {
+      "n": 1,
+      "pssMiB": 25
+     },
+     "zygote": {
+      "n": 3,
+      "pssMiB": 19
+     },
+     "renderer": {
+      "n": 12,
+      "pssMiB": 567
+     },
+     "gpu-process": {
+      "n": 1,
+      "pssMiB": 94
+     }
+    },
+    "modelRequests": 0,
+    "kBToServer": 16,
+    "windows": [
+     "channels:normal",
+     "dms:normal",
+     "main:normal"
+    ]
+   },
+   "mixed1": {
+    "cycles": 39,
+    "seconds": 302,
+    "sent": 78,
+    "before": {
+     "pssMiB": 827,
+     "ussMiB": 638,
+     "processes": 18,
+     "renderers": 12
+    },
+    "after": {
+     "pssMiB": 1110,
+     "ussMiB": 918,
+     "processes": 19,
+     "renderers": 12
+    }
+   },
+   "minimized": {
+    "seconds": 120,
+    "cpuPct": 2.57,
+    "pssMiB": 813,
+    "ussMiB": 621,
+    "peakPssMiB": 867,
+    "processes": 19,
+    "renderers": 12,
+    "byRole": {
+     "main": {
+      "n": 1,
+      "pssMiB": 132
+     },
+     "utility:audio.Audio": {
+      "n": 1,
+      "pssMiB": 19
+     },
+     "utility:network.Network": {
+      "n": 1,
+      "pssMiB": 24
+     },
+     "zygote": {
+      "n": 3,
+      "pssMiB": 18
+     },
+     "renderer": {
+      "n": 12,
+      "pssMiB": 505
+     },
+     "gpu-process": {
+      "n": 1,
+      "pssMiB": 95
+     }
+    },
+    "modelRequests": 0,
+    "kBToServer": 14,
+    "windows": []
+   },
+   "mixed2": {
+    "cycles": 16,
+    "seconds": 397,
+    "sent": 32,
+    "before": {
+     "pssMiB": 809,
+     "ussMiB": 617,
+     "processes": 19,
+     "renderers": 12
+    },
+    "after": {
+     "pssMiB": 851,
+     "ussMiB": 658,
+     "processes": 19,
+     "renderers": 12
+    }
+   },
+   "idle2": {
+    "seconds": 120,
+    "cpuPct": 3.14,
+    "pssMiB": 847,
+    "ussMiB": 654,
+    "peakPssMiB": 880,
+    "processes": 19,
+    "renderers": 12,
+    "byRole": {
+     "main": {
+      "n": 1,
+      "pssMiB": 130
+     },
+     "utility:audio.Audio": {
+      "n": 1,
+      "pssMiB": 19
+     },
+     "utility:network.Network": {
+      "n": 1,
+      "pssMiB": 24
+     },
+     "zygote": {
+      "n": 3,
+      "pssMiB": 18
+     },
+     "renderer": {
+      "n": 12,
+      "pssMiB": 559
+     },
+     "gpu-process": {
+      "n": 1,
+      "pssMiB": 95
+     }
+    },
+    "modelRequests": 0,
+    "kBToServer": 17,
+    "windows": [
+     "channels:normal",
+     "dms:normal",
+     "main:normal"
+    ]
+   },
+   "growthPct": 2.3,
+   "rendererDelta": 0
+  },
+  "startStats": {
+   "n": 0
+  },
+  "openFirst": {
+   "n": 0
+  },
+  "openAgain": {
+   "n": 9,
+   "median": 39,
+   "p95": 67,
+   "min": 36,
+   "max": 83
+  },
+  "switch": {
+   "n": 39,
+   "median": 316,
+   "p95": 404,
+   "min": 160,
+   "max": 460
+  },
+  "link": {
+   "n": 0
+  },
+  "send": {
+   "n": 19,
+   "median": 818,
+   "p95": 3129,
+   "min": 736,
+   "max": 3195
+  },
+  "dashboard": {
+   "n": 55,
+   "median": 674,
+   "p95": 710,
+   "min": 74,
+   "max": 755
+  }
+ },
+ "modelRequests": 0,
+ "results": [
+  {
+   "id": "K1",
+   "area": "Stability and resources",
+   "title": "Soak: 10 min idle, 20 min mixed, 10 min minimised idle, 25 min mixed, 10 min idle, in one session",
+   "status": "FAIL",
+   "detail": "16 failed cycles, first: cycle 1: dms: the conversation did not open; 3 incoming messages were not shown; foreground idle CPU 3.04% and 3.14% against a budget of 1%; minimised idle CPU 2.57%",
+   "atS": 1,
+   "seconds": 1154.3
+  }
+ ]
+}

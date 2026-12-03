@@ -1,0 +1,452 @@
+{
+ "label": "idlecpu-initial",
+ "seconds": 150,
+ "foreground": {
+  "wall": 150,
+  "totalCpuPct": 8.55,
+  "rows": [
+   {
+    "pid": 3029294,
+    "role": "main",
+    "what": "",
+    "cpuPct": 7.12
+   },
+   {
+    "pid": 3029393,
+    "role": "renderer",
+    "what": "window server/mock/channels/town-square",
+    "cpuPct": 0.59
+   },
+   {
+    "pid": 3029768,
+    "role": "renderer",
+    "what": "window server/mock/messages/@alice",
+    "cpuPct": 0.21
+   },
+   {
+    "pid": 3029808,
+    "role": "renderer",
+    "what": "window server/mock/channels/release-94d53d",
+    "cpuPct": 0.17
+   },
+   {
+    "pid": 3029341,
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.15
+   },
+   {
+    "pid": 3029345,
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.06
+   },
+   {
+    "pid": 3029816,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=channels",
+    "cpuPct": 0.04
+   },
+   {
+    "pid": 3029776,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=dms",
+    "cpuPct": 0.04
+   },
+   {
+    "pid": 3029800,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/urlView.html",
+    "cpuPct": 0.03
+   },
+   {
+    "pid": 3029759,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/loadingScreen.html",
+    "cpuPct": 0.03
+   },
+   {
+    "pid": 3029371,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/urlView.html",
+    "cpuPct": 0.03
+   },
+   {
+    "pid": 3029799,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/loadingScreen.html",
+    "cpuPct": 0.02
+   },
+   {
+    "pid": 3029767,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/urlView.html",
+    "cpuPct": 0.02
+   },
+   {
+    "pid": 3029379,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/index.html",
+    "cpuPct": 0.02
+   },
+   {
+    "pid": 3029366,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/loadingScreen.html",
+    "cpuPct": 0.02
+   }
+  ],
+  "mainProfileTopSelfMs": [
+   [
+    "(idle) :-1",
+    149945
+   ],
+   [
+    "post node:inspector:114",
+    80
+   ],
+   [
+    " dist/index.js:1",
+    18
+   ],
+   [
+    "(program) :-1",
+    14
+   ],
+   [
+    "getAppMetrics :-1",
+    9
+   ],
+   [
+    "send :-1",
+    5
+   ],
+   [
+    " :-1",
+    5
+   ],
+   [
+    "processTimers node:internal/timers:602",
+    4
+   ],
+   [
+    "listOnTimeout node:internal/timers:622",
+    3
+   ],
+   [
+    "(garbage collector) :-1",
+    3
+   ],
+   [
+    "toJSON dist/index.js:1",
+    2
+   ],
+   [
+    "parseJSONFromBytes undici/undici:4430",
+    2
+   ],
+   [
+    "t dist/index.js:1",
+    2
+   ],
+   [
+    "Timeout node:internal/timers:217",
+    1
+   ],
+   [
+    " node:internal/abort_controller:202",
+    1
+   ],
+   [
+    "encode node:internal/encoding:354",
+    1
+   ],
+   [
+    "concat node:buffer:627",
+    1
+   ],
+   [
+    "get headers js2c/browser_init:3",
+    1
+   ],
+   [
+    "m dist/index.js:1",
+    1
+   ],
+   [
+    "s dist/index.js:1",
+    1
+   ],
+   [
+    "get :-1",
+    1
+   ],
+   [
+    "peek node:internal/priority_queue:29",
+    1
+   ],
+   [
+    "updateIdleTime dist/index.js:1",
+    1
+   ],
+   [
+    "onFinish streams/writable:887",
+    1
+   ],
+   [
+    "isDestroyed :-1",
+    1
+   ]
+  ],
+  "windows": [
+   "channels:normal",
+   "dms:normal",
+   "main:normal"
+  ]
+ },
+ "minimized": {
+  "wall": 150,
+  "totalCpuPct": 9.95,
+  "rows": [
+   {
+    "pid": 3029294,
+    "role": "main",
+    "what": "",
+    "cpuPct": 7.23
+   },
+   {
+    "pid": 3029808,
+    "role": "renderer",
+    "what": "window server/mock/channels/release-94d53d",
+    "cpuPct": 1.49
+   },
+   {
+    "pid": 3029393,
+    "role": "renderer",
+    "what": "window server/mock/channels/town-square",
+    "cpuPct": 0.6
+   },
+   {
+    "pid": 3029768,
+    "role": "renderer",
+    "what": "window server/mock/messages/@alice",
+    "cpuPct": 0.27
+   },
+   {
+    "pid": 3029345,
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.13
+   },
+   {
+    "pid": 3029816,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=channels",
+    "cpuPct": 0.07
+   },
+   {
+    "pid": 3029776,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=dms",
+    "cpuPct": 0.07
+   },
+   {
+    "pid": 3029379,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/index.html",
+    "cpuPct": 0.05
+   },
+   {
+    "pid": 3029341,
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.02
+   }
+  ],
+  "mainProfileTopSelfMs": [
+   [
+    "(idle) :-1",
+    149857
+   ],
+   [
+    "post node:inspector:114",
+    63
+   ],
+   [
+    " dist/index.js:1",
+    28
+   ],
+   [
+    "(program) :-1",
+    28
+   ],
+   [
+    " :-1",
+    19
+   ],
+   [
+    "send :-1",
+    18
+   ],
+   [
+    "getAppMetrics :-1",
+    9
+   ],
+   [
+    "(garbage collector) :-1",
+    8
+   ],
+   [
+    "encode node:internal/encoding:354",
+    6
+   ],
+   [
+    "transportEntries dist/index.js:1",
+    4
+   ],
+   [
+    "processMessage dist/index.js:1",
+    4
+   ],
+   [
+    " js2c/browser_init:3",
+    3
+   ],
+   [
+    "toJSON dist/index.js:1",
+    3
+   ],
+   [
+    "emit node:events:488",
+    3
+   ],
+   [
+    "parse :-1",
+    2
+   ],
+   [
+    "l dist/index.js:1",
+    2
+   ],
+   [
+    "processTimers node:internal/timers:602",
+    2
+   ],
+   [
+    "parseJSONFromBytes undici/undici:4430",
+    2
+   ],
+   [
+    "maxDepth dist/index.js:1",
+    2
+   ],
+   [
+    "t dist/index.js:1",
+    1
+   ],
+   [
+    "sendIpc dist/index.js:1",
+    1
+   ],
+   [
+    "toString node:internal/url:996",
+    1
+   ],
+   [
+    "markTransferMode worker/js_transferable:90",
+    1
+   ],
+   [
+    "DOMException per_context/domexception:71",
+    1
+   ],
+   [
+    "logData dist/index.js:1",
+    1
+   ]
+  ],
+  "windows": [
+   "channels:minimized",
+   "dms:minimized",
+   "main:minimized"
+  ]
+ },
+ "afterRestore": {
+  "dms": {
+   "ms": 129,
+   "page": "{\"vis\":\"visible\",\"focus\":false,\"path\":\"/mock/messages/@bob\",\"composer\":true}",
+   "list": "{\"vis\":\"visible\",\"entries\":10}"
+  },
+  "channels": {
+   "ms": 129,
+   "page": "{\"vis\":\"visible\",\"focus\":false,\"path\":\"/mock/channels/busy-94d53d\",\"composer\":true}",
+   "list": "{\"vis\":\"visible\",\"entries\":10}"
+  }
+ },
+ "restored": {
+  "wall": 150,
+  "totalCpuPct": 1.71,
+  "rows": [
+   {
+    "pid": 3029341,
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.63
+   },
+   {
+    "pid": 3029393,
+    "role": "renderer",
+    "what": "window server/mock/channels/town-square",
+    "cpuPct": 0.5
+   },
+   {
+    "pid": 3029294,
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.3
+   },
+   {
+    "pid": 3029345,
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.08
+   },
+   {
+    "pid": 3029808,
+    "role": "renderer",
+    "what": "window server/mock/channels/busy-94d53d",
+    "cpuPct": 0.05
+   },
+   {
+    "pid": 3029768,
+    "role": "renderer",
+    "what": "window server/mock/messages/@bob",
+    "cpuPct": 0.05
+   },
+   {
+    "pid": 3029776,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=dms",
+    "cpuPct": 0.03
+   },
+   {
+    "pid": 3029379,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/index.html",
+    "cpuPct": 0.03
+   },
+   {
+    "pid": 3029816,
+    "role": "renderer",
+    "what": "window mattermost-desktop://renderer/boosted.html?view=channels",
+    "cpuPct": 0.02
+   }
+  ],
+  "mainProfileTopSelfMs": null,
+  "windows": [
+   "channels:normal",
+   "dms:normal",
+   "main:normal"
+  ]
+ }
+}

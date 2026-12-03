@@ -1,0 +1,193 @@
+{
+ "label": "initial-labwc",
+ "at": "2026-12-03T06:26:25.688Z",
+ "commit": "d9da653",
+ "scale": 1,
+ "elapsedS": 53,
+ "counts": {
+  "PASS": 7,
+  "FAIL": 0,
+  "BLOCKED": 1,
+  "UNTESTED": 0
+ },
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "perf": {
+  "startMs": [],
+  "openFirstMs": [
+   59,
+   97
+  ],
+  "openAgainMs": [
+   63,
+   11,
+   20,
+   8,
+   11,
+   10,
+   11,
+   11,
+   10,
+   12,
+   9,
+   10,
+   8,
+   10,
+   11,
+   11,
+   11,
+   12,
+   12,
+   12,
+   10,
+   11,
+   18,
+   9,
+   10
+  ],
+  "switchMs": [
+   15
+  ],
+  "linkMs": [],
+  "sendMs": [
+   791,
+   793
+  ],
+  "dashboardMs": [],
+  "idle": {},
+  "soak": {},
+  "startStats": {
+   "n": 0
+  },
+  "openFirst": {
+   "n": 2,
+   "median": 78,
+   "p95": 95,
+   "min": 59,
+   "max": 97
+  },
+  "openAgain": {
+   "n": 25,
+   "median": 11,
+   "p95": 20,
+   "min": 8,
+   "max": 63
+  },
+  "switch": {
+   "n": 1,
+   "median": 15,
+   "p95": 15,
+   "min": 15,
+   "max": 15
+  },
+  "link": {
+   "n": 0
+  },
+  "send": {
+   "n": 2,
+   "median": 792,
+   "p95": 793,
+   "min": 791,
+   "max": 793
+  },
+  "dashboard": {
+   "n": 0
+  }
+ },
+ "modelRequests": 0,
+ "results": [
+  {
+   "id": "L1",
+   "area": "Login and session",
+   "title": "A wrong password is refused and nothing private is shown",
+   "status": "PASS",
+   "detail": {},
+   "atS": 2,
+   "seconds": 4.9
+  },
+  {
+   "id": "L2",
+   "area": "Login and session",
+   "title": "Login as tester through the normal login page; identity and first sync",
+   "status": "PASS",
+   "detail": {
+    "loginToSyncMs": 892,
+    "dms": 10,
+    "channels": 10
+   },
+   "atS": 7,
+   "seconds": 0.9
+  },
+  {
+   "id": "W1",
+   "area": "Window lifecycle",
+   "title": "All six navigation paths; one native window per view",
+   "status": "PASS",
+   "detail": {
+    "paths": 6
+   },
+   "atS": 8,
+   "seconds": 3.3
+  },
+  {
+   "id": "W2",
+   "area": "Window lifecycle",
+   "title": "Opening the same view at the same moment from two windows creates one window",
+   "status": "PASS",
+   "detail": {},
+   "atS": 11,
+   "seconds": 5.3
+  },
+  {
+   "id": "W3",
+   "area": "Window lifecycle",
+   "title": "The opened window takes focus",
+   "status": "BLOCKED",
+   "detail": "the headless compositor gives no window keyboard focus, so focus cannot be observed here",
+   "atS": 16,
+   "seconds": 0.8
+  },
+  {
+   "id": "S1",
+   "area": "Login and session",
+   "title": "Both list windows share the session (no second login) and show tester",
+   "status": "PASS",
+   "detail": {},
+   "atS": 17,
+   "seconds": 0
+  },
+  {
+   "id": "M1",
+   "area": "Messaging and consistency",
+   "title": "Channel post, DM and thread reply reach the server once, checked from the recipients",
+   "status": "PASS",
+   "detail": {
+    "channel": "q3twq46m9irifn8bft3jmpj6fh",
+    "dm": "wcc4yoogn7gz9nzcenfockrsuc",
+    "reply": "zydecbsatpdjtkzfbpwgq3swse"
+   },
+   "atS": 17,
+   "seconds": 3
+  },
+  {
+   "id": "M2",
+   "area": "Messaging and consistency",
+   "title": "An incoming message appears in the open conversation and as unread in the list",
+   "status": "PASS",
+   "detail": {
+    "top": "bob"
+   },
+   "atS": 20,
+   "seconds": 0.7
+  }
+ ]
+}
