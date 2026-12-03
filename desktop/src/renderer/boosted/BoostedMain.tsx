@@ -30,6 +30,14 @@ function SourceLinks({sources}: {sources: SourceRef[]}) {
     );
 }
 
+// Red for unhappy, grey around neutral, green for happy.
+function moodColor(score: number): string {
+    if (score <= -20) {
+        return score <= -60 ? '#c0392b' : '#e67e22';
+    }
+    return score >= 20 ? '#2e9d6a' : '#8a8f99';
+}
+
 function Dashboard({state}: {state: BoostedState}) {
     const {analysis} = state;
     const open = state.actions.filter((a) => a.status === 'open');
@@ -114,6 +122,36 @@ function Dashboard({state}: {state: BoostedState}) {
                     <h2>{`Key topics (${state.topics.length})`}</h2>
                     {state.topics.length === 0 && <p className='boosted-empty'>{'No topics yet.'}</p>}
                     <ul id='boosted-topics'>{state.topics.map(renderTopic)}</ul>
+                </section>
+                <section>
+                    <h2>{`Direct message sentiment (${state.sentiments.length})`}</h2>
+                    {state.sentiments.length === 0 && <p className='boosted-empty'>{'No direct conversation has been read for sentiment yet. It needs a model assigned to sentiment that may receive direct messages.'}</p>}
+                    <ul id='boosted-sentiments'>
+                        {state.sentiments.map((entry) => (
+                            <li
+                                key={entry.channelId}
+                                className='boosted-item boosted-sentiment'
+                                data-channel-id={entry.channelId}
+                                data-score={entry.score}
+                            >
+                                <div className='boosted-item__title'>
+                                    <span
+                                        className='boosted-mood'
+                                        style={{background: moodColor(entry.score)}}
+                                        title={`Score ${entry.score} (from -100 very unhappy to 100 very happy)`}
+                                    >
+                                        {entry.score > 0 ? `+${entry.score}` : entry.score}
+                                    </span>
+                                    {entry.name}
+                                    {entry.label && <span className='boosted-mood__label'>{entry.label}</span>}
+                                </div>
+                                {entry.reason && <div className='boosted-item__text'>{entry.reason}</div>}
+                                <div className='boosted-item__meta'>
+                                    <SourceLinks sources={entry.sources}/>
+                                </div>
+                            </li>
+                        ))}
+                    </ul>
                 </section>
             </div>
         </div>

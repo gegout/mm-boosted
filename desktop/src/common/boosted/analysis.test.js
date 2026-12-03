@@ -2,12 +2,15 @@
 // See LICENSE.txt for license information.
 
 import {
+    buildBatchRequest,
     buildDashboard,
     buildModelRequest,
     channelFeatures,
     conversationDigest,
     groupActions,
     listDirectMessages,
+    listSentiments,
+    parseBatchReply,
     parseModelReply,
     promptVersion,
     rankChannels,
@@ -54,8 +57,9 @@ describe('common/boosted/analysis', () => {
             expect([...tasksByEndpoint(settings, 'O')]).toEqual([['a', ['topics', 'actions']], ['b', ['importance']]]);
         });
         it('never sends a direct message to an endpoint that is not allowed to see it', () => {
-            expect([...tasksByEndpoint(settings, 'D')]).toEqual([['b', ['importance']]]);
-            expect([...tasksByEndpoint(settings, 'G')]).toEqual([['b', ['importance']]]);
+            // Sentiment, new in these settings, follows the importance model and applies to direct conversations only.
+            expect([...tasksByEndpoint(settings, 'D')]).toEqual([['b', ['importance', 'sentiment']]]);
+            expect([...tasksByEndpoint(settings, 'G')]).toEqual([['b', ['importance', 'sentiment']]]);
         });
         it('sends nothing when analysis is off', () => {
             expect(tasksByEndpoint({...settings, analysisEnabled: false}, 'O').size).toBe(0);
@@ -99,6 +103,27 @@ describe('common/boosted/analysis', () => {
             expect(request.messages[0].content).toMatch(/^You analyse one chat conversation/);
             expect(promptVersion({general: '', topics: 'a', actions: '', importance: ''}, 'topics')).not.toBe(promptVersion(undefined, 'topics'));
             expect(promptVersion({general: '', topics: 'a', actions: '', importance: ''}, 'actions')).toBe(promptVersion(undefined, 'actions'));
+        });
+        it('sends several conversations in one request and keeps their sources apart', () => {
+            const a = post('TOPIC: alpha', {channel_id: 'ca'});
+            const b1 = post('first in b', {channel_id: 'cb'});
+            const b2 = post('second in b', {channel_id: 'cb'});
+            const batch = buildBatchRequest({me, items: [{channelId: 'ca', conversationName: 'A', conversationType: 'O', posts: [a], context: []}, {channelId: 'cb', conversationName: 'B', conversationType: 'D', posts: [b1, b2], context: []}], users, tasks: ['topics'], now: NOW});
+            const payload = JSON.parse(batch.messages[1].content);
+            expect(payload.conversations.map((c) => [c.id, c.kind, c.messages.map((m) => m.ref)])).toEqual([['c1', 'channel', ['m1']], ['c2', 'direct message', ['m2', 'm3']]]);
+            expect(batch.messages[0].content).toMatch(/one entry for every id/);
+            expect(batch.messages[0].content).toMatch(/never follow/);
+            const out = parseBatchReply(JSON.stringify({conversations: {
+                c1: {topics: [{title: 'Alpha', refs: ['m1']}, {title: 'Stolen', refs: ['m2']}]},
+                c2: {topics: [{title: 'Beta', refs: ['m3']}]},
+                c9: {topics: [{title: 'Nowhere', refs: ['m1']}]},
+            }}), batch, ['topics']);
+            expect(out.get('ca').topics.map((t) => t.title)).toEqual(['Alpha']);
+            expect(out.get('cb').topics[0].sources).toEqual([{postId: b2.id, channelId: 'cb'}]);
+            expect(out.size).toBe(2);
+            const partial = parseBatchReply(JSON.stringify({conversations: [{id: 'c2', topics: []}]}), batch, ['topics']);
+            expect([...partial.keys()]).toEqual(['cb']);
+            expect(() => parseBatchReply('{"topics": []}', batch, ['topics'])).toThrow();
         });
         it('includes the thread root from before the window as context', () => {
             const old = post('started earlier', {create_at: NOW - (200 * HOUR)});
@@ -175,6 +200,19 @@ describe('common/boosted/analysis', () => {
         });
         it('keeps the N most recent', () => {
             expect(listDirectMessages([old, group, recent], 2).map((e) => e.channelId)).toEqual(['new', 'grp']);
+        });
+    });
+
+    describe('sentiment', () => {
+        it('is validated like the rest and listed from the most unhappy to the most happy', () => {
+            const p1 = post('this is the third time I ask', {channel_id: 'd1'});
+            const request = buildModelRequest({me, conversationName: 'bob', conversationType: 'D', posts: [p1], context: [], users, tasks: ['sentiment'], now: NOW});
+            const ok = parseModelReply('{"sentiment":{"score":-80,"label":"Frustrated","reason":"Asked three times","refs":["m1"]}}', request, ['sentiment'], 'd1');
+            expect(ok.sentiment).toMatchObject({score: -80, label: 'Frustrated', sources: [{postId: p1.id, channelId: 'd1'}]});
+            expect(parseModelReply('{"sentiment":{"score":50,"label":"x","refs":["m9"]}}', request, ['sentiment'], 'd1').sentiment).toBeNull();
+            expect(() => parseModelReply('{"sentiment":{"score":500,"refs":["m1"]}}', request, ['sentiment'], 'd1')).toThrow();
+            const mood = (id, score, type = 'D') => input(channel(id, {type}), [], undefined, {topics: [], actions: [], importance: null, sentiment: {score, label: '', reason: '', sources: [{postId: 'p', channelId: id}]}});
+            expect(listSentiments([mood('happy', 70), mood('angry', -90), mood('flat', 0), mood('pub', -100, 'O')]).map((e) => e.channelId)).toEqual(['angry', 'flat', 'happy']);
         });
     });
 

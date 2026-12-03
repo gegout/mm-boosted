@@ -12,6 +12,7 @@ const TASK_LABELS: Record<AnalysisTask, string> = {
     topics: 'Topic extraction',
     actions: 'Action extraction',
     importance: 'Importance scoring',
+    sentiment: 'Sentiment of direct messages',
 };
 
 const PROMPT_LABELS: Record<keyof Prompts, string> = {
@@ -19,6 +20,7 @@ const PROMPT_LABELS: Record<keyof Prompts, string> = {
     topics: 'Topics: what to extract',
     actions: 'Actions: what to extract',
     importance: 'Importance: how to score',
+    sentiment: 'Sentiment: how to read the mood',
 };
 
 type Note = {kind: 'ok' | 'error'; text: string};
@@ -146,6 +148,8 @@ export default function BoostedSettingsPanel({settings}: {settings: SettingsView
             </label>
             <small>{'Off by default. When on, message text is sent to the endpoints you configure, limited to what you allow for each one. Without it, lists are ordered by mentions, unread activity and recency only.'}</small>
             {number('boosted-setting-window', 'Analysis window (hours)', 'Only messages newer than this are analysed and ranked.', draft.analysisWindowHours, 1, 720, (analysisWindowHours) => change({analysisWindowHours}))}
+
+            {number('boosted-setting-batch-size', 'Conversations per model request', 'Several conversations are sent together to make fewer calls. 1 sends each one separately. A request never holds more than 200 messages.', draft.batchSize, 1, 20, (batchSize) => change({batchSize}))}
 
             <h2>{'Model endpoints'}</h2>
             <small>{'Any service with an OpenAI-compatible chat completions API. Credentials are stored outside this window and are never shown again.'}</small>

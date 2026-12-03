@@ -10,12 +10,16 @@ import Joi from 'joi';
 
 import {
     buildDashboard,
-    buildModelRequest,
+    buildBatchRequest,
     conversationDigest,
     displayName,
     isDirect,
     listDirectMessages,
-    parseModelReply,
+    listSentiments,
+    parseBatchReply,
+    MAX_BATCH_MESSAGES,
+    MAX_MESSAGES_PER_REQUEST,
+    type BatchItem,
     promptVersion,
     rankChannels,
     tasksByEndpoint,
@@ -42,7 +46,7 @@ import type {
 import {Logger} from 'common/log';
 
 import {isMattermostId, MMClient, MMError} from './mmClient';
-import {complete, testEndpoint} from './modelClient';
+import {complete, MODEL_TIMEOUT_MS, testEndpoint} from './modelClient';
 import settingsStore from './settingsStore';
 
 const log = new Logger('BoostedService');
@@ -64,6 +68,7 @@ type CachedAnalysis = {
 };
 
 type Job = {key: string; channelId: string; endpoint: ModelEndpoint; tasks: AnalysisTask[]; digest: string};
+type Batch = {endpoint: ModelEndpoint; tasks: AnalysisTask[]; jobs: Job[]};
 
 const statusSchema = Joi.object({
     status: Joi.string().valid('online', 'away', 'dnd', 'offline'),
@@ -112,7 +117,7 @@ export class BoostedService extends EventEmitter {
     private syncedAt: number | null = null;
 
     private analyses = new Map<string, CachedAnalysis>();
-    private queue: Job[] = [];
+    private queue: Batch[] = [];
     private inFlight = new Set<string>();
     private failed = new Map<string, number>(); // job key -> time of failure
     private pausedUntil = new Map<string, number>(); // endpoint id -> do not call before
@@ -513,7 +518,7 @@ export class BoostedService extends EventEmitter {
             filter((c) => c.posts.length > 0).
             sort((a, b) => b.channel.last_post_at - a.channel.last_post_at).
             slice(0, MAX_ANALYSED_CONVERSATIONS);
-        const queue: Job[] = [];
+        const jobs: Array<Job & {size: number}> = [];
         const now = Date.now();
         for (const {channel, posts} of candidates) {
             const digest = conversationDigest(posts);
@@ -533,86 +538,116 @@ export class BoostedService extends EventEmitter {
                 if (this.inFlight.has(key) || (failedAt && now - failedAt < FAILURE_RETRY_MS)) {
                     continue;
                 }
-                queue.push({key, channelId: channel.id, endpoint, tasks: needed, digest});
+                jobs.push({key, channelId: channel.id, endpoint, tasks: needed, digest, size: Math.min(posts.length, MAX_MESSAGES_PER_REQUEST)});
             }
         }
-        this.queue = queue;
+
+        // Conversations that need the same tasks from the same model travel together, up to
+        // the batch size the user chose and a bound on the number of messages per request.
+        const batches: Batch[] = [];
+        const open = new Map<string, Batch & {size: number}>();
+        for (const job of jobs) {
+            const group = `${job.endpoint.id}:${job.endpoint.model}:${job.tasks.join('+')}`;
+            let batch = open.get(group);
+            if (!batch || batch.jobs.length >= settings.batchSize || batch.size + job.size > MAX_BATCH_MESSAGES) {
+                batch = {endpoint: job.endpoint, tasks: job.tasks, jobs: [], size: 0};
+                open.set(group, batch);
+                batches.push(batch);
+            }
+            batch.jobs.push(job);
+            batch.size += job.size;
+        }
+        this.queue = batches;
         this.pump();
     };
 
+    private activeRequests = 0;
+
     private pump = () => {
-        while (this.inFlight.size < MODEL_CONCURRENCY && this.queue.length) {
-            const job = this.queue.shift()!;
-            if (this.inFlight.has(job.key)) {
+        while (this.activeRequests < MODEL_CONCURRENCY && this.queue.length) {
+            const batch = this.queue.shift()!;
+            batch.jobs = batch.jobs.filter((job) => !this.inFlight.has(job.key));
+            if (!batch.jobs.length) {
                 continue;
             }
-            this.inFlight.add(job.key);
-            this.runJob(job).finally(() => {
-                this.inFlight.delete(job.key);
+            batch.jobs.forEach((job) => this.inFlight.add(job.key));
+            this.activeRequests++;
+            this.runBatch(batch).finally(() => {
+                batch.jobs.forEach((job) => this.inFlight.delete(job.key));
+                this.activeRequests--;
                 this.emitState();
                 this.pump();
             });
         }
     };
 
-    private runJob = async (job: Job) => {
-        const channel = this.channels.get(job.channelId);
-        if (!channel || !this.me) {
+    private runBatch = async (batch: Batch) => {
+        if (!this.me) {
             return;
         }
-        const posts = this.conversationPosts(job.channelId);
-        if (conversationDigest(posts) !== job.digest) {
-            return; // changed while queued: the next sync plans it again
-        }
-
-        // Checked again at the last moment: the user may have withdrawn the permission.
-        const allowed = tasksByEndpoint(settingsStore.get(), channel.type).get(job.endpoint.id) ?? [];
-        const tasks = job.tasks.filter((t) => allowed.includes(t));
-        if (!tasks.length) {
-            return;
-        }
-        const prompts = settingsStore.get().prompts;
+        const settings = settingsStore.get();
+        const prompts = settings.prompts;
         const windowStart = this.windowStart();
-        const context = [...(this.posts.get(job.channelId)?.values() ?? [])].filter((p) => p.create_at < windowStart && !p.delete_at);
-        const request = buildModelRequest({
-            me: this.me,
-            conversationName: this.conversationName(channel),
-            conversationType: channel.type,
-            posts,
-            context,
-            users: this.users,
-            tasks,
-            prompts,
-            now: Date.now(),
-        });
+        const items: BatchItem[] = [];
+        const sent: Job[] = [];
+        for (const job of batch.jobs) {
+            const channel = this.channels.get(job.channelId);
+            const posts = this.conversationPosts(job.channelId);
+
+            // Changed while queued: the next sync plans it again. And checked at the last
+            // moment: the user may have withdrawn the permission.
+            const allowed = channel ? tasksByEndpoint(settings, channel.type).get(batch.endpoint.id) ?? [] : [];
+            if (!channel || conversationDigest(posts) !== job.digest || !batch.tasks.every((t) => allowed.includes(t))) {
+                continue;
+            }
+            const context = [...(this.posts.get(job.channelId)?.values() ?? [])].filter((p) => p.create_at < windowStart && !p.delete_at);
+            items.push({channelId: job.channelId, conversationName: this.conversationName(channel), conversationType: channel.type, posts, context});
+            sent.push(job);
+        }
+        if (!items.length) {
+            return;
+        }
+        const request = buildBatchRequest({me: this.me, items, users: this.users, tasks: batch.tasks, prompts, now: Date.now()});
         try {
             this.modelRequests++;
-            const reply = await complete(job.endpoint, settingsStore.getKey(job.endpoint.id), request.messages);
-            const parsed = parseModelReply(reply, request, tasks, job.channelId);
-            const cached = this.analyses.get(job.channelId) ?? {value: {topics: [], actions: [], importance: null}, tasks: {}};
-            for (const task of tasks) {
-                cached.tasks[task] = {digest: job.digest, by: `${job.endpoint.id}:${job.endpoint.model}:${promptVersion(prompts, task)}`, at: Date.now()};
-                if (task === 'topics') {
-                    cached.value.topics = parsed.topics;
-                } else if (task === 'actions') {
-                    cached.value.actions = parsed.actions;
-                } else {
-                    cached.value.importance = parsed.importance;
+            const timeout = Math.min(MODEL_TIMEOUT_MS + ((items.length - 1) * 20 * 1000), 3 * MODEL_TIMEOUT_MS);
+            const reply = await complete(batch.endpoint, settingsStore.getKey(batch.endpoint.id), request.messages, timeout);
+            const results = parseBatchReply(reply, request, batch.tasks);
+            for (const job of sent) {
+                const parsed = results.get(job.channelId);
+                if (!parsed) {
+                    this.failed.set(job.key, Date.now()); // left out of the reply: asked again later
+                    continue;
                 }
+                const cached = this.analyses.get(job.channelId) ?? {value: {topics: [], actions: [], importance: null}, tasks: {}};
+                for (const task of batch.tasks) {
+                    cached.tasks[task] = {digest: job.digest, by: `${batch.endpoint.id}:${batch.endpoint.model}:${promptVersion(prompts, task)}`, at: Date.now()};
+                    if (task === 'sentiment') {
+                        cached.value.sentiment = parsed.sentiment ?? null;
+                    } else if (task === 'topics') {
+                        cached.value.topics = parsed.topics;
+                    } else if (task === 'actions') {
+                        cached.value.actions = parsed.actions;
+                    } else {
+                        cached.value.importance = parsed.importance;
+                    }
+                }
+                this.analyses.set(job.channelId, cached);
+                this.failed.delete(job.key);
             }
-            this.analyses.set(job.channelId, cached);
-            this.failed.delete(job.key);
-            this.lastSuccessAt = Date.now();
-            this.lastError = null;
-            this.saveCacheSoon();
+            if (results.size) {
+                this.lastSuccessAt = Date.now();
+                this.lastError = null;
+                this.saveCacheSoon();
+            }
         } catch (error) {
             // One failure pauses the endpoint: an unreachable model is asked once a minute,
             // not once per conversation.
-            this.failed.set(job.key, Date.now());
-            this.pausedUntil.set(job.endpoint.id, Date.now() + ENDPOINT_PAUSE_MS);
-            this.queue = this.queue.filter((queued) => queued.endpoint.id !== job.endpoint.id);
+            sent.forEach((job) => this.failed.set(job.key, Date.now()));
+            this.pausedUntil.set(batch.endpoint.id, Date.now() + ENDPOINT_PAUSE_MS);
+            this.queue = this.queue.filter((queued) => queued.endpoint.id !== batch.endpoint.id);
             this.lastError = (error as Error).message;
-            log.warn('analysis request failed', {endpoint: job.endpoint.id, reason: this.lastError});
+            log.warn('analysis request failed', {endpoint: batch.endpoint.id, reason: this.lastError});
         }
     };
 
@@ -626,7 +661,13 @@ export class BoostedService extends EventEmitter {
         const topics = cached.value.topics.map((t) => ({...t, sources: alive(t.sources)})).filter((t) => t.sources.length);
         const actions = cached.value.actions.map((a) => ({...a, sources: alive(a.sources)})).filter((a) => a.sources.length);
         const sources = cached.value.importance ? alive(cached.value.importance.sources) : [];
-        return {topics, actions, importance: sources.length ? {...cached.value.importance!, sources} : null};
+        const moodSources = cached.value.sentiment ? alive(cached.value.sentiment.sources) : [];
+        return {
+            topics,
+            actions,
+            importance: sources.length ? {...cached.value.importance!, sources} : null,
+            sentiment: moodSources.length ? {...cached.value.sentiment!, sources: moodSources} : null,
+        };
     };
 
     // ---- cache on disk ------------------------------------------------------
@@ -681,12 +722,13 @@ export class BoostedService extends EventEmitter {
             favorites: {dms: [], channels: []},
             topics: [],
             actions: [],
+            sentiments: [],
             analysis: {
                 enabled: settings.analysisEnabled,
                 state: 'off',
                 lastSuccessAt: this.lastSuccessAt,
                 lastError: this.lastError,
-                pending: this.queue.length + this.inFlight.size,
+                pending: this.queue.reduce((n, batch) => n + batch.jobs.length, 0) + this.inFlight.size,
                 blocked: null,
             },
             selected: {...this.selected},
@@ -729,6 +771,7 @@ export class BoostedService extends EventEmitter {
         base.dms = allDms.filter((e) => !favDms.has(e.channelId) && e.lastPostAt > 0).slice(0, settings.dmCount);
         base.channels = allChannels.filter((e) => !favChannels.has(e.channelId)).slice(0, settings.channelCount);
         const dashboard = buildDashboard(inputs, (postId) => this.posts.get(this.postChannel.get(postId) ?? '')?.get(postId)?.create_at ?? 0, this.me, {topics: settings.topicCount, actions: settings.actionCount});
+        base.sentiments = listSentiments(inputs);
         base.topics = dashboard.topics;
         base.actions = dashboard.actions;
         return base;

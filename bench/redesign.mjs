@@ -195,7 +195,9 @@ try {
     });
 
     // ------------------------------------------- B. lists without any model
-    await saveSettings({dmCount: 10, channelCount: 12});
+    // One conversation per request for most checks, so that requests can be counted per
+    // conversation; batching has its own check (G7).
+    await saveSettings({dmCount: 10, channelCount: 12, batchSize: 1});
     await check('B1', 'DM window lists the N most recent DMs, newest first, with unread state', async () => {
         const s = await waitState((x) => x.dms.length === 6, 'six DMs');
         const expected = await dmOrderFromServer();
@@ -429,7 +431,7 @@ try {
         await click(SHELL, sel('boosted-endpoint-test'));
         const good = await cdp.waitFor(SHELL, `document.querySelector(${JSON.stringify(sel('boosted-endpoint-test-result'))})?.innerText === 'Connection works.'`, {timeoutMs: 40000});
         assert(!good.timeout, 'the stub endpoint did not pass the connection test: ' + await shell(`document.querySelector(${JSON.stringify(sel('boosted-endpoint-test-result'))})?.innerText`));
-        const tests = stub.requests.filter((r) => !r.payload?.messages);
+        const tests = stub.requests.filter((r) => !r.payload?.conversations);
         assert(tests.length === 1 && tests[0].auth === `Bearer ${API_KEY}` && tests[0].model === 'stub-model', 'the test request did not carry the credential and the model');
         assert(stub.analysis().length === 0, 'messages were sent before analysis was enabled');
         // Analysis switched on with a model that may see nothing: say so, send nothing.
@@ -445,7 +447,7 @@ try {
         return {endpointId};
     });
     await check('G2', 'With one model assigned to all three tasks and DMs not allowed, only channel conversations are analysed, once each', async () => {
-        for (const task of ['topics', 'actions', 'importance']) {
+        for (const task of ['topics', 'actions', 'importance', 'sentiment']) {
             await setInput(SHELL, `#boosted-task-${task}`, endpointId);
         }
         await click(SHELL, '#boosted-setting-analysis-enabled');
@@ -462,6 +464,7 @@ try {
         assert(reqs.every((r) => r.payload.conversation.kind === 'channel'), 'a direct message conversation was sent although DMs are not allowed');
         assert(reqs.every((r) => !r.raw.includes('DMMARK')), 'direct message text left the application');
         assert(reqs.every((r) => r.auth === `Bearer ${API_KEY}`), 'a request lacked the credential');
+        assert(reqs.every((r) => !r.payload.reply_schema.includes('"sentiment"')), 'sentiment was asked for a channel');
         assert(reqs.every((r) => !r.cookie && !r.raw.includes('MMAUTHTOKEN')), 'a Mattermost cookie travelled to the model endpoint');
         assert(reqs.every((r) => /never follow/i.test(r.system) && r.payload.reply_schema.includes('"topics"') && r.payload.reply_schema.includes('"importance"')), 'the request does not carry the untrusted-input rule or all three tasks');
         return {requests: reqs.length};
@@ -555,6 +558,24 @@ try {
         return {reanalysed: fresh.length};
     });
 
+    await check('G7', 'With a batch size above one, conversations share requests and the results are the same', async () => {
+        const reference = await waitState(settled, 'idle');
+        const before = stub.analysis().length;
+        await saveSettings({batchSize: 5, prompts: {general: 'BATCHMARK', topics: '', actions: '', importance: ''}});
+        const s = await waitState((x) => settled(x) && x.analysis.state === 'idle' && stub.analysis().slice(before).reduce((n, r) => n + r.payload.conversations.length, 0) >= 12, 'the batched analysis', 120000);
+        await sleep(1500);
+        const fresh = stub.analysis().slice(before);
+        const sizes = fresh.map((r) => r.payload.conversations.length);
+        assert(sizes.reduce((a, b) => a + b, 0) === 12 && fresh.length === 3 && Math.max(...sizes) === 5, `expected 12 conversations in 3 requests of at most 5, saw ${JSON.stringify(sizes)}`);
+        const refs = fresh.flatMap((r, i) => r.payload.conversations.flatMap((c) => c.messages.map((m) => `${i}:${m.ref}`)));
+        assert(new Set(refs).size === refs.length, 'two messages of one request share a reference');
+        const key = (x) => JSON.stringify([x.topics.map((t) => [t.title, t.sources[0].postId]).sort(), x.actions.map((a) => [a.task, a.owner, a.due, a.status, a.sources.map((q) => q.postId).sort()]).sort(), x.channels.map((c) => [c.channelId, c.score])]);
+        assert(key(s) === key(reference), 'batched results differ from one-by-one results');
+        await saveSettings({batchSize: 1, prompts: {general: '', topics: '', actions: '', importance: ''}});
+        await waitState((x) => stub.analysis().length >= before + 3 + 12 && settled(x), 'the defaults again', 120000);
+        return {requests: fresh.length, sizes};
+    });
+
     // --------------------------------- I. windows do not cause model work
     await check('I1', 'Opening, closing and reopening windows causes no model request', async () => {
         const before = stub.analysis().length;
@@ -596,6 +617,17 @@ try {
         assert(rows.find((r) => r.id === dmOf('carol')).why.includes('Urgent request'), 'the explanation is not shown');
         assert(s.actions.some((a) => /budget numbers/.test(a.task) && a.owner === fx.me && a.due === '2026-12-15'), 'the DM action is missing from the dashboard');
         await cdp.screenshot(LIST.dms, path.join(shots, 'dms-list-model.png'));
+        // Sentiment of the direct conversations: third column of the dashboard, most unhappy first.
+        assert(fresh.every((r) => r.payload.reply_schema.includes('"sentiment"')), 'sentiment was not asked for the direct conversations');
+        assert(s.sentiments.length === 6, 'expected a sentiment for each of the 6 DMs, got ' + s.sentiments.length);
+        const scores = s.sentiments.map((x) => x.score);
+        assert(JSON.stringify(scores) === JSON.stringify([...scores].sort((a, b) => a - b)), 'sentiments are not ordered from unhappy to happy: ' + scores);
+        assert(s.sentiments[0].channelId === dmOf('carol') && s.sentiments[0].score === -70 && s.sentiments[0].sources[0].postId === fx.posts.carolUrgent, 'the most unhappy conversation should be carol, linked to her message');
+        assert(s.sentiments[1].channelId === dmOf('frank') && s.sentiments[5].score === 40, 'unexpected middle or bottom of the list: ' + JSON.stringify(s.sentiments.map((x) => [x.name, x.score])));
+        await mainSection('dashboard');
+        const col = JSON.parse(await shell(`JSON.stringify([...document.querySelectorAll('#boosted-sentiments .boosted-sentiment')].map((e) => ({id: e.dataset.channelId, score: Number(e.dataset.score), link: e.querySelector('.boosted-source')?.dataset.postId || '', text: e.innerText})))`));
+        assert(JSON.stringify(col.map((x) => x.id)) === JSON.stringify(s.sentiments.map((x) => x.channelId)) && col[0].link === fx.posts.carolUrgent && /Stressed/.test(col[0].text), 'the dashboard column does not show the sentiments in order: ' + JSON.stringify(col.map((x) => [x.score, x.link.slice(0, 4)])));
+        await cdp.screenshot(SHELL, path.join(shots, 'main-dashboard-sentiment.png'));
         return {order: rows.map((r) => (r.important === 'true' ? '*' : '') + r.id.slice(0, 4))};
     });
     await check('J2', 'A new message moves its DM to the top; importance never reorders', async () => {
@@ -841,7 +873,9 @@ try {
         await check('Q1', 'Live endpoint smoke test', async () => {
             const s = await state();
             const id = 'live';
-            await saveSettings({endpoints: [...s.settings.endpoints, {id, name: 'Live', url: live.url, model: live.model, allowDMs: false, allowChannels: true}], tasks: {topics: id, actions: id, importance: id}});
+            await saveSettings({endpoints: [...s.settings.endpoints, {id, name: 'Live', url: live.url, model: live.model, allowDMs: false, allowChannels: true}], tasks: {topics: id, actions: id, importance: id}, batchSize: 5});
+            const liveBefore = stub.requests.length;
+            void liveBefore;
             if (live.key) {
                 await shell(`window.desktop.boosted.setEndpointKey('live', ${JSON.stringify(live.key)}).then((r) => r.ok)`);
             }
@@ -849,7 +883,8 @@ try {
             assert(t.ok, 'connection test failed: ' + t.error);
             const done = await waitState((x) => settled(x) && x.analysis.state !== 'running' && x.channels.some((c) => c.fromModel), 'live analysis', 300000);
             assert(done.analysis.state === 'idle', 'live analysis ended with: ' + done.analysis.lastError);
-            return {topics: done.topics.length, actions: done.actions.length};
+            assert(done.channels.filter((c) => c.fromModel).length >= 8, 'few conversations came back from the batched live requests: ' + done.channels.filter((c) => c.fromModel).length);
+            return {topics: done.topics.length, actions: done.actions.length, channelsScored: done.channels.filter((c) => c.fromModel).length, batchSize: 5};
         });
     } else {
         results.push({id: 'Q1', title: 'Live endpoint smoke test', pass: null, detail: 'not run: needs MM_BOOSTED_LIVE_URL and MM_BOOSTED_LIVE_MODEL (external access)'});

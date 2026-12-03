@@ -37,6 +37,17 @@ export async function startStub() {
                 out.importance = {score: 10, reason: 'Routine discussion', refs: [msgs[msgs.length - 1].ref]};
             }
         }
+        if (want.includes('"sentiment"')) {
+            const theirs = msgs.filter((m) => m.author !== me);
+            const last = theirs[theirs.length - 1] || msgs[msgs.length - 1];
+            if (theirs.some((m) => /urgent|outage/i.test(m.text))) {
+                out.sentiment = {score: -70, label: 'Stressed', reason: 'Reports an outage and asks for a call', refs: [theirs.find((m) => /urgent|outage/i.test(m.text)).ref]};
+            } else if (theirs.some((m) => /budget/i.test(m.text))) {
+                out.sentiment = {score: -20, label: 'Waiting', reason: 'Still waiting for numbers', refs: [last.ref]};
+            } else {
+                out.sentiment = {score: 40, label: 'Friendly', reason: 'Casual greeting', refs: [last.ref]};
+            }
+        }
         if (msgs.some((m) => m.text.includes('STUBBAD'))) {
             // Partly invalid on purpose: an ungrounded topic, an unknown owner, an impossible date,
             // markup in a title, a field nobody asked for.
@@ -63,6 +74,12 @@ export async function startStub() {
             try {
                 payload = JSON.parse(user);
             } catch { /* connection test */ }
+            // A request holds one or more conversations. For a single one, expose it the way
+            // the checks read it.
+            if (payload?.conversations?.length === 1) {
+                payload.conversation = payload.conversations[0];
+                payload.messages = payload.conversations[0].messages;
+            }
             stub.requests.push({at: Date.now(), path: req.url, auth: req.headers.authorization || '', cookie: req.headers.cookie || '', model: body.model, system: body.messages?.find((m) => m.role === 'system')?.content || '', payload, raw});
             if (stub.delayMs) {
                 await new Promise((r) => setTimeout(r, stub.delayMs));
@@ -72,14 +89,21 @@ export async function startStub() {
                 res.end('{"error":"stub failure"}');
                 return;
             }
-            const content = payload?.messages ? JSON.stringify(answer(payload)) : '{"ok": true}';
+            let content = '{"ok": true}';
+            if (payload?.conversations) {
+                const conversations = {};
+                for (const c of payload.conversations) {
+                    conversations[c.id] = answer({...payload, conversation: c, messages: c.messages});
+                }
+                content = JSON.stringify({conversations});
+            }
             res.writeHead(200, {'Content-Type': 'application/json'});
             res.end(JSON.stringify({choices: [{message: {role: 'assistant', content}}]}));
         });
     });
     await new Promise((r) => stub.server.listen(0, '127.0.0.1', r));
     stub.url = `http://127.0.0.1:${stub.server.address().port}/v1`;
-    stub.analysis = () => stub.requests.filter((r) => r.payload?.messages);
+    stub.analysis = () => stub.requests.filter((r) => r.payload?.conversations);
     stub.close = () => new Promise((r) => stub.server.close(r));
     return stub;
 }

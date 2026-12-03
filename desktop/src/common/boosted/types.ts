@@ -5,8 +5,8 @@
 // fed by one background service in the main process.
 
 export type BoostedWindowKind = 'main' | 'dms' | 'channels';
-export type AnalysisTask = 'topics' | 'actions' | 'importance';
-export const ANALYSIS_TASKS: AnalysisTask[] = ['topics', 'actions', 'importance'];
+export type AnalysisTask = 'topics' | 'actions' | 'importance' | 'sentiment';
+export const ANALYSIS_TASKS: AnalysisTask[] = ['topics', 'actions', 'importance', 'sentiment'];
 
 export type ModelEndpoint = {
     id: string;
@@ -24,6 +24,7 @@ export type BoostedSettings = {
     actionCount: number; // actions on the dashboard
     analysisEnabled: boolean;
     analysisWindowHours: number;
+    batchSize: number; // conversations sent to a model in one request
     endpoints: ModelEndpoint[];
     tasks: Record<AnalysisTask, string | null>; // task -> endpoint id
 
@@ -40,6 +41,7 @@ export const DEFAULT_PROMPTS: Prompts = {
     general: 'You analyse one chat conversation on behalf of one user.',
     topics: 'The main subjects discussed, at most 5.',
     actions: 'Things someone has to do. Report the same action once, even when several messages mention it, and list all the refs. Mark an action "done" only when a message says it was completed.',
+    sentiment: 'Direct conversations only. The mood of the other person towards the user in their recent messages: -100 very unhappy, 0 neutral, 100 very happy. Give a label of one to three words and the reason.',
     importance: 'How much this conversation needs the user\'s attention now. Direct mentions of the user, explicit requests to the user, deadlines and threads the user takes part in weigh most.',
 };
 
@@ -122,10 +124,21 @@ export type Importance = {
     sources: SourceRef[];
 };
 
+export type Sentiment = {
+    score: number; // -100 (very unhappy) .. 100 (very happy)
+    label: string;
+    reason: string;
+    sources: SourceRef[];
+};
+
+// One direct conversation on the dashboard's sentiment column.
+export type SentimentEntry = Sentiment & {channelId: string; name: string};
+
 export type ConversationAnalysis = {
     topics: Array<Omit<Topic, 'id' | 'conversation' | 'channelId' | 'at'>>;
     actions: Array<Omit<ActionItem, 'id' | 'conversation' | 'at'>>;
     importance: Importance | null;
+    sentiment?: Sentiment | null;
 };
 
 export type ListEntry = {
@@ -166,6 +179,7 @@ export type BoostedState = {
     favorites: {dms: ListEntry[]; channels: ListEntry[]};
     topics: Topic[];
     actions: ActionItem[];
+    sentiments: SentimentEntry[]; // most unhappy first
     analysis: AnalysisStatus;
     selected: {dms: string | null; channels: string | null};
     syncedAt: number | null;
@@ -202,8 +216,9 @@ export const DEFAULT_SETTINGS: BoostedSettings = {
     actionCount: 10,
     analysisEnabled: false,
     analysisWindowHours: 72,
+    batchSize: 5,
     endpoints: [],
-    tasks: {topics: null, actions: null, importance: null},
+    tasks: {topics: null, actions: null, importance: null, sentiment: null},
     favorites: {dms: [], channels: []},
-    prompts: {general: '', topics: '', actions: '', importance: ''},
+    prompts: {general: '', topics: '', actions: '', importance: '', sentiment: ''},
 };
