@@ -18,6 +18,9 @@ import {
     BOOSTED_TEST_ENDPOINT,
     BOOSTED_REFRESH,
     BOOSTED_SHOW_PANEL,
+    BOOSTED_GET_STATUS,
+    BOOSTED_SET_STATUS,
+    BOOSTED_LOGOUT,
     BOOSTED_PANEL_CLOSED,
     GET_LANGUAGE_INFORMATION,
     GET_SESSION_ATTRIBUTES,
@@ -342,6 +345,9 @@ contextBridge.exposeInMainWorld('desktop', {
         setEndpointKey: (endpointId, key) => ipcRenderer.invoke(BOOSTED_SET_ENDPOINT_KEY, endpointId, key),
         testEndpoint: (endpointId) => ipcRenderer.invoke(BOOSTED_TEST_ENDPOINT, endpointId),
         refresh: () => ipcRenderer.invoke(BOOSTED_REFRESH),
+        getStatus: () => ipcRenderer.invoke(BOOSTED_GET_STATUS),
+        setStatus: (change) => ipcRenderer.invoke(BOOSTED_SET_STATUS, change),
+        logout: () => ipcRenderer.invoke(BOOSTED_LOGOUT),
         showPanel: (kind, rect) => ipcRenderer.invoke(BOOSTED_SHOW_PANEL, kind, rect),
         onPanelClosed: (listener) => {
             const handler = () => listener();

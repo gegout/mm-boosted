@@ -5,7 +5,7 @@ import type {ipcRenderer, Rectangle} from 'electron/renderer';
 
 import type {Theme} from '@mattermost/desktop-api';
 
-import type {BoostedSettings, BoostedState, BoostedWindowKind, MMUser, OpenLinkRequest, ProfileInfo, ProfilePatch, Result, SettingsView} from 'common/boosted/types';
+import type {BoostedSettings, BoostedState, BoostedWindowKind, MMUser, OpenLinkRequest, ProfileInfo, ProfilePatch, Result, SettingsView, StatusChange, UserStatus} from 'common/boosted/types';
 
 import type {CombinedConfig, LocalConfiguration, UniqueServer, Server, UniqueView} from './config';
 import type {DownloadedItem, DownloadedItems, DownloadsMenuOpenEventPayload} from './downloads';
@@ -147,7 +147,10 @@ declare global {
                 setEndpointKey: (endpointId: string, key: string) => Promise<Result<SettingsView>>;
                 testEndpoint: (endpointId: string) => Promise<Result<void>>;
                 refresh: () => Promise<Result<void>>;
-                showPanel: (kind: 'account' | 'settings' | null, rect?: {x: number; y: number; width: number; height: number}) => Promise<Result<boolean>>;
+                getStatus: () => Promise<Result<UserStatus>>;
+                setStatus: (change: StatusChange) => Promise<Result<UserStatus>>;
+                logout: () => Promise<Result<boolean>>;
+                showPanel: (kind: 'profile' | 'settings' | null, rect?: {x: number; y: number; width: number; height: number}) => Promise<Result<boolean>>;
                 onPanelClosed: (listener: () => void) => () => void;
             };
 

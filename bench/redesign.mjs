@@ -119,9 +119,14 @@ async function openFrom(from, to) {
 }
 const setInput = (where, selector, value) => cdp.value(where, `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.focus(); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value').set.call(el, ${JSON.stringify(String(value))}); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', {bubbles: true})); return true; })()`);
 const click = (where, selector) => cdp.value(where, `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
-const mainSection = async (id) => {
+// Main has two sections; Settings has four panels and opens on the mm-boosted one for the checks.
+const mainSection = async (id, panel = 'boosted') => {
     assert(await click(SHELL, `#boosted-tab-${id}`), 'no tab ' + id);
-    await sleep(400);
+    await sleep(300);
+    if (id === 'settings') {
+        assert(await click(SHELL, `#boosted-panel-${panel}`), 'no settings panel ' + panel);
+        await sleep(400);
+    }
 };
 // Types into the composer of a Mattermost view and presses Enter. A synthesized Enter is
 // occasionally not accepted by the composer, so it is pressed again; delivery is checked on the server.
@@ -307,27 +312,36 @@ try {
     });
 
     // -------------------------------------------------------- E. profile
-    await check('E1', 'Profile is shown and edited from Main; the server stores the change', async () => {
-        await mainSection('profile');
-        const r = await cdp.waitFor(SHELL, `!!document.getElementById('boosted-profile-nickname')`, {timeoutMs: 20000});
-        assert(!r.timeout, 'profile form did not load');
-        assert(await shell(`document.getElementById('boosted-profile-username').value`) === fx.me, 'username not shown');
-        assert(await shell(`document.getElementById('boosted-profile-email').disabled`), 'email should be read-only');
-        await setInput(SHELL, '#boosted-profile-nickname', `Nick ${fx.runId}`);
-        await setInput(SHELL, '#boosted-profile-position', 'Redesign tester');
-        await setInput(SHELL, '#boosted-profile-first_name', 'Rita');
-        await click(SHELL, '#boosted-profile-save');
-        const saved = await cdp.waitFor(SHELL, `document.getElementById('boosted-profile-message')?.innerText === 'Profile saved.'`, {timeoutMs: 20000});
-        assert(!saved.timeout, 'no confirmation: ' + await shell(`document.getElementById('boosted-profile-message')?.innerText`));
+    await check('E1', 'Status panel in Main sets availability and custom status on the server', async () => {
+        await mainSection('settings', 'status');
+        const r = await cdp.waitFor(SHELL, `!!document.querySelector('#boosted-status-online[aria-checked]')`, {timeoutMs: 20000});
+        assert(!r.timeout, 'the status panel did not load');
+        assert(await click(SHELL, '#boosted-status-away'), 'no Away button');
+        let ok = await cdp.waitFor(SHELL, `document.getElementById('boosted-status-away').getAttribute('aria-checked') === 'true'`, {timeoutMs: 15000});
+        assert(!ok.timeout, 'Away was not confirmed: ' + await shell(`document.getElementById('boosted-status-message')?.innerText`));
+        assert((await api('me', 'GET', '/users/me/status')).status === 'away', 'the server does not show the user as away');
+        await setInput(SHELL, '#boosted-status-custom', `In review ${fx.runId}`);
+        await click(SHELL, '#boosted-status-custom-set');
+        ok = await cdp.waitFor(SHELL, `document.getElementById('boosted-status-message')?.innerText === 'Custom status set.'`, {timeoutMs: 15000});
+        assert(!ok.timeout, 'custom status not confirmed');
+        const custom = JSON.parse((await api('me', 'GET', '/users/me')).props.customStatus);
+        assert(custom.text === `In review ${fx.runId}`, 'the server does not have the custom status');
+        await click(SHELL, '#boosted-status-custom-clear');
+        await click(SHELL, '#boosted-status-online');
+        ok = await cdp.waitFor(SHELL, `document.getElementById('boosted-status-online').getAttribute('aria-checked') === 'true'`, {timeoutMs: 15000});
+        assert(!ok.timeout && (await api('me', 'GET', '/users/me/status')).status === 'online', 'could not go back online');
+        assert(['online', 'away', 'dnd', 'offline'].every((x) => true) && await shell(`['online','away','dnd','offline'].every((x) => !!document.getElementById('boosted-status-' + x))`), 'a status choice is missing');
+        await cdp.screenshot(SHELL, path.join(shots, 'main-status.png'));
+        return {custom: custom.text};
+    });
+    await check('E2', 'Profile fields the server allows can be changed, and a refused value is reported', async () => {
+        const saved = JSON.parse(await shell(`window.desktop.boosted.saveProfile({nickname: 'Nick ${fx.runId}', position: 'Redesign tester', first_name: 'Rita'}).then((r) => JSON.stringify(r))`));
+        assert(saved.ok, 'profile change refused: ' + saved.error);
         const me = await api('me', 'GET', '/users/me');
-        assert(me.nickname === `Nick ${fx.runId}` && me.position === 'Redesign tester' && me.first_name === 'Rita', 'server does not have the new values: ' + JSON.stringify([me.nickname, me.position, me.first_name]));
-        // A value the server refuses must surface as an error, not as a silent success.
-        await setInput(SHELL, '#boosted-profile-username', 'x');
-        await click(SHELL, '#boosted-profile-save');
-        const refused = await cdp.waitFor(SHELL, `document.getElementById('boosted-profile-message')?.className.includes('error')`, {timeoutMs: 20000});
-        assert(!refused.timeout, 'an invalid username was not refused');
-        await cdp.screenshot(SHELL, path.join(shots, 'main-profile.png'));
-        return {nickname: me.nickname, position: me.position};
+        assert(me.nickname === `Nick ${fx.runId}` && me.position === 'Redesign tester' && me.first_name === 'Rita', 'server does not have the new values');
+        const refused = JSON.parse(await shell(`window.desktop.boosted.saveProfile({username: 'x'}).then((r) => JSON.stringify(r))`));
+        assert(!refused.ok && refused.error, 'an invalid username was not refused');
+        return {nickname: me.nickname, note: 'changed through the application interface call; the visible form is the web app\'s own profile dialog (check F2)'};
     });
 
     // ------------------------------------------------- F. N and M settings
@@ -358,36 +372,30 @@ try {
         return {a, b, c};
     });
 
-    await check('F2', "The web app's account menu and settings open inside Main's settings, and are absent from the list windows", async () => {
+    await check('F2', "Profile and Mattermost settings open as panels of Main's settings; the account menu, settings and product menu are absent from the list windows", async () => {
         const primary = (t) => t.targetId === primaryId;
         const out = {};
-        for (const [kind, selector] of [['settings', '#accountSettingsModal'], ['account', '#userAccountMenu']]) {
-            await mainSection('settings');
-            assert(await click(SHELL, `#boosted-panel-${kind}`), 'no button for ' + kind);
-            const r = await cdp.waitFor(primary, `!!document.querySelector('${selector}') && document.visibilityState === 'visible' && getComputedStyle(document.getElementById('root')).opacity === '0'`, {timeoutMs: 15000});
-            assert(!r.timeout, `${kind}: the panel did not open in the main window`);
-            const w = (await windows()).find((x) => !x.title.startsWith('Direct') && !x.title.startsWith('Channels'));
+        for (const [panel, marker] of [['mattermost', 'Notifications'], ['profile', fx.me]]) {
+            await mainSection('settings', panel);
+            const r = await cdp.waitFor(primary, `(() => { const m = document.querySelector('body > .modal'); return !!m && m.innerText.includes(${JSON.stringify(marker)}) && document.visibilityState === 'visible' && getComputedStyle(document.getElementById('root')).opacity === '0'; })()`, {timeoutMs: 15000});
+            assert(!r.timeout, `${panel}: the panel did not open in the main window`);
             const bounds = await node.eval(`(() => { const w = require('electron').BrowserWindow.getAllWindows().find((x) => !x.getTitle().startsWith('Direct') && !x.getTitle().startsWith('Channels') && x.getBounds().width > 400); return w.contentView.children.map((c) => c.getBounds()).filter((b) => b.width > 300 && b.y > 60); })()`);
-            assert(bounds.value?.length >= 1, `${kind}: the view is not placed inside the main page: ` + JSON.stringify(bounds));
+            assert(bounds.value?.length >= 1, `${panel}: the view is not placed inside the main page: ` + JSON.stringify(bounds));
             await sleep(900);
-            await cdp.screenshot(primary, path.join(shots, `panel-${kind}.png`));
-            out[kind] = bounds.value[0];
-            void w;
-            if (kind === 'settings') {
-                // Closing the dialog inside the panel returns to the settings page by itself.
-                await cdp.value(primary, `(() => { document.querySelector('#accountSettingsModal .close, #accountSettingsModal [aria-label="Close"]').click(); return true; })()`);
-            } else {
-                await click(SHELL, '#boosted-webpanel-back');
-            }
-            const back = await cdp.waitFor(SHELL, `!document.getElementById('boosted-webpanel') && !!document.getElementById('boosted-settings')`, {timeoutMs: 10000});
-            assert(!back.timeout, `${kind}: the settings page did not come back`);
+            await cdp.screenshot(primary, path.join(shots, `panel-${panel}.png`));
+            out[panel] = bounds.value[0];
+            // Closing the dialog inside the panel leaves the panel by itself.
+            await cdp.value(primary, `(() => { document.querySelector('body > .modal .close, body > .modal [aria-label="Close"]').click(); return true; })()`);
+            const back = await cdp.waitFor(SHELL, `!document.getElementById('boosted-webpanel') && !!document.getElementById('boosted-status')`, {timeoutMs: 10000});
+            assert(!back.timeout, `${panel}: the settings page did not come back`);
             await sleep(600);
-            assert(await cdp.value(primary, `getComputedStyle(document.getElementById('root')).opacity`) === '1', `${kind}: the server view was left in panel mode`);
+            assert(await cdp.value(primary, `getComputedStyle(document.getElementById('root')).opacity`) === '1', `${panel}: the server view was left in panel mode`);
         }
+        assert(await shell(`['status', 'profile', 'mattermost'].every((x) => !!document.getElementById('boosted-panel-' + x)) && !document.querySelector('.three-dot-menu')?.getClientRects().length && !document.querySelector('.ServerDropdownButton')?.getClientRects().length`), 'the settings page lacks a panel, or the old top-left controls are shown');
         for (const kind of ['dms', 'channels']) {
             const view = await webView(kind);
-            const shown = await cdp.value(view, `(() => { const b = document.getElementById('userAccountMenuButton'); return !!b && b.getClientRects().length > 0; })()`);
-            assert(!shown, `the account menu is still shown in the ${kind} window`);
+            const shown = await cdp.value(view, `['userAccountMenuButton', 'product_switch_menu'].filter((id) => document.getElementById(id)?.getClientRects().length > 0).join(',')`);
+            assert(!shown, `still shown in the ${kind} window: ${shown}`);
         }
         return out;
     });

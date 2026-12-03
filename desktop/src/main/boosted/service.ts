@@ -31,9 +31,11 @@ import type {
     MMPost,
     MMUser,
     ModelEndpoint,
+    Presence,
     ProfileInfo,
     ProfilePatch,
     SourceRef,
+    UserStatus,
 } from 'common/boosted/types';
 import {Logger} from 'common/log';
 
@@ -60,6 +62,11 @@ type CachedAnalysis = {
 };
 
 type Job = {key: string; channelId: string; endpoint: ModelEndpoint; tasks: AnalysisTask[]; digest: string};
+
+const statusSchema = Joi.object({
+    status: Joi.string().valid('online', 'away', 'dnd', 'offline'),
+    custom: Joi.object({emoji: Joi.string().pattern(/^[a-z0-9_+-]{0,64}$/).allow(''), text: Joi.string().max(100).allow('').required()}).allow(null),
+});
 
 const profileSchema = Joi.object({
     first_name: Joi.string().max(64).allow(''),
@@ -793,6 +800,47 @@ export class BoostedService extends EventEmitter {
         this.users.set(user.id, user);
         this.emitState();
         return user;
+    };
+
+    // ---- status ----------------------------------------------------------------
+
+    getStatus = async (): Promise<UserStatus> => {
+        const [presence, user] = await Promise.all([
+            this.client.api<{status: string}>('/users/me/status'),
+            this.client.api<MMUser & {props?: Record<string, string>}>('/users/me'),
+        ]);
+        let custom: UserStatus['custom'] = null;
+        try {
+            const parsed = JSON.parse(user.props?.customStatus || 'null');
+            if (parsed && typeof parsed.text === 'string' && (parsed.text || parsed.emoji)) {
+                custom = {emoji: String(parsed.emoji ?? ''), text: parsed.text};
+            }
+        } catch {
+            // no custom status
+        }
+        const status = (['online', 'away', 'dnd', 'offline'].includes(presence.status) ? presence.status : 'offline') as Presence;
+        return {status, custom};
+    };
+
+    setStatus = async (raw: unknown): Promise<UserStatus> => {
+        const {value, error} = statusSchema.validate(raw, {stripUnknown: true});
+        if (error || !this.me) {
+            throw new Error(error?.message ?? 'Sign in first');
+        }
+        if (value.status) {
+            await this.client.api('/users/me/status', {method: 'PUT', body: {user_id: this.me.id, status: value.status}});
+        }
+        if (value.custom === null) {
+            await this.client.api('/users/me/status/custom', {method: 'DELETE'});
+        } else if (value.custom) {
+            await this.client.api('/users/me/status/custom', {method: 'PUT', body: {emoji: value.custom.emoji || 'speech_balloon', text: value.custom.text}});
+        }
+        return this.getStatus();
+    };
+
+    logout = async (): Promise<boolean> => {
+        await this.client.api('/users/logout', {method: 'POST', body: {}});
+        return true;
     };
 
     // ---- endpoints ----------------------------------------------------------

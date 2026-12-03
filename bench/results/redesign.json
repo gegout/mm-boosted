@@ -1,9 +1,9 @@
 {
- "at": "2026-12-03T00:21:48.466Z",
- "commit": "44cabd0+uncommitted",
+ "at": "2026-12-03T00:36:00.377Z",
+ "commit": "17b0796+uncommitted",
  "variant": "dev",
  "mode": "unpackaged-inspect",
- "passed": 30,
+ "passed": 31,
  "failed": 0,
  "skipped": 1,
  "modelRequests": 29,
@@ -13,10 +13,10 @@
    "title": "Existing login flow works and leads to the Main window page",
    "pass": true,
    "detail": {
-    "user": "rd668282me",
+    "user": "rdc0211ame",
     "analysis": "off"
    },
-   "seconds": 2.8
+   "seconds": 2.5
   },
   {
    "id": "B1",
@@ -24,12 +24,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "rd668282alice",
-     "rd668282bob",
-     "rd668282carol",
-     "rd668282dave",
-     "rd668282erin",
-     "rd668282frank"
+     "rdc0211aalice",
+     "rdc0211abob",
+     "rdc0211acarol",
+     "rdc0211adave",
+     "rdc0211aerin",
+     "rdc0211afrank"
     ]
    },
    "seconds": 0
@@ -70,11 +70,11 @@
    "detail": {
     "windows": [
      "Channels - Electron",
-     "Direct messages - Electron",
+     "Direct messages",
      "Town Square - Mock - Electron"
     ]
    },
-   "seconds": 3.1
+   "seconds": 3
   },
   {
    "id": "C2",
@@ -114,24 +114,33 @@
     "channels": "sent",
     "dms": "sent"
    },
-   "seconds": 4.1
+   "seconds": 4.2
   },
   {
    "id": "D2",
    "title": "A thread opens inside the Channels window",
    "pass": true,
    "detail": {},
-   "seconds": 0.5
+   "seconds": 0.4
   },
   {
    "id": "E1",
-   "title": "Profile is shown and edited from Main; the server stores the change",
+   "title": "Status panel in Main sets availability and custom status on the server",
    "pass": true,
    "detail": {
-    "nickname": "Nick 668282",
-    "position": "Redesign tester"
+    "custom": "In review c0211a"
    },
-   "seconds": 0.7
+   "seconds": 1
+  },
+  {
+   "id": "E2",
+   "title": "Profile fields the server allows can be changed, and a refused value is reported",
+   "pass": true,
+   "detail": {
+    "nickname": "Nick c0211a",
+    "note": "changed through the application interface call; the visible form is the web app's own profile dialog (check F2)"
+   },
+   "seconds": 0
   },
   {
    "id": "F1",
@@ -151,36 +160,36 @@
      "channels": 7
     }
    },
-   "seconds": 3.1
+   "seconds": 3.4
   },
   {
    "id": "F2",
-   "title": "The web app's account menu and settings open inside Main's settings, and are absent from the list windows",
+   "title": "Profile and Mattermost settings open as panels of Main's settings; the account menu, settings and product menu are absent from the list windows",
    "pass": true,
    "detail": {
-    "settings": {
+    "mattermost": {
      "x": 0,
-     "y": 140,
+     "y": 189,
      "width": 1280,
-     "height": 660
+     "height": 611
     },
-    "account": {
+    "profile": {
      "x": 0,
-     "y": 140,
+     "y": 189,
      "width": 1280,
-     "height": 660
+     "height": 611
     }
    },
-   "seconds": 5.7
+   "seconds": 6.9
   },
   {
    "id": "G1",
    "title": "An endpoint is configured in Main, its connection tested, and a wrong URL reported",
    "pass": true,
    "detail": {
-    "endpointId": "ep-mx6t6wps"
+    "endpointId": "ep-mx6tp66s"
    },
-   "seconds": 0.8
+   "seconds": 1.1
   },
   {
    "id": "G2",
@@ -200,16 +209,16 @@
     "done": 1,
     "topics": 3,
     "owners": [
-     "Owner: @rd668282me",
-     "Owner: @rd668282erin",
-     "Owner: @rd668282dave"
+     "Owner: @rdc0211ame",
+     "Owner: @rdc0211aerin",
+     "Owner: @rdc0211adave"
     ],
     "due": [
      "Due: 2026-12-10",
      "Due: 2026-12-05"
     ]
    },
-   "seconds": 0.7
+   "seconds": 0.6
   },
   {
    "id": "G4",
@@ -223,13 +232,13 @@
      "status": "open",
      "sources": [
       {
-       "postId": "dkrni1c71jbk5csz13nr6fpdch",
-       "channelId": "ykcdsr6cjiggie4jqu3jq1yhzr"
+       "postId": "ejqabyrfoig53j1okjt15gdh5c",
+       "channelId": "kpncjyzz3tyoifdqnoetgow9bh"
       }
      ],
-     "id": "eab65b0cd1baea22",
-     "conversation": "lab 668282",
-     "at": 1796257220413
+     "id": "5773b9121c066a8c",
+     "conversation": "lab c0211a",
+     "at": 1796258070087
     },
     "lab": [
      "1 unread message",
@@ -275,12 +284,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "39w3",
-     "s4ie",
-     "*szx1",
-     "n1x9",
-     "jwt4",
-     "pekr"
+     "s5b1",
+     "rozb",
+     "*qjsg",
+     "j89w",
+     "d8ba",
+     "eu8n"
     ]
    },
    "seconds": 2.1
@@ -290,7 +299,7 @@
    "title": "A new message moves its DM to the top; importance never reorders",
    "pass": true,
    "detail": {
-    "top": "rd668282erin"
+    "top": "rdc0211aerin"
    },
    "seconds": 0.5
   },
@@ -300,25 +309,25 @@
    "pass": true,
    "detail": {
     "channels": {
-     "path": "/rd668282/channels/far-668282/3o9jetecrjf4ifr8yycnrhejxw",
+     "path": "/rdc0211a/channels/far-c0211a/tcsdbg5jkpngixn1jhhszq317c",
      "highlighted": true,
      "inView": true
     },
     "dms": {
-     "path": "/rd668282/messages/@rd668282frank/bi8azrwybtfwiprzxsg7n5768o",
+     "path": "/rdc0211a/messages/@rdc0211afrank/w5nykisu57fhbkc96hxeg96kgh",
      "highlighted": true,
      "inView": true
     }
    },
-   "seconds": 3.1
+   "seconds": 2.9
   },
   {
    "id": "K2",
    "title": "A list entry's \"Open the discussion\" link shows the message that drove its ranking",
    "pass": true,
    "detail": {
-    "channel": "release 668282",
-    "post": "6w1xhbg5rinffbdnjy7ybn98io"
+    "channel": "release c0211a",
+    "post": "zn8btb6qc78cbbesd839j5jdnr"
    },
    "seconds": 0.2
   },
@@ -346,8 +355,8 @@
    "title": "With a slow model, messaging and navigation stay responsive",
    "pass": true,
    "detail": {
-    "openMs": 184,
-    "pendingFor": 15477
+    "openMs": 182,
+    "pendingFor": 15506
    },
    "seconds": 15.5
   },
@@ -356,7 +365,7 @@
    "title": "With the model unavailable, all windows work on deterministic ranking and cached, dated results",
    "pass": true,
    "detail": {
-    "status": "The model could not be reached (127.0.0.1:41381: HTTP 500). Showing the last results.\nLast updated: Dec 3, 2026, 1:21 AM (just now)",
+    "status": "The model could not be reached (127.0.0.1:39869: HTTP 500). Showing the last results.\nLast updated: Dec 3, 2026, 1:35 AM (just now)",
     "attempts": 2
    },
    "seconds": 4.4
@@ -369,7 +378,7 @@
     "encryptedAtRest": false,
     "note": "no keyring in this headless session: stored unencrypted in a file only the user can read"
    },
-   "seconds": 0.9
+   "seconds": 1.1
   },
   {
    "id": "O1",
@@ -380,14 +389,14 @@
     "actions": 5,
     "callsDuringStart": 2
    },
-   "seconds": 5.3
+   "seconds": 5.1
   },
   {
    "id": "P1",
    "title": "The application only talked to the mock server and to loopback",
    "pass": true,
    "detail": {},
-   "seconds": 0.1
+   "seconds": 0.2
   },
   {
    "id": "Q1",

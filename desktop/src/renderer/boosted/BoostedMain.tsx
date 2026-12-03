@@ -3,7 +3,7 @@
 
 import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
-import type {ActionItem, BoostedState, ProfileInfo, ProfilePatch, SourceRef, Topic} from 'common/boosted/types';
+import type {ActionItem, BoostedState, Presence, SourceRef, Topic, UserStatus} from 'common/boosted/types';
 
 import {clock, timeAgo, unwrap, useBoostedState} from './api';
 import BoostedLogo from './BoostedLogo';
@@ -11,7 +11,7 @@ import BoostedSettingsPanel from './BoostedSettingsPanel';
 
 import './boosted.scss';
 
-type Section = 'dashboard' | 'profile' | 'settings';
+type Section = 'dashboard' | 'settings';
 
 function SourceLinks({sources}: {sources: SourceRef[]}) {
     return (
@@ -115,122 +115,115 @@ function Dashboard({state}: {state: BoostedState}) {
     );
 }
 
-const PROFILE_FIELDS: Array<{key: keyof ProfilePatch; label: string}> = [
-    {key: 'first_name', label: 'First name'},
-    {key: 'last_name', label: 'Last name'},
-    {key: 'nickname', label: 'Nickname'},
-    {key: 'position', label: 'Position'},
-    {key: 'username', label: 'Username'},
+const PRESENCE: Array<{id: Presence; label: string}> = [
+    {id: 'online', label: 'Online'},
+    {id: 'away', label: 'Away'},
+    {id: 'dnd', label: 'Do not disturb'},
+    {id: 'offline', label: 'Offline'},
 ];
 
-function Profile() {
-    const [info, setInfo] = useState<ProfileInfo | undefined>(undefined);
-    const [draft, setDraft] = useState<ProfilePatch>({});
+/** Availability and custom status, set on the server like the web app's account menu does. */
+function StatusPanel() {
+    const [status, setStatus] = useState<UserStatus | undefined>(undefined);
+    const [text, setText] = useState('');
     const [message, setMessage] = useState<{kind: 'ok' | 'error'; text: string} | undefined>(undefined);
-    const [saving, setSaving] = useState(false);
-
-    const load = useCallback(async () => {
+    const apply = useCallback(async (promise: ReturnType<typeof window.desktop.boosted.getStatus>, done?: string) => {
         try {
-            const profile = await unwrap(window.desktop.boosted.getProfile());
-            setInfo(profile);
-            setDraft(Object.fromEntries(PROFILE_FIELDS.map((f) => [f.key, profile.user[f.key] ?? ''])));
+            const next = await unwrap(promise);
+            setStatus(next);
+            setText(next.custom?.text ?? '');
+            setMessage(done ? {kind: 'ok', text: done} : undefined);
         } catch (error) {
             setMessage({kind: 'error', text: (error as Error).message});
         }
     }, []);
     useEffect(() => {
-        load();
-    }, [load]);
-
-    const save = async (event: React.FormEvent) => {
-        event.preventDefault();
-        if (!info) {
-            return;
-        }
-        const patch: ProfilePatch = {};
-        for (const {key} of PROFILE_FIELDS) {
-            if (info.editable[key] && (draft[key] ?? '') !== (info.user[key] ?? '')) {
-                patch[key] = draft[key] ?? '';
-            }
-        }
-        if (!Object.keys(patch).length) {
-            setMessage({kind: 'ok', text: 'Nothing to save.'});
-            return;
-        }
-        setSaving(true);
-        try {
-            await unwrap(window.desktop.boosted.saveProfile(patch));
-            await load();
-            setMessage({kind: 'ok', text: 'Profile saved.'});
-        } catch (error) {
-            setMessage({kind: 'error', text: (error as Error).message});
-        } finally {
-            setSaving(false);
-        }
-    };
-
-    if (!info) {
-        return (
-            <div
-                className='boosted-section'
-                id='boosted-profile'
-            >
-                {message ? <p className='boosted-message boosted-message--error'>{message.text}</p> : <p className='boosted-empty'>{'Loading your profile…'}</p>}
-            </div>
-        );
-    }
+        apply(window.desktop.boosted.getStatus());
+    }, [apply]);
     return (
-        <form
+        <div
             className='boosted-section boosted-form'
-            id='boosted-profile'
-            onSubmit={save}
+            id='boosted-status'
         >
-            <h2>{'Your Mattermost profile'}</h2>
-            {PROFILE_FIELDS.map(({key, label}) => (
-                <label key={key}>
-                    <span>{label}</span>
-                    <input
-                        id={`boosted-profile-${key}`}
-                        value={draft[key] ?? ''}
-                        disabled={!info.editable[key] || saving}
-                        title={info.editable[key] ? undefined : 'Managed by your organisation'}
-                        onChange={(e) => setDraft({...draft, [key]: e.target.value})}
-                    />
-                </label>
-            ))}
+            <h2>{'Status'}</h2>
+            <div
+                className='boosted-presence'
+                role='radiogroup'
+            >
+                {PRESENCE.map((p) => (
+                    <button
+                        key={p.id}
+                        id={`boosted-status-${p.id}`}
+                        role='radio'
+                        aria-checked={status?.status === p.id}
+                        className={`boosted-button boosted-presence__item boosted-presence__item--${p.id}${status?.status === p.id ? ' boosted-presence__item--active' : ''}`}
+                        onClick={() => apply(window.desktop.boosted.setStatus({status: p.id}), `You are now ${p.label.toLowerCase()}.`)}
+                    >
+                        <span className='boosted-presence__dot'/>
+                        {p.label}
+                    </button>
+                ))}
+            </div>
+            <small>{'Do not disturb switches off all notifications.'}</small>
             <label>
-                <span>{'Email'}</span>
+                <span>{'Custom status'}</span>
                 <input
-                    id='boosted-profile-email'
-                    value={info.user.email ?? ''}
-                    disabled={true}
-                    title='Changing the email address needs your password; do it in Mattermost'
+                    id='boosted-status-custom'
+                    maxLength={100}
+                    placeholder='What is your status?'
+                    value={text}
+                    onChange={(e) => setText(e.target.value)}
                 />
             </label>
             <div className='boosted-form__actions'>
                 <button
-                    type='submit'
+                    id='boosted-status-custom-set'
                     className='boosted-button boosted-button--primary'
-                    id='boosted-profile-save'
-                    disabled={saving}
+                    disabled={!text.trim()}
+                    onClick={() => apply(window.desktop.boosted.setStatus({custom: {text: text.trim()}}), 'Custom status set.')}
                 >
-                    {'Save profile'}
+                    {'Set custom status'}
+                </button>
+                <button
+                    id='boosted-status-custom-clear'
+                    className='boosted-button'
+                    disabled={!status?.custom}
+                    onClick={() => apply(window.desktop.boosted.setStatus({custom: null}), 'Custom status cleared.')}
+                >
+                    {'Clear'}
                 </button>
                 {message && (
                     <span
+                        id='boosted-status-message'
                         className={`boosted-message boosted-message--${message.kind}`}
-                        id='boosted-profile-message'
                     >
                         {message.text}
                     </span>
                 )}
             </div>
-        </form>
+            <h2>{'Session'}</h2>
+            <div className='boosted-form__actions'>
+                <button
+                    id='boosted-logout'
+                    className='boosted-button'
+                    onClick={() => window.desktop.boosted.logout()}
+                >
+                    {'Log out'}
+                </button>
+            </div>
+        </div>
     );
 }
 
-type PanelKind = 'account' | 'settings';
-const PANEL_TITLES: Record<PanelKind, string> = {account: 'Status and account', settings: 'Mattermost settings'};
+type PanelKind = 'profile' | 'settings';
+const PANEL_TITLES: Record<PanelKind, string> = {profile: 'Profile', settings: 'Mattermost settings'};
+type SettingsPanel = 'status' | 'profile' | 'mattermost' | 'boosted';
+const SETTINGS_PANELS: Array<{id: SettingsPanel; label: string}> = [
+    {id: 'status', label: 'Status'},
+    {id: 'profile', label: 'Profile'},
+    {id: 'mattermost', label: 'Mattermost settings'},
+    {id: 'boosted', label: 'mm-boosted'},
+];
 
 /**
  * Hosts a panel of the Mattermost web app (its account menu or its settings dialog). The page
@@ -271,7 +264,7 @@ function WebAppPanel({kind, onClose}: {kind: PanelKind; onClose: () => void}) {
                     className='boosted-button'
                     onClick={onClose}
                 >
-                    {'Back to settings'}
+                    {'Close'}
                 </button>
                 <strong>{PANEL_TITLES[kind]}</strong>
                 {error && <span className='boosted-message boosted-message--error'>{error}</span>}
@@ -288,8 +281,8 @@ function WebAppPanel({kind, onClose}: {kind: PanelKind; onClose: () => void}) {
 export default function BoostedMain() {
     const state = useBoostedState();
     const [section, setSection] = useState<Section>('dashboard');
-    const [panel, setPanel] = useState<PanelKind | null>(null);
-    const closePanel = useCallback(() => setPanel(null), []);
+    const [panel, setPanel] = useState<SettingsPanel>('status');
+    const closePanel = useCallback(() => setPanel('status'), []);
     const covered = Boolean(state?.loggedIn);
     useEffect(() => {
         document.body.classList.toggle('boosted-covered', covered);
@@ -301,10 +294,7 @@ export default function BoostedMain() {
         <button
             id={`boosted-tab-${id}`}
             className={`boosted-tab${section === id ? ' boosted-tab--active' : ''}`}
-            onClick={() => {
-                setPanel(null);
-                setSection(id);
-            }}
+            onClick={() => setSection(id)}
         >
             {label}
         </button>
@@ -322,7 +312,6 @@ export default function BoostedMain() {
                 </div>
                 <nav className='boosted-tabs'>
                     {tab('dashboard', 'Dashboard')}
-                    {tab('profile', 'Profile')}
                     {tab('settings', 'Settings')}
                 </nav>
                 <div className='boosted-header__windows'>
@@ -344,37 +333,32 @@ export default function BoostedMain() {
             </header>
             <main className='boosted-content'>
                 {section === 'dashboard' && <Dashboard state={state}/>}
-                {section === 'profile' && <Profile/>}
-                {section === 'settings' && panel && (
-                    <WebAppPanel
-                        kind={panel}
-                        onClose={closePanel}
-                    />
-                )}
-                {section === 'settings' && !panel && (
-                    <>
-                        <div className='boosted-section boosted-form'>
-                            <h2>{'Mattermost account'}</h2>
-                            <small>{'Your status, custom status and log out, and Mattermost\'s own notification, display, sidebar and advanced settings.'}</small>
-                            <div className='boosted-form__actions'>
+                {section === 'settings' && (
+                    <div className='boosted-settings-page'>
+                        <nav
+                            className='boosted-subtabs'
+                            id='boosted-settings-panels'
+                        >
+                            {SETTINGS_PANELS.map((p) => (
                                 <button
-                                    id='boosted-panel-account'
-                                    className='boosted-button'
-                                    onClick={() => setPanel('account')}
+                                    key={p.id}
+                                    id={`boosted-panel-${p.id}`}
+                                    className={`boosted-tab${panel === p.id ? ' boosted-tab--active' : ''}`}
+                                    onClick={() => setPanel(p.id)}
                                 >
-                                    {PANEL_TITLES.account}
+                                    {p.label}
                                 </button>
-                                <button
-                                    id='boosted-panel-settings'
-                                    className='boosted-button'
-                                    onClick={() => setPanel('settings')}
-                                >
-                                    {PANEL_TITLES.settings}
-                                </button>
-                            </div>
-                        </div>
-                        <BoostedSettingsPanel settings={state.settings}/>
-                    </>
+                            ))}
+                        </nav>
+                        {panel === 'status' && <StatusPanel/>}
+                        {panel === 'boosted' && <BoostedSettingsPanel settings={state.settings}/>}
+                        {(panel === 'profile' || panel === 'mattermost') && (
+                            <WebAppPanel
+                                kind={panel === 'profile' ? 'profile' : 'settings'}
+                                onClose={closePanel}
+                            />
+                        )}
+                    </div>
                 )}
             </main>
         </div>

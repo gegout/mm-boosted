@@ -12,6 +12,8 @@ import type {BoostedState, BoostedWindowKind, Result} from 'common/boosted/types
 import {
     BOOSTED_GET_PROFILE,
     BOOSTED_GET_STATE,
+    BOOSTED_GET_STATUS,
+    BOOSTED_LOGOUT,
     BOOSTED_OPEN_LINK,
     BOOSTED_OPEN_WINDOW,
     BOOSTED_REFRESH,
@@ -19,6 +21,7 @@ import {
     BOOSTED_PANEL_CLOSED,
     BOOSTED_SAVE_SETTINGS,
     BOOSTED_SET_ENDPOINT_KEY,
+    BOOSTED_SET_STATUS,
     BOOSTED_SHOW_PANEL,
     BOOSTED_STATE,
     BOOSTED_TEST_ENDPOINT,
@@ -37,7 +40,7 @@ import settingsStore from 'main/boosted/settingsStore';
 const log = new Logger('BoostedWindows');
 
 type ListKind = Exclude<BoostedWindowKind, 'main'>;
-type PanelKind = 'account' | 'settings';
+type PanelKind = 'profile' | 'settings';
 type PanelHost = {
     setEmbedded: (rect?: Electron.Rectangle) => boolean;
     getCurrentActiveTabView: () => MattermostWebContentsView | undefined;
@@ -50,15 +53,18 @@ const PANEL_CSS = [
     '.modal-backdrop, #backdropForMenuComponent { opacity: 0 !important; }',
 
     // The settings dialog fills the panel instead of floating over a page that is not shown.
-    '#accountSettingsModal { padding: 0 !important; overflow: hidden !important; }',
-    '#accountSettingsModal .modal-dialog { margin: 0 auto !important; width: 100% !important; max-width: 1100px !important; height: 100vh !important; max-height: 100vh !important; transform: none !important; }',
-    '#accountSettingsModal .modal-content { height: 100% !important; max-height: 100% !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; }',
+    'body > .modal { padding: 0 !important; overflow: hidden !important; }',
+    'body > .modal .modal-dialog { margin: 0 auto !important; width: 100% !important; max-width: 1100px !important; height: 100vh !important; max-height: 100vh !important; transform: none !important; }',
+    'body > .modal .modal-content { height: 100% !important; max-height: 100% !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; }',
 ].join(' ');
 const PANEL_OPEN: Record<PanelKind, string> = {
-    account: "(() => { const b = document.getElementById('userAccountMenuButton'); if (b) { b.click(); } return Boolean(b); })()",
+
+    // The profile dialog is only reachable through the account menu: open the menu, then its
+    // "Profile" entry (the first entry after the status choices that is not "log out").
+    profile: "(async () => { const b = document.getElementById('userAccountMenuButton'); if (!b) { return false; } b.click(); await new Promise((r) => setTimeout(r, 350)); const items = [...document.querySelectorAll('#userAccountMenu [role=menuitem], #userAccountMenu li')]; const item = items.find((i) => /profile/i.test(i.id) || /^profile$/i.test(i.textContent.trim())); if (item) { item.click(); } else { const d = document.getElementById('backdropForMenuComponent'); if (d) { d.click(); } } return Boolean(item); })()",
     settings: "(() => { const b = document.querySelector('#CustomizeYourExperienceTour button[aria-label=\"Settings\"]'); if (b) { b.click(); } return Boolean(b); })()",
 };
-const PANEL_IS_OPEN = "Boolean(document.querySelector('body > .modal, body > [role=dialog], #accountSettingsModal, #userAccountMenu, body > div [role=menu]'))";
+const PANEL_IS_OPEN = "Boolean(document.querySelector('body > .modal, body > [role=dialog], #accountSettingsModal'))";
 const PANEL_DISMISS = "(() => { document.querySelectorAll('body > .modal .close, body > .modal [aria-label=\"Close\"]').forEach((b) => b.click()); const d = document.getElementById('backdropForMenuComponent'); if (d) { d.click(); } return true; })()";
 const INTERNAL_ORIGIN = 'mattermost-desktop://renderer/';
 
@@ -126,6 +132,15 @@ export class BoostedWindows {
         });
         handle(BOOSTED_TEST_ENDPOINT, (endpointId: string) => this.service.testEndpoint(endpointId));
         handle(BOOSTED_REFRESH, () => this.service.scheduleSync(0));
+        handle(BOOSTED_GET_STATUS, () => this.service.getStatus());
+        handle(BOOSTED_SET_STATUS, (change: unknown) => this.service.setStatus(change));
+        handle(BOOSTED_LOGOUT, async () => {
+            await this.service.logout();
+
+            // The web app notices on reload that the session is gone and shows the login page.
+            this.host?.getCurrentActiveTabView()?.reload();
+            return true;
+        });
         handle(BOOSTED_SHOW_PANEL, (kind: unknown, rect: unknown) => this.showPanel(kind, rect));
 
         MainWindow.hasCompanionWindows = () => Object.values(this.views).some((viewId) => {
@@ -212,7 +227,7 @@ export class BoostedWindows {
      * dialog or menu is closed.
      */
     showPanel = async (kind: unknown, rect: unknown): Promise<boolean> => {
-        if (kind !== 'account' && kind !== 'settings') {
+        if (kind !== 'profile' && kind !== 'settings') {
             await this.closePanel(false);
             return true;
         }
@@ -234,7 +249,11 @@ export class BoostedWindows {
             await contents.executeJavaScript(PANEL_DISMISS).catch(() => {});
         }
         const css = this.panel?.css ?? await contents.insertCSS(PANEL_CSS);
-        await contents.executeJavaScript(PANEL_OPEN[kind]);
+        if (!await contents.executeJavaScript(PANEL_OPEN[kind])) {
+            await contents.removeInsertedCSS(css).catch(() => {});
+            this.host?.setEmbedded(undefined);
+            throw new Error('This panel could not be opened');
+        }
         const panel = {kind: kind as PanelKind,
             css,
             misses: 0,

@@ -67,7 +67,9 @@ same order.
 - Sign-in through an identity provider (OAuth, OpenID, SAML) happens in a "Sign in" window of
   the application (`src/app/boosted/loginWindow.ts`), not in the system browser, whose
   `mattermost://` callback belongs to whichever Mattermost application registered it.
-- The web app's account menu (status, custom status, log out) and its settings dialog open
+- Main → Settings has four panels: Status (availability, custom status, log out, set through
+  the REST API), Profile and Mattermost settings (the web app's own dialogs), and mm-boosted.
+  The two web app dialogs open
   inside Main → Settings: the background server view is placed in the page with everything
   but its dialogs and menus hidden (`BoostedWindows.showPanel`). Both, and the product menu,
   are hidden in the list windows.

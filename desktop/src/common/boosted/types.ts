@@ -161,6 +161,13 @@ export type ProfileInfo = {
     editable: Record<keyof ProfilePatch, boolean>;
 };
 
+export type Presence = 'online' | 'away' | 'dnd' | 'offline';
+export type UserStatus = {
+    status: Presence;
+    custom: {emoji: string; text: string} | null;
+};
+export type StatusChange = {status?: Presence; custom?: {emoji?: string; text: string} | null};
+
 export type OpenLinkRequest = {postId?: string; channelId?: string};
 export type Result<T = undefined> = {ok: true; value?: T} | {ok: false; error: string};
 
