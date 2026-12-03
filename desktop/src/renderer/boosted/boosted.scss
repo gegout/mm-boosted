@@ -51,6 +51,10 @@
 .boosted-message--ok { color: #1f8a5b; }
 .boosted-message--error { color: var(--b-danger); }
 
+// Upstream's application menu button and server switcher have no role with one server and
+// three windows. The bar itself stays: it is what the window is dragged by.
+.topBar .three-dot-menu, .ServerDropdownButton { display: none !important; }
+
 // The tab strip belongs to the server view, which the main page replaces once signed in.
 body.boosted-covered #tabBar { visibility: hidden; }
 
