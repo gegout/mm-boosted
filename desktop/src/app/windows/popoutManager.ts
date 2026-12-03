@@ -208,6 +208,7 @@ export class PopoutManager {
         };
         const updateTargetURL = (url: string) => window.showURLView(url);
         const boostedKind = ViewManager.getView(viewId)?.boostedKind;
+        mattermostWebContentsView.leftInset = boostedKind ? BOOSTED_LIST_WIDTH : 0;
         const setBounds = this.setBounds(window, webContentsView, boostedKind ? BOOSTED_LIST_WIDTH : 0);
         const close = this.onClosePopout(viewId);
         if (boostedKind) {

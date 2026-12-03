@@ -252,6 +252,10 @@ export class MattermostWebContentsView extends EventEmitter {
         this.webContents?.sendInputEvent({type: 'keyDown', keyCode: 'F', modifiers: [process.platform === 'darwin' ? 'cmd' : 'ctrl', 'shift']});
     };
 
+    // mm-boosted: space kept free on the left of the window for the window's own list. Without
+    // it, every (re)load put the view over the list until the window was next resized.
+    leftInset = 0;
+
     setBounds = (boundaries: Electron.Rectangle) => {
         this.webContentsView.setBounds(boundaries);
     };
@@ -473,7 +477,10 @@ export class MattermostWebContentsView extends EventEmitter {
                 this.removeLoading = setTimeout(this.setInitialized, MAX_LOADING_SCREEN_SECONDS, true);
                 this.emit(LOAD_SUCCESS, this.id, loadURL);
                 if (this.parentWindow && this.currentURL) {
-                    this.setBounds(getWindowBoundaries(this.parentWindow));
+                    const bounds = getWindowBoundaries(this.parentWindow);
+                    bounds.x += this.leftInset;
+                    bounds.width = Math.max(0, bounds.width - this.leftInset);
+                    this.setBounds(bounds);
                 }
             } else {
                 this.sendToParentWindow(LOAD_INCOMPATIBLE_SERVER, this.id, loadURL.toString());

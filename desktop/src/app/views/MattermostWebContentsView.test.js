@@ -19,6 +19,7 @@ import {MattermostWebContentsView} from './MattermostWebContentsView';
 
 import ContextMenu from '../../main/contextMenu';
 import MainWindow from '../mainWindow/mainWindow';
+import {getWindowBoundaries} from 'main/utils';
 
 jest.mock('electron', () => ({
     app: {
@@ -331,10 +332,22 @@ describe('main/views/MattermostWebContentsView', () => {
         });
 
         it('should reset max retries', () => {
+            getWindowBoundaries.mockImplementation(() => ({x: 0, y: 40, width: 1000, height: 600}));
             mattermostView.maxRetries = 1;
             mattermostView.loadSuccess('http://server-1.com')();
             jest.runAllTimers();
             expect(mattermostView.maxRetries).toBe(3);
+        });
+
+        it('should keep the space reserved on the left of the window free', () => {
+            getWindowBoundaries.mockImplementation(() => ({x: 0, y: 40, width: 1000, height: 600}));
+            jest.spyOn(mattermostView, 'currentURL', 'get').mockReturnValue(new URL('http://server-1.com'));
+            mattermostView.leftInset = 340;
+            mattermostView.loadSuccess('http://server-1.com')();
+            expect(mattermostView.setBounds).toHaveBeenLastCalledWith({x: 340, y: 40, width: 660, height: 600});
+            mattermostView.leftInset = 0;
+            mattermostView.loadSuccess('http://server-1.com')();
+            expect(mattermostView.setBounds).toHaveBeenLastCalledWith({x: 0, y: 40, width: 1000, height: 600});
         });
     });
 
