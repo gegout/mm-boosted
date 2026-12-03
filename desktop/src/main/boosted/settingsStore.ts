@@ -21,7 +21,7 @@ const KEY_FILE = '.model_api_keys';
 const KEY_FILE_PROVIDERS = [
     {id: 'openai', name: 'OpenAI', keyVar: 'OPENAI_API_KEY', urlVar: 'OPENAI_BASE_URL', url: 'https://api.openai.com/v1', model: 'gpt-5.4-mini'},
     {id: 'openrouter', name: 'OpenRouter', keyVar: 'OPENROUTER_API_KEY', urlVar: 'OPENROUTER_BASE_URL', url: 'https://openrouter.ai/api/v1', model: 'anthropic/claude-sonnet-5.5'},
-    {id: 'gemini', name: 'Gemini', keyVar: 'GEMINI_API_KEY', urlVar: 'GEMINI_BASE_URL', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest'},
+    {id: 'gemini', name: 'Gemini', keyVar: 'GEMINI_API_KEY', urlVar: 'GEMINI_BASE_URL', url: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-2.5-flash'},
 ];
 
 /**
