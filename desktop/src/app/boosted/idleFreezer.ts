@@ -9,7 +9,9 @@ import {Logger} from 'common/log';
 const log = new Logger('IdleFreezer');
 
 export const QUIET_MS = Number(process.env.MM_BOOSTED_FREEZE_AFTER_MS) || 60 * 1000;
+const trace = (message: string, data?: unknown) => (process.env.MM_BOOSTED_FREEZE_TRACE ? log.info(message, data) : log.debug(message, data));
 const CHECK_MS = 15 * 1000;
+const POINTER_ECHO_MS = 2000;
 const STALE_REQUEST_MS = 10 * 60 * 1000;
 
 /** The part of a view the freezer needs to put a woken page back on screen. */
@@ -20,6 +22,7 @@ type Entry = {
     view?: Showable;
     lastActive: number;
     frozen: boolean;
+    changedAt: number; // when the view was last frozen, woken or shown again
     attached: boolean;
     changing: boolean;
     requests: Map<string, number>; // request id -> start time
@@ -53,17 +56,27 @@ export class IdleFreezer {
             return;
         }
         const id = contents.id;
-        const entry: Entry = {contents, view, lastActive: Date.now(), frozen: false, attached: false, changing: false, requests: new Map()};
+        const entry: Entry = {contents, view, lastActive: Date.now(), frozen: false, changedAt: 0, attached: false, changing: false, requests: new Map()};
         this.entries.set(id, entry);
-        contents.on('input-event', () => this.touch(entry));
-        contents.on('focus', () => this.touch(entry));
+        contents.on('input-event', (_event, input) => {
+            // Hiding and showing a page that lies under the pointer makes the browser tell it
+            // the pointer left or moved. That is our own doing, not somebody using the view.
+            if (input.type === 'mouseLeave' || input.type === 'mouseEnter') {
+                return;
+            }
+            if (input.type === 'mouseMove' && Date.now() - entry.changedAt < POINTER_ECHO_MS) {
+                return;
+            }
+            this.touch(entry, `input ${input.type}`);
+        });
+        contents.on('focus', () => this.touch(entry, 'focus'));
         contents.on('did-start-navigation', (details) => {
             if (details.isMainFrame && !details.isSameDocument) {
                 // A new document starts active whatever the old one was.
                 entry.frozen = false;
                 entry.requests.clear();
             }
-            this.touch(entry);
+            this.touch(entry, 'navigation');
         });
         contents.on('did-finish-load', () => this.attach(entry));
         contents.once('destroyed', () => {
@@ -83,21 +96,22 @@ export class IdleFreezer {
     wake = (contents?: WebContents) => {
         const entry = contents && this.entries.get(contents.id);
         if (entry) {
-            this.touch(entry);
+            this.touch(entry, 'wake');
         }
     };
 
     wakeAll = () => {
         for (const entry of this.entries.values()) {
-            this.touch(entry);
+            this.touch(entry, 'all');
         }
     };
 
     isFrozen = (contents: WebContents) => Boolean(this.entries.get(contents.id)?.frozen);
 
-    private touch = (entry: Entry) => {
+    private touch = (entry: Entry, why = '') => {
         entry.lastActive = Date.now();
         if (entry.frozen) {
+            trace('wake', {id: entry.contents.id, why});
             this.setState(entry, false);
         }
     };
@@ -143,11 +157,14 @@ export class IdleFreezer {
             return;
         }
         entry.frozen = frozen;
+        entry.changedAt = Date.now();
         const change = () => {
             if (contents.isDestroyed() || !entry.attached || entry.frozen !== frozen) {
                 return undefined; // woken (or frozen) again in the meantime
             }
+            entry.changedAt = Date.now();
             return contents.debugger.sendCommand('Page.setWebLifecycleState', {state: frozen ? 'frozen' : 'active'}).then(() => {
+                entry.changedAt = Date.now();
                 if (!frozen) {
                     this.show(entry);
                 }
@@ -194,7 +211,7 @@ export class IdleFreezer {
                 continue;
             }
             if (blocked) {
-                this.touch(entry);
+                this.touch(entry, 'blocked');
                 continue;
             }
             for (const [id, startedAt] of entry.requests) {
@@ -211,8 +228,10 @@ export class IdleFreezer {
                 continue;
             }
             if (contents.isLoading() || contents.isCurrentlyAudible() || contents.isDevToolsOpened() || entry.requests.size) {
+                trace('held', {id: contents.id, loading: contents.isLoading(), audible: contents.isCurrentlyAudible(), requests: entry.requests.size});
                 continue;
             }
+            trace('freeze', {id: contents.id});
             this.setState(entry, true);
         }
     };

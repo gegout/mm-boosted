@@ -51,7 +51,7 @@ describe('app/boosted/idleFreezer', () => {
         await flush();
         expect(states(contents)).toEqual(['frozen']);
         expect(freezer.isFrozen(contents)).toBe(true);
-        contents.emit('input-event');
+        contents.emit('input-event', {}, {type: 'mouseDown'});
         expect(states(contents)).toEqual(['frozen', 'active']);
         expect(freezer.isFrozen(contents)).toBe(false);
     });
@@ -60,7 +60,7 @@ describe('app/boosted/idleFreezer', () => {
         jest.advanceTimersByTime(QUIET_MS + 20000);
         await flush();
         expect(view.setVisible).not.toHaveBeenCalled();
-        contents.emit('input-event');
+        contents.emit('input-event', {}, {type: 'mouseDown'});
         await flush();
         expect(view.setVisible.mock.calls).toEqual([[false], [true]]);
 
@@ -83,10 +83,23 @@ describe('app/boosted/idleFreezer', () => {
         await flush();
         expect(contents.debugger.sendCommand).toHaveBeenCalledWith('HeapProfiler.collectGarbage');
         expect(states(contents)).toEqual([]);
-        contents.emit('input-event');
+        contents.emit('input-event', {}, {type: 'mouseDown'});
         collected();
         await flush();
         expect(states(contents)).toEqual(['active']);
+        expect(freezer.isFrozen(contents)).toBe(false);
+    });
+
+    it('is not woken by the pointer events its own freezing causes', async () => {
+        jest.advanceTimersByTime(QUIET_MS + 20000);
+        await flush();
+        contents.emit('input-event', {}, {type: 'mouseLeave'});
+        contents.emit('input-event', {}, {type: 'mouseMove'});
+        expect(freezer.isFrozen(contents)).toBe(true);
+        jest.advanceTimersByTime(5000);
+        contents.emit('input-event', {}, {type: 'mouseLeave'});
+        expect(freezer.isFrozen(contents)).toBe(true);
+        contents.emit('input-event', {}, {type: 'mouseMove'}); // somebody moves the pointer over it
         expect(freezer.isFrozen(contents)).toBe(false);
     });
 
