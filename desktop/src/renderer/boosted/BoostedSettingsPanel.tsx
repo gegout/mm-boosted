@@ -254,6 +254,17 @@ export default function BoostedSettingsPanel({settings}: {settings: SettingsView
                 </label>
             ))}
 
+            {draft.analysisEnabled && (Object.keys(TASK_LABELS) as AnalysisTask[]).some((task) => {
+                const assigned = draft.endpoints.find((e) => e.id === draft.tasks[task]);
+                return assigned && !assigned.allowDMs && !assigned.allowChannels;
+            }) && (
+                <p
+                    id='boosted-settings-warning'
+                    className='boosted-message boosted-message--error'
+                >
+                    {'An assigned model may receive neither channels nor direct messages, so it will not be sent anything. Tick at least one of the two boxes on its endpoint above.'}
+                </p>
+            )}
             <div className='boosted-form__actions boosted-form__actions--sticky'>
                 <button
                     id='boosted-settings-save'

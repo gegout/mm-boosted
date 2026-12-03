@@ -35,7 +35,11 @@ function Dashboard({state}: {state: BoostedState}) {
     const open = state.actions.filter((a) => a.status === 'open');
     const done = state.actions.filter((a) => a.status === 'done');
     let status: React.ReactNode;
-    if (!analysis.enabled) {
+    if (analysis.enabled && analysis.blocked === 'no-permission') {
+        status = 'Analysis is on, but the assigned model is not allowed to receive anything. In Settings → mm-boosted, tick "May receive channel messages" and/or "May receive direct and group messages" for it.';
+    } else if (analysis.enabled && analysis.blocked === 'no-model') {
+        status = 'Analysis is on, but no model is assigned. In Settings → mm-boosted, choose a model under "Which model does what".';
+    } else if (!analysis.enabled) {
         status = 'Model analysis is off. Turn it on in Settings to fill this dashboard.';
     } else if (analysis.state === 'running') {
         status = `Analysing ${analysis.pending} conversation${analysis.pending === 1 ? '' : 's'}…`;
@@ -80,9 +84,10 @@ function Dashboard({state}: {state: BoostedState}) {
             id='boosted-dashboard'
         >
             <div
-                className={`boosted-status boosted-status--${analysis.state}`}
+                className={`boosted-status boosted-status--${analysis.blocked ? 'error' : analysis.state}`}
                 id='boosted-analysis-status'
                 data-state={analysis.state}
+                data-blocked={analysis.blocked ?? ''}
             >
                 <span>{status}</span>
                 <span

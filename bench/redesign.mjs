@@ -424,6 +424,16 @@ try {
         const tests = stub.requests.filter((r) => !r.payload?.messages);
         assert(tests.length === 1 && tests[0].auth === `Bearer ${API_KEY}` && tests[0].model === 'stub-model', 'the test request did not carry the credential and the model');
         assert(stub.analysis().length === 0, 'messages were sent before analysis was enabled');
+        // Analysis switched on with a model that may see nothing: say so, send nothing.
+        const s0 = await state();
+        await saveSettings({analysisEnabled: true, tasks: {topics: endpointId, actions: endpointId, importance: endpointId}, endpoints: s0.settings.endpoints.map((e) => ({...e, allowChannels: false, allowDMs: false}))});
+        await sleep(2500);
+        const blocked = await state();
+        assert(blocked.analysis.blocked === 'no-permission' && stub.analysis().length === 0, 'an endpoint without permission was not reported, or was sent messages');
+        await mainSection('dashboard');
+        assert(/not allowed to receive/.test(await shell(`document.getElementById('boosted-analysis-status').innerText`)), 'the dashboard does not explain why nothing is analysed');
+        await saveSettings({analysisEnabled: false, tasks: {topics: null, actions: null, importance: null}, endpoints: s0.settings.endpoints});
+        await mainSection('settings');
         return {endpointId};
     });
     await check('G2', 'With one model assigned to all three tasks and DMs not allowed, only channel conversations are analysed, once each', async () => {

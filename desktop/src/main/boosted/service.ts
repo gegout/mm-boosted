@@ -683,11 +683,15 @@ export class BoostedService extends EventEmitter {
                 lastSuccessAt: this.lastSuccessAt,
                 lastError: this.lastError,
                 pending: this.queue.length + this.inFlight.size,
+                blocked: null,
             },
             selected: {...this.selected},
             syncedAt: this.syncedAt,
             settings: view,
         };
+        if (settings.analysisEnabled && !tasksByEndpoint(settings, 'O').size && !tasksByEndpoint(settings, 'D').size) {
+            base.analysis.blocked = Object.values(settings.tasks).some(Boolean) ? 'no-permission' : 'no-model';
+        }
         if (settings.analysisEnabled) {
             if (base.analysis.pending) {
                 base.analysis.state = 'running';

@@ -29,11 +29,24 @@ async function post(endpoint: ModelEndpoint, key: string | undefined, body: Reco
     });
 }
 
+function statusHint(status: number): string {
+    if (status === 401 || status === 403) {
+        return ' (the key was refused)';
+    }
+    if (status === 404) {
+        return ' (check the URL and the model name)';
+    }
+    if (status === 429) {
+        return ' (rate limit or quota reached)';
+    }
+    return status >= 500 ? ' (the service is temporarily unavailable; try again)' : '';
+}
+
 /**
  * One chat completion on an OpenAI-compatible endpoint. Returns the reply text. Error messages
  * carry the status and the host only: never the credential, never the conversation.
  */
-export async function complete(endpoint: ModelEndpoint, key: string | undefined, messages: ChatMessage[], timeoutMs = MODEL_TIMEOUT_MS): Promise<string> {
+export async function complete(endpoint: ModelEndpoint, key: string | undefined, messages: ChatMessage[], timeoutMs = MODEL_TIMEOUT_MS, retryWhenBusy = false): Promise<string> {
     const host = (() => {
         try {
             return new URL(endpoint.url).host;
@@ -54,8 +67,19 @@ export async function complete(endpoint: ModelEndpoint, key: string | undefined,
         const reason = error?.name === 'TimeoutError' ? `no answer within ${Math.round(timeoutMs / 1000)} s` : 'could not connect';
         throw new Error(`${host}: ${reason}`);
     }
+    if (retryWhenBusy && (response.status === 429 || response.status >= 500)) {
+        // Busy or briefly unavailable: one more try after a pause. Only for a test the user is
+        // waiting on; background analysis pauses the endpoint and comes back later by itself.
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        try {
+            response = await post(endpoint, key, body, timeoutMs);
+        } catch {
+            throw new Error(`${host}: could not connect`);
+        }
+    }
     if (!response.ok) {
-        throw new Error(`${host}: HTTP ${response.status}`);
+        const hint = statusHint(response.status);
+        throw new Error(`${host}: HTTP ${response.status}${hint}`);
     }
     let data: any;
     try {
@@ -75,5 +99,5 @@ export async function testEndpoint(endpoint: ModelEndpoint, key: string | undefi
     await complete(endpoint, key, [
         {role: 'system', content: 'Reply with JSON only.'},
         {role: 'user', content: 'Reply with {"ok": true}'},
-    ], 20 * 1000);
+    ], 20 * 1000, true);
 }

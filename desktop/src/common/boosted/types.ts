@@ -132,6 +132,10 @@ export type AnalysisStatus = {
     lastSuccessAt: number | null;
     lastError: string | null;
     pending: number;
+
+    // Why nothing can be analysed although analysis is on: no model assigned to any task, or
+    // no assigned model allowed to receive channels or direct messages.
+    blocked: 'no-model' | 'no-permission' | null;
 };
 
 export type BoostedState = {
