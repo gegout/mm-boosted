@@ -3,9 +3,11 @@
 
 import React from 'react';
 
-/** The mm-boosted mark: a conversation with a charge through it. Same drawing as assets/boosted/logo.svg. */
+/**
+ * The mm-boosted mark: an open ring on a dark tile, a nod to the messenger it builds on, with a
+ * bolt through it. Same drawing as assets/boosted/logo.svg.
+ */
 export default function BoostedLogo({size = 24}: {size?: number}) {
-    const outline = 'M256 44c-121 0-212 82-212 190 0 60 29 113 76 148l-22 86 104-52c17 4 35 6 54 6 121 0 212-82 212-188S377 44 256 44z';
     return (
         <svg
             className='boosted-logo'
@@ -37,18 +39,26 @@ export default function BoostedLogo({size = 24}: {size?: number}) {
                     />
                 </linearGradient>
             </defs>
-            <path
-                d={outline}
+            <rect
+                x='16'
+                y='16'
+                width='480'
+                height='480'
+                rx='108'
                 fill='#1B1E25'
-                stroke='#FF6A00'
-                strokeWidth='18'
-                strokeLinejoin='round'
             />
             <path
-                d='M298 92 150 262h88l-34 158 162-190h-92z'
+                d='M331 131a146 146 0 1 1-150 0'
+                fill='none'
+                stroke='#FFFFFF'
+                strokeWidth='54'
+                strokeLinecap='round'
+            />
+            <path
+                d='M296 96 176 276h76l-30 140 138-196h-80z'
                 fill='url(#boosted-logo-bolt)'
-                stroke='#FFF3E0'
-                strokeWidth='8'
+                stroke='#14161B'
+                strokeWidth='14'
                 strokeLinejoin='round'
             />
         </svg>

@@ -5,13 +5,13 @@
       <stop offset="0.55" stop-color="#FF6A00"/>
       <stop offset="1" stop-color="#FF3D00"/>
     </linearGradient>
-    <linearGradient id="bubble" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#2A2F3A"/>
       <stop offset="1" stop-color="#14161B"/>
     </linearGradient>
   </defs>
-  <!-- a conversation, charged: speech bubble with a bolt through it -->
-  <path d="M256 44c-121 0-212 82-212 190 0 60 29 113 76 148l-22 86 104-52c17 4 35 6 54 6 121 0 212-82 212-188S377 44 256 44z" fill="url(#bubble)"/>
-  <path d="M256 44c-121 0-212 82-212 190 0 60 29 113 76 148l-22 86 104-52c17 4 35 6 54 6 121 0 212-82 212-188S377 44 256 44z" fill="none" stroke="#FF6A00" stroke-width="18" stroke-linejoin="round"/>
-  <path d="M298 92 150 262h88l-34 158 162-190h-92z" fill="url(#bolt)" stroke="#FFF3E0" stroke-width="8" stroke-linejoin="round"/>
+  <!-- a rounded tile with an open ring, a nod to the messenger it builds on, charged with a bolt -->
+  <rect x="16" y="16" width="480" height="480" rx="108" fill="url(#tile)"/>
+  <path d="M331 131a146 146 0 1 1-150 0" fill="none" stroke="#FFFFFF" stroke-width="54" stroke-linecap="round"/>
+  <path d="M296 96 176 276h76l-30 140 138-196h-80z" fill="url(#bolt)" stroke="#14161B" stroke-width="14" stroke-linejoin="round"/>
 </svg>
