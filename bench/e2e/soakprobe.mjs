@@ -30,6 +30,7 @@ try {
     await S.waitState((x) => x.me && x.syncedAt, 'sync');
     await S.openFrom('main', 'dms');
     await S.openFrom('main', 'channels');
+    console.log('toplevels', JSON.stringify(S.toplevels()));
     console.log('idle for', IDLE, 's');
     await sleep(IDLE * 1000);
     for (let n = 1; n <= CYCLES; n++) {
@@ -40,7 +41,7 @@ try {
         try {
             await S.waitState((x) => x.dms[0]?.channelId === fx.dms[who].id, 'the DM to move up', 20000);
             const r = await S.openEntry('dms', fx.dms[who].id, post.message, 20000);
-            console.log('cycle', n, 'ok', r.ms, 'ms');
+            console.log('cycle', n, 'ok', r.ms, 'ms', JSON.stringify(S.toplevels()));
         } catch (e) {
             failed++;
             const view = await S.webView('dms').catch(() => null);

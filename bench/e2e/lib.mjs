@@ -39,10 +39,15 @@ export class Session {
     freshProfile() {
         // Anything still running on this run directory is a leftover of an interrupted run: it
         // would be counted in this run's measurements.
-        const mine = `XDG_CONFIG_HOME=${path.join(this.runDir, 'config')}`;
-        for (const pid of fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d))) {
+        // The same goes for an instance left by any other end-to-end run (a killed probe): its
+        // windows sit in the same compositor and are counted with this run's windows.
+        const runs = path.dirname(this.runDir) + path.sep;
+        const leftover = (v) => v.startsWith(`XDG_CONFIG_HOME=${runs}`) && /^(e2e-|campaign-)/.test(v.slice(`XDG_CONFIG_HOME=${runs}`.length));
+        for (const pid of fs.readdirSync('/proc').filter((d) => /^\d+$/.test(d) && Number(d) !== process.pid)) {
             try {
-                if (fs.readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(mine)) {
+                // (Chromium overwrites its environment block, so the command line is checked too:
+                // only one end-to-end run at a time can hold the relay's port.)
+                if (fs.readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').some(leftover) || fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8').split('\0').includes(this.proxy.arg)) {
                     process.kill(Number(pid), 'SIGKILL');
                 }
             } catch { /* not ours, or gone */ }

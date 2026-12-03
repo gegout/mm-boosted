@@ -916,7 +916,12 @@ try {
             assert(appAlive(), 'the application died');
             assert(reports() === before, `${reports() - before} error reports were written`);
             const native = (await S.windows()).length;
-            assert(stray() === null || stray() === native, `the compositor shows ${stray()} windows, the application has ${native}`);
+            // A closed window leaves the compositor a moment after the application lets go of it.
+            const t0 = Date.now();
+            while (stray() !== null && stray() !== native && Date.now() - t0 < 15000) {
+                await sleep(500);
+            }
+            assert(stray() === null || stray() === native, `the compositor shows ${stray()} windows (${S.toplevels().join(' | ').slice(0, 200)}), the application has ${native}`);
             await ensureWindows();
             return {windows: native};
         });
@@ -1036,13 +1041,16 @@ try {
                 log('soak', name, JSON.stringify(soak[name]).slice(0, 300));
                 save();
             };
-            const mixed = async (name, minutes) => {
+            const mixed = async (name, minutes, minCycles = 0) => {
                 const end = Date.now() + (minutes * unit * 1000);
                 const acc0 = S.snapshot();
                 const t0 = Date.now();
                 const sent = [];
                 let n = 0;
-                while (Date.now() < end && !fs.existsSync(STOP)) {
+                const step = (label, t) => {
+                    (soak.stepMs ||= {})[label] = (soak.stepMs[label] || 0) + (Date.now() - t);
+                };
+                while ((Date.now() < end || n < minCycles) && !fs.existsSync(STOP)) {
                     n++;
                     soak.cycles++;
                     try {
@@ -1053,8 +1061,13 @@ try {
                         const t1 = Date.now();
                         await S.waitState((x) => x.dms[0]?.channelId === dm(who), 'the DM to move up', 20000);
                         perf.dashboardMs.push(Date.now() - t1);
+                        let ts = Date.now();
                         await ensureWindows();
+                        step('ensureWindows', ts);
+                        ts = Date.now();
                         const r = await S.openEntry('dms', dm(who), a.message, 20000);
+                        step('openDm', ts);
+                        ts = Date.now();
                         perf.switchMs.push(r.ms);
                         if (n % 2 === 0) {
                             const text = uniq('soak-out');
@@ -1065,6 +1078,8 @@ try {
                             perf.sendMs.push(out.ms);
                             expected.push({id: out.id, channelId: dm(who), text, kind: 'outgoing'});
                         }
+                        step('send', ts);
+                        ts = Date.now();
                         if (n % 3 === 0) {
                             await S.mainSection('dashboard');
                             const link = await S.shell(`(() => { const b = document.querySelector('.boosted-source'); if (!b) return null; b.click(); return b.dataset.postId; })()`);
@@ -1072,16 +1087,22 @@ try {
                                 await sleep(1500);
                             }
                         }
+                        step('dashboardLink', ts);
+                        ts = Date.now();
                         if (n % 4 === 0) {
                             const k = n % 8 === 0 ? 'dms' : 'channels';
                             await S.closeWindow(k);
                             perf.openAgainMs.push(await S.openFrom('main', k));
                         }
+                        step('reopen', ts);
+                        ts = Date.now();
                         const c = await S.openEntry('channels', b.channel_id, b.message, 20000).catch(async () => {
+                            soak.channelFallbacks = (soak.channelFallbacks || 0) + 1;
                             await S.shell(`window.desktop.boosted.openLink({postId: '${b.id}'})`);
                             const view = await S.webView('channels');
                             return {view, ok: await waitDom(view, b.message, 20000)};
                         });
+                        step('openChannel', ts);
                         if (c.ok === false) {
                             soak.missing.push(b.id);
                         }
@@ -1106,9 +1127,9 @@ try {
             };
             // The two idle checkpoints must be equivalent: a minute of the same activity first, so
             // that what the application starts once and keeps (the audio service after the first
-            // notification sound, the conversations each window has shown) is in both. It is not
-            // part of the 75 minutes.
-            await mixed('warmup', 1);
+            // notification sound, what the web application caches for each conversation it has
+            // shown) is in both. It is not part of the 75 minutes.
+            await mixed('warmup', 1, 12); // twelve cycles: every conversation of the soak has been shown
             soak.cycles = 0;
             await quiet('idle1', 10);
             await mixed('mixed1', 20);
