@@ -528,7 +528,7 @@ export class BoostedService extends EventEmitter {
         }
         if (WAKING_EVENTS.has(message.event) || message.event.startsWith('custom_')) {
             // The views hear the same event on their own connection: they must be awake for it.
-            this.emit('server-event');
+            this.emit('server-event', message.event);
         }
         let channelId: unknown = message.broadcast?.channel_id;
         if (typeof message.data?.post === 'string') {

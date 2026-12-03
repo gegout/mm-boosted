@@ -100,9 +100,10 @@ export class IdleFreezer {
         }
     };
 
-    wakeAll = () => {
+    wakeAll = (why?: unknown) => {
+        const reason = typeof why === 'string' ? why : 'window focus';
         for (const entry of this.entries.values()) {
-            this.touch(entry, 'all');
+            this.touch(entry, reason);
         }
     };
 
