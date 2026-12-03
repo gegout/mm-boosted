@@ -136,6 +136,15 @@ const ensureWindows = async () => {
             await S.openFrom('main', k);
         }
     }
+    // Windows are told apart by their titles, which a new window only gets once its page has
+    // loaded: wait until each of the three can be identified.
+    for (let i = 0; S.realCompositor && i < 50; i++) {
+        const t = S.toplevels();
+        if (t.length === 3 && t.filter((x) => x.startsWith('Direct messages')).length === 1 && t.filter((x) => x.startsWith('Channels')).length === 1) {
+            break;
+        }
+        await sleep(200);
+    }
 };
 const domHas = (view, text) => S.cdp.value(view, `[...document.querySelectorAll('#postListContent [id^="post_"]')].some((p) => p.innerText.includes(${JSON.stringify(text)}))`);
 const waitDom = async (view, text, timeoutMs = 20000) => !(await S.cdp.waitFor(view, `[...document.querySelectorAll('#postListContent [id^="post_"], [id^="rhsPost_"]')].some((p) => p.innerText.includes(${JSON.stringify(text)}))`, {timeoutMs})).timeout;
@@ -956,7 +965,10 @@ try {
                 for (const k of order) {
                     await S.openFrom('main', k);
                 }
-                assert((await S.openWindows()).length === 3, 'reopening went wrong');
+                for (let i = 0; i < 25 && (await S.openWindows()).length !== 3; i++) { // a window is shown once its page has loaded
+                    await sleep(200);
+                }
+                assert((await S.openWindows()).length === 3, 'reopening went wrong: ' + JSON.stringify((await S.windows()).map((x) => [x.kind, x.state, x.shown])));
             }
             await S.closeWindow('main');
             await sleep(1500);
