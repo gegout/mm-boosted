@@ -30,11 +30,13 @@ const states = (contents) => contents.debugger.sendCommand.mock.calls.filter((c)
 describe('app/boosted/idleFreezer', () => {
     let freezer;
     let contents;
+    let view;
     beforeEach(() => {
         jest.useFakeTimers();
         freezer = new IdleFreezer();
         contents = makeContents();
-        freezer.track(contents);
+        view = {getVisible: jest.fn(() => true), setVisible: jest.fn()};
+        freezer.track(contents, view);
         contents.emit('did-finish-load');
     });
     afterEach(() => {
@@ -51,6 +53,40 @@ describe('app/boosted/idleFreezer', () => {
         expect(freezer.isFrozen(contents)).toBe(true);
         contents.emit('input-event');
         expect(states(contents)).toEqual(['frozen', 'active']);
+        expect(freezer.isFrozen(contents)).toBe(false);
+    });
+
+    it('puts a woken view back on screen, because freezing leaves the page hidden', async () => {
+        jest.advanceTimersByTime(QUIET_MS + 20000);
+        await flush();
+        expect(view.setVisible).not.toHaveBeenCalled();
+        contents.emit('input-event');
+        await flush();
+        expect(view.setVisible.mock.calls).toEqual([[false], [true]]);
+
+        // A view that is not on screen (another tab is current) stays that way.
+        view.setVisible.mockClear();
+        view.getVisible.mockReturnValue(false);
+        jest.advanceTimersByTime(QUIET_MS + 20000);
+        await flush();
+        freezer.wakeAll();
+        await flush();
+        expect(view.setVisible).not.toHaveBeenCalled();
+    });
+
+    it('collects garbage before a view sleeps, and does not freeze a view woken meanwhile', async () => {
+        let collected;
+        contents.debugger.sendCommand = jest.fn((method) => (method === 'HeapProfiler.collectGarbage' ? new Promise((resolve) => {
+            collected = resolve;
+        }) : Promise.resolve({})));
+        jest.advanceTimersByTime(QUIET_MS + 20000);
+        await flush();
+        expect(contents.debugger.sendCommand).toHaveBeenCalledWith('HeapProfiler.collectGarbage');
+        expect(states(contents)).toEqual([]);
+        contents.emit('input-event');
+        collected();
+        await flush();
+        expect(states(contents)).toEqual(['active']);
         expect(freezer.isFrozen(contents)).toBe(false);
     });
 

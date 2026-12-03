@@ -12,8 +12,12 @@ export const QUIET_MS = Number(process.env.MM_BOOSTED_FREEZE_AFTER_MS) || 60 * 1
 const CHECK_MS = 15 * 1000;
 const STALE_REQUEST_MS = 10 * 60 * 1000;
 
+/** The part of a view the freezer needs to put a woken page back on screen. */
+export type Showable = {getVisible: () => boolean; setVisible: (visible: boolean) => void};
+
 type Entry = {
     contents: WebContents;
+    view?: Showable;
     lastActive: number;
     frozen: boolean;
     attached: boolean;
@@ -44,12 +48,12 @@ export class IdleFreezer {
     /** Set by the owner: true while something (a call) needs every view awake. */
     isBlocked: () => boolean = () => false;
 
-    track = (contents: WebContents) => {
+    track = (contents: WebContents, view?: Showable) => {
         if (!this.enabled || this.entries.has(contents.id)) {
             return;
         }
         const id = contents.id;
-        const entry: Entry = {contents, lastActive: Date.now(), frozen: false, attached: false, changing: false, requests: new Map()};
+        const entry: Entry = {contents, view, lastActive: Date.now(), frozen: false, attached: false, changing: false, requests: new Map()};
         this.entries.set(id, entry);
         contents.on('input-event', () => this.touch(entry));
         contents.on('focus', () => this.touch(entry));
@@ -139,10 +143,46 @@ export class IdleFreezer {
             return;
         }
         entry.frozen = frozen;
-        contents.debugger.sendCommand('Page.setWebLifecycleState', {state: frozen ? 'frozen' : 'active'}).catch((error) => {
-            log.debug('could not change the state of a view', {message: (error as Error).message});
+        const change = () => {
+            if (contents.isDestroyed() || !entry.attached || entry.frozen !== frozen) {
+                return undefined; // woken (or frozen) again in the meantime
+            }
+            return contents.debugger.sendCommand('Page.setWebLifecycleState', {state: frozen ? 'frozen' : 'active'}).then(() => {
+                if (!frozen) {
+                    this.show(entry);
+                }
+            });
+        };
+
+        // A page going to sleep first gives back what it no longer uses: a frozen page does not
+        // collect its own garbage, and would hold on to it for as long as it sleeps.
+        const failed = (error: Error) => {
+            log.debug('could not change the state of a view', {message: error.message});
             entry.frozen = false;
-        });
+        };
+        if (frozen) {
+            contents.debugger.sendCommand('HeapProfiler.collectGarbage').catch(() => {}).then(change).catch(failed);
+        } else {
+            change()?.catch(failed);
+        }
+    };
+
+    // Freezing marks the page hidden and waking does not undo that: a page left hidden stops
+    // drawing, so a woken conversation would not show new messages. Showing the view again is
+    // what tells the page it is visible.
+    private show = (entry: Entry) => {
+        const {contents, view} = entry;
+        if (!view || contents.isDestroyed() || entry.frozen) {
+            return;
+        }
+        try {
+            if (view.getVisible()) {
+                view.setVisible(false);
+                view.setVisible(true);
+            }
+        } catch (error) {
+            log.debug('could not show a view again', {message: (error as Error).message});
+        }
     };
 
     private check = () => {

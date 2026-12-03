@@ -116,7 +116,7 @@ export class WebContentsManager {
         webContentsView.getWebContentsView().webContents.on('blur', () => {
             this.focusedWebContentsView = undefined;
         });
-        IdleFreezer.track(webContentsView.getWebContentsView().webContents);
+        IdleFreezer.track(webContentsView.getWebContentsView().webContents, webContentsView.getWebContentsView());
         if (!deferLoad) {
             webContentsView.load(view.getLoadingURL());
         }
