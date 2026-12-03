@@ -1013,6 +1013,7 @@ try {
             soak.errors = [];
             const unit = 60 * SCALE;
             const quiet = async (name, minutes) => {
+                await S.tidy(); // the harness's own polling garbage, see Session.tidy
                 await sleep(minutes * unit * 0.2 * 1000); // settle: the segment lasts exactly `minutes`
                 const reqs = stub.requests.length;
                 const up = proxy.bytesUp;
@@ -1092,7 +1093,13 @@ try {
                     }
                     await sleep(4000);
                 }
+                // Every idle checkpoint looks at the same two conversations, so that the checkpoints
+                // compare like with like.
+                await ensureWindows();
+                await S.openEntry('dms', dm('alice'), null, 20000).catch((e) => soak.errors.push(`${name}: ${String(e.message).slice(0, 120)}`));
+                await S.openEntry('channels', ch('infra'), null, 20000).catch(() => S.shell(`window.desktop.boosted.openLink({channelId: '${ch('infra')}'})`));
                 await S.waitState(settled, 'the queue to drain', 240000).catch(() => soak.errors.push(`${name}: analysis queue did not drain`));
+                soak.sendMisses = S.sendMisses;
                 soak[name] = {cycles: n, seconds: Math.round((Date.now() - t0) / 1000), sent: sent.length, before: acc0, after: S.snapshot()};
                 log('soak', name, JSON.stringify(soak[name]));
                 save();

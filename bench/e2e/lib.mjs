@@ -296,17 +296,26 @@ export class Session {
         const view = await this.webView(kind);
         const r = await this.cdp.waitFor(view, marker ? `[...document.querySelectorAll('#postListContent [id^="post_"]')].some((p) => p.innerText.includes(${JSON.stringify(marker)}))` : `!!document.getElementById('post_textbox')`, {timeoutMs});
         assert(!r.timeout, `${kind}: the conversation did not open`);
+        this.openedAt = Date.now();
         return {view, ms: Date.now() - t0};
     }
 
     // Types into the composer and presses Enter; delivery is confirmed on the server through the
     // account given in `as` (by default the sender), and the post id is returned.
     async sendIn(view, channelId, text, {as = 'me', retries = 4} = {}) {
+        // The web application ignores Enter for a moment after a conversation is opened (the key
+        // reaches the composer and is left unhandled: measured on 21 of 100 sends made 0.3 s
+        // after opening). Nobody types a message that fast: start as a person would.
+        const since = Date.now() - (this.openedAt || 0);
+        if (since < 1000) {
+            await sleep(1000 - since);
+        }
         const t0 = Date.now();
         for (let attempt = 0; attempt < retries; attempt++) {
             await this.cdp.eval(view, `document.getElementById('post_textbox').focus()`);
             await this.cdp.type(view, text);
             await sleep(250);
+            await this.cdp.eval(view, `(() => { if (!window.__keys) { window.__keys = []; window.addEventListener('keydown', (e) => { window.__keys.push([e.key, Date.now(), e.target?.id || e.target?.tagName, e.isTrusted]); window.__keys = window.__keys.slice(-4); setTimeout(() => window.__keys.length && window.__keys[window.__keys.length - 1].push(e.defaultPrevented), 0); }, true); } window.__keys.length = 0; })()`);
             await this.cdp.key(view, 'Enter', {code: 'Enter', vk: 13});
             for (let i = 0; i < 8; i++) {
                 await sleep(250);
@@ -316,6 +325,8 @@ export class Session {
                     return {id: hit[0].id, copies: hit.length, ms: Date.now() - t0, attempts: attempt + 1};
                 }
             }
+            // Why the message did not go: what the composer holds, and where the page is.
+            (this.sendMisses ||= []).push(await this.cdp.value(view, `JSON.stringify({value: document.getElementById('post_textbox')?.value?.length ?? null, active: document.activeElement?.id || document.activeElement?.tagName, path: location.pathname.split('/').pop(), vis: document.visibilityState, focus: document.hasFocus(), keys: window.__keys, disabled: !!document.querySelector('[data-testid="SendMessageButton"]')?.disabled, err: document.querySelector('.post-error, .has-error')?.innerText?.slice(0, 60) || null, modal: !!document.querySelector('.modal.in, [role="dialog"]'), sugg: !!document.querySelector('.suggestion-list__content')})`).catch((e) => String(e.message)));
             await this.cdp.eval(view, `(() => { const t = document.getElementById('post_textbox'); t.focus(); t.select(); document.execCommand('delete'); })()`);
         }
         throw new Error('the message did not reach the server: ' + text.slice(0, 40));
@@ -373,7 +384,25 @@ export class Session {
         const procs = sampleTree(this.app.pid, this.app.marker, {memory: true}).procs.
             map((p) => ({role: p.role, cpuPct: this.lastCpuByPid?.[p.pid], pssMiB: Math.round(p.pss / 1024), what: (names[p.pid] || []).join(' | ')})).
             filter((p) => p.pssMiB >= 5).sort((a, b) => b.pssMiB - a.pssMiB);
-        return {procs, heaps};
+        const main = await this.node.eval(`(() => { const m = process.memoryUsage(); return [m.heapUsed, m.external, m.arrayBuffers].map((n) => Math.round(n / 1048576)); })()`, 10000).catch(() => ({}));
+        return {procs, heaps, mainHeapExternalBuffersMiB: main.value};
+    }
+
+    // The harness polls the application's own pages through the debugging interface, and every poll leaves garbage there (measured: 3000 state polls add about
+    // 50 MiB to the main window's page). Collect it, so that memory checkpoints show the
+    // application and not the instrument.
+    async tidy() {
+        const within = (p, ms = 15000) => Promise.race([p, sleep(ms).then(() => 'timeout')]);
+        const slow = [];
+        for (const t of (await this.cdp.targets()).filter((x) => x.type === 'page' && !this.isServer(x))) {
+            const sid = await within(this.cdp.session(t.targetId).catch(() => null));
+            if (sid && sid !== 'timeout') {
+                if (await within(this.cdp.send('HeapProfiler.collectGarbage', {}, sid)) === 'timeout') {
+                    slow.push(t.url.slice(-30));
+                }
+            }
+        }
+        return slow;
     }
 
     snapshot() {
