@@ -1,0 +1,2431 @@
+{
+ "label": "final",
+ "at": "2026-12-03T15:15:28.860Z",
+ "commit": "eff3bd2",
+ "scale": 1,
+ "elapsedS": 5206,
+ "counts": {
+  "PASS": 40,
+  "FAIL": 2,
+  "BLOCKED": 0,
+  "UNTESTED": 0
+ },
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "perf": {
+  "startMs": [
+   3098,
+   3895,
+   3523,
+   3972,
+   2946,
+   3071,
+   2711,
+   2430,
+   2403,
+   2402
+  ],
+  "openFirstMs": [
+   106,
+   127,
+   51,
+   94,
+   66,
+   105,
+   48,
+   95,
+   71,
+   93
+  ],
+  "openAgainMs": [
+   45,
+   11,
+   15,
+   10,
+   9,
+   13,
+   8,
+   10,
+   7,
+   13,
+   13,
+   10,
+   14,
+   10,
+   11,
+   5,
+   12,
+   4,
+   8,
+   10,
+   11,
+   7,
+   6,
+   4,
+   11,
+   48,
+   62,
+   64,
+   55,
+   78,
+   58,
+   42,
+   51,
+   29,
+   68,
+   65,
+   56,
+   51,
+   46,
+   59,
+   69,
+   46,
+   45,
+   51,
+   53,
+   51,
+   57,
+   49,
+   86,
+   47,
+   65,
+   24,
+   64,
+   46,
+   87,
+   41,
+   71,
+   81,
+   47,
+   60,
+   80,
+   56,
+   42,
+   58,
+   71,
+   27,
+   52,
+   35,
+   52,
+   42,
+   57,
+   38,
+   39,
+   42,
+   59,
+   48,
+   44,
+   42,
+   47,
+   42,
+   36,
+   54,
+   46,
+   42,
+   39,
+   57,
+   66,
+   38,
+   35,
+   60,
+   63,
+   40,
+   31,
+   40,
+   54,
+   40,
+   47,
+   109,
+   40,
+   47,
+   33,
+   83,
+   27,
+   44,
+   52,
+   52,
+   29,
+   55,
+   47,
+   44,
+   49,
+   8,
+   11,
+   6,
+   8,
+   8,
+   9,
+   12,
+   14,
+   9,
+   10,
+   12,
+   10
+  ],
+  "switchMs": [
+   311,
+   94,
+   61,
+   58,
+   70,
+   58,
+   59,
+   60,
+   95,
+   49,
+   50,
+   65,
+   44,
+   50,
+   57,
+   54,
+   57,
+   59,
+   33,
+   66,
+   46,
+   48,
+   69,
+   26,
+   92,
+   45,
+   76,
+   49,
+   38,
+   58,
+   60,
+   48,
+   58,
+   60,
+   92,
+   48,
+   57,
+   57,
+   69,
+   68,
+   74,
+   69,
+   81,
+   58,
+   63,
+   26,
+   28,
+   78,
+   78,
+   67,
+   79,
+   40,
+   61,
+   67,
+   70,
+   56,
+   64,
+   60,
+   72,
+   63,
+   54,
+   860,
+   383,
+   279,
+   284,
+   317,
+   345,
+   87,
+   401,
+   406,
+   22,
+   467,
+   241,
+   346,
+   425,
+   294,
+   217,
+   465,
+   494,
+   380,
+   217,
+   368,
+   499,
+   373,
+   255,
+   316,
+   271,
+   347,
+   367,
+   261,
+   324,
+   372,
+   179,
+   330,
+   455,
+   448,
+   270,
+   324,
+   440,
+   375,
+   220,
+   384,
+   180,
+   423,
+   276,
+   329,
+   530,
+   349,
+   171,
+   278,
+   310,
+   422,
+   427,
+   275,
+   420,
+   407,
+   176,
+   581,
+   364,
+   212,
+   301,
+   339,
+   593,
+   185,
+   343,
+   523,
+   512,
+   424,
+   305,
+   282,
+   467,
+   326,
+   225,
+   307,
+   286,
+   353,
+   235,
+   351,
+   503,
+   352,
+   235,
+   371,
+   301,
+   308,
+   326,
+   304,
+   321,
+   392,
+   200,
+   343,
+   431,
+   403,
+   382,
+   298,
+   493,
+   438,
+   317,
+   449,
+   257,
+   344,
+   423,
+   229,
+   462,
+   577,
+   328,
+   339,
+   445,
+   492,
+   366,
+   417,
+   294,
+   206,
+   511,
+   410,
+   325,
+   475,
+   356,
+   236,
+   440,
+   219,
+   252,
+   195,
+   180,
+   391,
+   258,
+   347,
+   254,
+   267,
+   439,
+   524,
+   507,
+   452,
+   455,
+   502,
+   255,
+   494,
+   432,
+   393,
+   162,
+   348,
+   441,
+   217,
+   634,
+   467,
+   446,
+   611,
+   409,
+   342,
+   334,
+   188,
+   478,
+   472,
+   411,
+   298,
+   365,
+   462,
+   366,
+   504,
+   321,
+   203,
+   470,
+   241,
+   317,
+   212,
+   465,
+   228,
+   356,
+   314,
+   218,
+   318,
+   237,
+   260,
+   361,
+   366,
+   401,
+   271,
+   302,
+   306,
+   223,
+   271,
+   419,
+   365,
+   311,
+   234,
+   177,
+   423,
+   257,
+   415,
+   484,
+   325,
+   468,
+   206,
+   200,
+   331,
+   373,
+   242,
+   343,
+   328,
+   502,
+   364,
+   265,
+   354,
+   349,
+   304,
+   317,
+   333,
+   238,
+   238,
+   338,
+   339,
+   281,
+   318,
+   287,
+   346,
+   275,
+   371,
+   340,
+   283,
+   321,
+   347,
+   250,
+   246,
+   228,
+   292,
+   361,
+   288,
+   291,
+   287,
+   321,
+   251,
+   276,
+   196,
+   222,
+   265,
+   260,
+   225,
+   282,
+   320,
+   261,
+   287,
+   256,
+   239,
+   247,
+   293,
+   579,
+   345,
+   446,
+   185,
+   418,
+   254,
+   232,
+   347,
+   332,
+   307,
+   427,
+   310,
+   239,
+   266,
+   320,
+   212,
+   310,
+   257,
+   277,
+   260,
+   180,
+   330,
+   328,
+   176,
+   259,
+   276,
+   526,
+   237,
+   275,
+   297,
+   445,
+   261,
+   351,
+   250,
+   315,
+   262,
+   302,
+   275,
+   238,
+   230,
+   472,
+   386,
+   353,
+   271,
+   172,
+   320,
+   264,
+   250,
+   320,
+   305,
+   327,
+   210,
+   227,
+   304,
+   318,
+   265,
+   318,
+   390,
+   361,
+   250,
+   257,
+   302,
+   355,
+   316,
+   354,
+   318,
+   239,
+   240,
+   320,
+   263,
+   305,
+   287,
+   291,
+   331,
+   320,
+   279,
+   269,
+   285,
+   320,
+   273,
+   346,
+   305,
+   327,
+   292,
+   267,
+   190,
+   378,
+   252,
+   278,
+   258,
+   245,
+   300,
+   151,
+   284,
+   268,
+   332,
+   430,
+   258,
+   373,
+   182,
+   317,
+   300,
+   299,
+   332,
+   454,
+   19,
+   33,
+   42,
+   54,
+   46,
+   43,
+   55,
+   53,
+   53,
+   53,
+   16,
+   77,
+   63,
+   79,
+   38,
+   23,
+   54,
+   62,
+   50,
+   63
+  ],
+  "linkMs": [
+   778,
+   733,
+   280
+  ],
+  "sendMs": [
+   900,
+   964,
+   727,
+   766,
+   796,
+   716,
+   696,
+   689,
+   683,
+   710,
+   934,
+   873,
+   721,
+   841,
+   738,
+   713,
+   778,
+   881,
+   1019,
+   830,
+   908,
+   832,
+   930,
+   761,
+   841,
+   852,
+   905,
+   792,
+   756,
+   798,
+   881,
+   839,
+   824,
+   774,
+   828,
+   849,
+   960,
+   711,
+   766,
+   892,
+   3218,
+   969,
+   945,
+   770,
+   3016,
+   841,
+   828,
+   915,
+   825,
+   801,
+   902,
+   787,
+   904,
+   849,
+   962,
+   3154,
+   795,
+   864,
+   1040,
+   3154,
+   963,
+   3207,
+   1059,
+   950,
+   3161,
+   830,
+   1048,
+   913,
+   3095,
+   3303,
+   923,
+   3523,
+   3282,
+   979,
+   943,
+   950,
+   824,
+   878,
+   932,
+   3187,
+   935,
+   840,
+   897,
+   3160,
+   788,
+   818,
+   918,
+   848,
+   3258,
+   3043,
+   3064,
+   3133,
+   748,
+   835,
+   778,
+   740,
+   3076,
+   861,
+   3060,
+   778,
+   3062,
+   879,
+   860,
+   666,
+   3130,
+   949,
+   3049,
+   751,
+   764,
+   799,
+   820,
+   754,
+   3064,
+   832,
+   830,
+   840,
+   847,
+   810,
+   837,
+   3112,
+   900,
+   695,
+   3062,
+   761,
+   3060,
+   3096,
+   3101,
+   3089,
+   730,
+   892,
+   3158,
+   707,
+   3122,
+   891,
+   802,
+   764,
+   874,
+   776,
+   3099,
+   3129,
+   3055,
+   911,
+   3054,
+   782,
+   3099,
+   903,
+   3066,
+   774,
+   3055,
+   850,
+   3062,
+   812,
+   3063,
+   839,
+   3047,
+   810,
+   3109,
+   873,
+   3089,
+   725,
+   3166,
+   804,
+   755,
+   778,
+   3072,
+   927,
+   777,
+   3124,
+   792,
+   800,
+   3135,
+   808,
+   775,
+   830,
+   3019,
+   3100,
+   727,
+   896,
+   3078,
+   3111,
+   3234,
+   817,
+   686,
+   3061,
+   650,
+   711,
+   747,
+   634,
+   633,
+   847,
+   763,
+   701,
+   710,
+   710,
+   710
+  ],
+  "dashboardMs": [
+   1064,
+   467,
+   710,
+   489,
+   644,
+   440,
+   663,
+   759,
+   648,
+   70,
+   669,
+   669,
+   445,
+   477,
+   399,
+   682,
+   756,
+   449,
+   750,
+   730,
+   479,
+   453,
+   737,
+   480,
+   478,
+   722,
+   448,
+   446,
+   456,
+   741,
+   465,
+   421,
+   463,
+   723,
+   457,
+   713,
+   798,
+   449,
+   732,
+   707,
+   460,
+   455,
+   771,
+   477,
+   466,
+   432,
+   439,
+   437,
+   655,
+   649,
+   745,
+   429,
+   733,
+   739,
+   765,
+   762,
+   478,
+   752,
+   485,
+   453,
+   762,
+   745,
+   708,
+   462,
+   485,
+   775,
+   765,
+   431,
+   413,
+   420,
+   809,
+   414,
+   437,
+   726,
+   501,
+   715,
+   457,
+   730,
+   718,
+   790,
+   452,
+   756,
+   701,
+   706,
+   729,
+   748,
+   422,
+   463,
+   771,
+   477,
+   768,
+   479,
+   452,
+   696,
+   448,
+   737,
+   416,
+   494,
+   410,
+   756,
+   704,
+   749,
+   490,
+   445,
+   449,
+   779,
+   519,
+   749,
+   712,
+   480,
+   704,
+   466,
+   731,
+   688,
+   673,
+   808,
+   684,
+   512,
+   675,
+   415,
+   983,
+   687,
+   500,
+   649,
+   503,
+   672,
+   528,
+   800,
+   532,
+   445,
+   476,
+   469,
+   965,
+   619,
+   465,
+   779,
+   501,
+   641,
+   631,
+   685,
+   666,
+   780,
+   785,
+   462,
+   785,
+   492,
+   477,
+   745,
+   485,
+   655,
+   691,
+   435,
+   661,
+   659,
+   513,
+   750,
+   527,
+   803,
+   651,
+   621,
+   421,
+   461,
+   673,
+   497,
+   700,
+   652,
+   737,
+   640,
+   450,
+   735,
+   632,
+   715,
+   423,
+   425,
+   479,
+   456,
+   409,
+   717,
+   472,
+   701,
+   691,
+   424,
+   505,
+   473,
+   676,
+   736,
+   498,
+   430,
+   777,
+   494,
+   393,
+   651,
+   644,
+   457,
+   711,
+   704,
+   694,
+   461,
+   661,
+   502,
+   424,
+   736,
+   653,
+   626,
+   693,
+   691,
+   412,
+   407,
+   697,
+   416,
+   719,
+   426,
+   749,
+   755,
+   459,
+   415,
+   498,
+   439,
+   769,
+   400,
+   709,
+   639,
+   514,
+   786,
+   482,
+   439,
+   708,
+   697,
+   679,
+   428,
+   729,
+   697,
+   757,
+   675,
+   752,
+   685,
+   438,
+   700,
+   522,
+   655,
+   455,
+   747,
+   428,
+   409,
+   393,
+   458,
+   497,
+   393,
+   673,
+   498,
+   799,
+   457,
+   756,
+   683,
+   483,
+   715,
+   706,
+   699,
+   761,
+   467,
+   725,
+   700,
+   721,
+   735,
+   468,
+   680,
+   489,
+   686,
+   642,
+   692,
+   734,
+   414,
+   453,
+   682,
+   642,
+   407,
+   648,
+   433,
+   675,
+   739,
+   444,
+   684,
+   713,
+   449,
+   740,
+   667,
+   697,
+   690,
+   459,
+   713,
+   389,
+   407,
+   730,
+   410,
+   731,
+   751,
+   402,
+   658,
+   403,
+   625,
+   637,
+   712,
+   420,
+   706,
+   721,
+   699,
+   427,
+   684,
+   687,
+   699,
+   646,
+   705,
+   423,
+   719,
+   702,
+   708,
+   677,
+   705,
+   431,
+   478,
+   480,
+   770,
+   648,
+   648,
+   679,
+   403,
+   421,
+   729,
+   634,
+   698,
+   408,
+   640,
+   681,
+   729,
+   722,
+   439,
+   454,
+   637,
+   702,
+   395,
+   639,
+   692,
+   417,
+   435,
+   746,
+   737,
+   401,
+   692
+  ],
+  "idle": {
+   "closeWindows": {
+    "open": {
+     "pssMiB": 1038,
+     "ussMiB": 848,
+     "processes": 21,
+     "renderers": 12
+    },
+    "closed": {
+     "pssMiB": 506,
+     "ussMiB": 326,
+     "processes": 10,
+     "renderers": 4
+    }
+   }
+  },
+  "soak": {
+   "missing": [],
+   "cycles": 339,
+   "errors": [],
+   "warmup": {
+    "cycles": 9,
+    "seconds": 65,
+    "sent": 18,
+    "before": {
+     "pssMiB": 800,
+     "ussMiB": 613,
+     "processes": 21,
+     "renderers": 12
+    },
+    "after": {
+     "pssMiB": 1062,
+     "ussMiB": 869,
+     "processes": 19,
+     "renderers": 12
+    }
+   },
+   "idle1": {
+    "seconds": 480,
+    "cpuPct": 11.53,
+    "pssMiB": 940,
+    "ussMiB": 747,
+    "peakPssMiB": 955,
+    "processes": 19,
+    "renderers": 12,
+    "byRole": {
+     "main": {
+      "n": 1,
+      "pssMiB": 132
+     },
+     "utility:audio.Audio": {
+      "n": 1,
+      "pssMiB": 19
+     },
+     "utility:network.Network": {
+      "n": 1,
+      "pssMiB": 24
+     },
+     "zygote": {
+      "n": 3,
+      "pssMiB": 18
+     },
+     "renderer": {
+      "n": 12,
+      "pssMiB": 641
+     },
+     "gpu-process": {
+      "n": 1,
+      "pssMiB": 86
+     }
+    },
+    "modelRequests": 0,
+    "kBToServer": 64,
+    "windows": [
+     "channels:normal",
+     "dms:normal",
+     "main:normal"
+    ],
+    "pages": {
+     "procs": [
+      {
+       "role": "renderer",
+       "pssMiB": 196,
+       "what": "window server/mock/messages/@bob"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 147,
+       "what": "window server/mock/channels/release-e93b27"
+      },
+      {
+       "role": "main",
+       "pssMiB": 132,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 108,
+       "what": "window server/mock/messages/@alice"
+      },
+      {
+       "role": "gpu-process",
+       "pssMiB": 86,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 36,
+       "what": "window mattermost-desktop://renderer/index.html"
+      },
+      {
+       "role": "utility:network.Network",
+       "pssMiB": 24,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 23,
+       "what": "window mattermost-desktop://renderer/boosted.html?view=channels"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 22,
+       "what": "window mattermost-desktop://renderer/boosted.html?view=dms"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 21,
+       "what": "window mattermost-desktop://renderer/loadingScreen.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 21,
+       "what": "window mattermost-desktop://renderer/loadingScreen.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 21,
+       "what": "window mattermost-desktop://renderer/loadingScreen.html"
+      },
+      {
+       "role": "utility:audio.Audio",
+       "pssMiB": 19,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 16,
+       "what": "window mattermost-desktop://renderer/urlView.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 16,
+       "what": "window mattermost-desktop://renderer/urlView.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 16,
+       "what": "window mattermost-desktop://renderer/urlView.html"
+      },
+      {
+       "role": "zygote",
+       "pssMiB": 10,
+       "what": ""
+      },
+      {
+       "role": "zygote",
+       "pssMiB": 6,
+       "what": ""
+      }
+     ],
+     "heaps": {
+      "mattermost-desktop://renderer/boosted.html?view=dms": [
+       {
+        "heapMiB": 3,
+        "nodes": 66
+       }
+      ],
+      "server/mock/messages/@bob": [
+       {
+        "heapMiB": 104,
+        "nodes": 2945
+       }
+      ],
+      "mattermost-desktop://renderer/loadingScreen.html": [
+       {
+        "heapMiB": 3,
+        "nodes": 10
+       },
+       {
+        "heapMiB": 3,
+        "nodes": 10
+       },
+       {
+        "heapMiB": 3,
+        "nodes": 10
+       }
+      ],
+      "mattermost-desktop://renderer/index.html": [
+       {
+        "heapMiB": 6,
+        "nodes": 231
+       }
+      ],
+      "mattermost-desktop://renderer/urlView.html": [
+       {
+        "heapMiB": 1,
+        "nodes": 9
+       },
+       {
+        "heapMiB": 1,
+        "nodes": 9
+       },
+       {
+        "heapMiB": 1,
+        "nodes": 9
+       }
+      ],
+      "server/mock/messages/@alice": [
+       {
+        "heapMiB": 61,
+        "nodes": 875
+       }
+      ],
+      "server/mock/channels/release-e93b27": [
+       {
+        "heapMiB": 74,
+        "nodes": 1673
+       }
+      ],
+      "mattermost-desktop://renderer/boosted.html?view=channels": [
+       {
+        "heapMiB": 3,
+        "nodes": 77
+       }
+      ]
+     }
+    }
+   },
+   "mixed1": {
+    "cycles": 150,
+    "seconds": 1201,
+    "sent": 300,
+    "before": {
+     "pssMiB": 920,
+     "ussMiB": 726,
+     "processes": 19,
+     "renderers": 12
+    },
+    "after": {
+     "pssMiB": 1027,
+     "ussMiB": 834,
+     "processes": 19,
+     "renderers": 12
+    }
+   },
+   "minimized": {
+    "seconds": 480,
+    "cpuPct": 1.9,
+    "pssMiB": 853,
+    "ussMiB": 659,
+    "peakPssMiB": 946,
+    "processes": 19,
+    "renderers": 12,
+    "byRole": {
+     "main": {
+      "n": 1,
+      "pssMiB": 140
+     },
+     "utility:audio.Audio": {
+      "n": 1,
+      "pssMiB": 19
+     },
+     "utility:network.Network": {
+      "n": 1,
+      "pssMiB": 24
+     },
+     "zygote": {
+      "n": 3,
+      "pssMiB": 18
+     },
+     "renderer": {
+      "n": 12,
+      "pssMiB": 565
+     },
+     "gpu-process": {
+      "n": 1,
+      "pssMiB": 87
+     }
+    },
+    "modelRequests": 0,
+    "kBToServer": 0,
+    "windows": [
+     "channels:minimized",
+     "dms:minimized",
+     "main:minimized"
+    ],
+    "pages": {
+     "procs": [
+      {
+       "role": "main",
+       "pssMiB": 140,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 131,
+       "what": "window server/mock/messages/@carol"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 122,
+       "what": "window server/mock/channels/release-e93b27"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 111,
+       "what": "window server/mock/messages/@alice"
+      },
+      {
+       "role": "gpu-process",
+       "pssMiB": 87,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 48,
+       "what": "window mattermost-desktop://renderer/index.html"
+      },
+      {
+       "role": "utility:network.Network",
+       "pssMiB": 24,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 22,
+       "what": "window mattermost-desktop://renderer/boosted.html?view=channels"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 22,
+       "what": "window mattermost-desktop://renderer/boosted.html?view=dms"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 21,
+       "what": "window mattermost-desktop://renderer/loadingScreen.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 21,
+       "what": "window mattermost-desktop://renderer/loadingScreen.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 21,
+       "what": "window mattermost-desktop://renderer/loadingScreen.html"
+      },
+      {
+       "role": "utility:audio.Audio",
+       "pssMiB": 19,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 16,
+       "what": "window mattermost-desktop://renderer/urlView.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 16,
+       "what": "window mattermost-desktop://renderer/urlView.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 16,
+       "what": "window mattermost-desktop://renderer/urlView.html"
+      },
+      {
+       "role": "zygote",
+       "pssMiB": 10,
+       "what": ""
+      },
+      {
+       "role": "zygote",
+       "pssMiB": 6,
+       "what": ""
+      }
+     ],
+     "heaps": {
+      "mattermost-desktop://renderer/loadingScreen.html": [
+       {
+        "heapMiB": 3,
+        "nodes": 10
+       },
+       {
+        "heapMiB": 3,
+        "nodes": 10
+       },
+       {
+        "heapMiB": 3,
+        "nodes": 10
+       }
+      ],
+      "mattermost-desktop://renderer/boosted.html?view=channels": [
+       {
+        "heapMiB": 2,
+        "nodes": 77
+       }
+      ],
+      "mattermost-desktop://renderer/index.html": [
+       {
+        "heapMiB": 9,
+        "nodes": 231
+       }
+      ],
+      "mattermost-desktop://renderer/urlView.html": [
+       {
+        "heapMiB": 1,
+        "nodes": 9
+       },
+       {
+        "heapMiB": 1,
+        "nodes": 9
+       },
+       {
+        "heapMiB": 1,
+        "nodes": 9
+       }
+      ],
+      "server/mock/messages/@alice": [
+       {
+        "heapMiB": 58,
+        "nodes": 875
+       }
+      ],
+      "mattermost-desktop://renderer/boosted.html?view=dms": [
+       {
+        "heapMiB": 3,
+        "nodes": 66
+       }
+      ],
+      "server/mock/channels/release-e93b27": [
+       {
+        "heapMiB": 70,
+        "nodes": 2131
+       }
+      ],
+      "server/mock/messages/@carol": [
+       {
+        "heapMiB": 79,
+        "nodes": 2302
+       }
+      ]
+     }
+    }
+   },
+   "mixed2": {
+    "cycles": 189,
+    "seconds": 1503,
+    "sent": 378,
+    "before": {
+     "pssMiB": 852,
+     "ussMiB": 659,
+     "processes": 19,
+     "renderers": 12
+    },
+    "after": {
+     "pssMiB": 1106,
+     "ussMiB": 912,
+     "processes": 19,
+     "renderers": 12
+    }
+   },
+   "idle2": {
+    "seconds": 480,
+    "cpuPct": 7.96,
+    "pssMiB": 955,
+    "ussMiB": 762,
+    "peakPssMiB": 967,
+    "processes": 19,
+    "renderers": 12,
+    "byRole": {
+     "main": {
+      "n": 1,
+      "pssMiB": 148
+     },
+     "utility:audio.Audio": {
+      "n": 1,
+      "pssMiB": 19
+     },
+     "utility:network.Network": {
+      "n": 1,
+      "pssMiB": 24
+     },
+     "zygote": {
+      "n": 3,
+      "pssMiB": 18
+     },
+     "renderer": {
+      "n": 12,
+      "pssMiB": 666
+     },
+     "gpu-process": {
+      "n": 1,
+      "pssMiB": 87
+     }
+    },
+    "modelRequests": 0,
+    "kBToServer": 64,
+    "windows": [
+     "channels:normal",
+     "dms:normal",
+     "main:normal"
+    ],
+    "pages": {
+     "procs": [
+      {
+       "role": "renderer",
+       "pssMiB": 185,
+       "what": "window server/mock/channels/release-e93b27"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 159,
+       "what": "window server/mock/messages/@rde93b27frank"
+      },
+      {
+       "role": "main",
+       "pssMiB": 148,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 118,
+       "what": "window server/mock/messages/@alice"
+      },
+      {
+       "role": "gpu-process",
+       "pssMiB": 87,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 52,
+       "what": "window mattermost-desktop://renderer/index.html"
+      },
+      {
+       "role": "utility:network.Network",
+       "pssMiB": 24,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 22,
+       "what": "window mattermost-desktop://renderer/boosted.html?view=channels"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 21,
+       "what": "window mattermost-desktop://renderer/boosted.html?view=dms"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 21,
+       "what": "window mattermost-desktop://renderer/loadingScreen.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 20,
+       "what": "window mattermost-desktop://renderer/loadingScreen.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 20,
+       "what": "window mattermost-desktop://renderer/loadingScreen.html"
+      },
+      {
+       "role": "utility:audio.Audio",
+       "pssMiB": 19,
+       "what": ""
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 16,
+       "what": "window mattermost-desktop://renderer/urlView.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 16,
+       "what": "window mattermost-desktop://renderer/urlView.html"
+      },
+      {
+       "role": "renderer",
+       "pssMiB": 16,
+       "what": "window mattermost-desktop://renderer/urlView.html"
+      },
+      {
+       "role": "zygote",
+       "pssMiB": 10,
+       "what": ""
+      },
+      {
+       "role": "zygote",
+       "pssMiB": 6,
+       "what": ""
+      }
+     ],
+     "heaps": {
+      "server/mock/channels/release-e93b27": [
+       {
+        "heapMiB": 87,
+        "nodes": 2172
+       }
+      ],
+      "mattermost-desktop://renderer/loadingScreen.html": [
+       {
+        "heapMiB": 3,
+        "nodes": 10
+       },
+       {
+        "heapMiB": 3,
+        "nodes": 10
+       },
+       {
+        "heapMiB": 3,
+        "nodes": 10
+       }
+      ],
+      "mattermost-desktop://renderer/index.html": [
+       {
+        "heapMiB": 12,
+        "nodes": 197
+       }
+      ],
+      "mattermost-desktop://renderer/urlView.html": [
+       {
+        "heapMiB": 1,
+        "nodes": 9
+       },
+       {
+        "heapMiB": 1,
+        "nodes": 9
+       },
+       {
+        "heapMiB": 1,
+        "nodes": 9
+       }
+      ],
+      "server/mock/messages/@alice": [
+       {
+        "heapMiB": 60,
+        "nodes": 875
+       }
+      ],
+      "server/mock/messages/@rde93b27frank": [
+       {
+        "heapMiB": 68,
+        "nodes": 965
+       }
+      ],
+      "mattermost-desktop://renderer/boosted.html?view=dms": [
+       {
+        "heapMiB": 3,
+        "nodes": 66
+       }
+      ],
+      "mattermost-desktop://renderer/boosted.html?view=channels": [
+       {
+        "heapMiB": 2,
+        "nodes": 77
+       }
+      ]
+     }
+    }
+   },
+   "growthPct": 1.6,
+   "rendererDelta": 0
+  },
+  "startStats": {
+   "n": 10,
+   "median": 3009,
+   "p95": 3937,
+   "min": 2402,
+   "max": 3972
+  },
+  "openFirst": {
+   "n": 10,
+   "median": 94,
+   "p95": 118,
+   "min": 48,
+   "max": 127
+  },
+  "openAgain": {
+   "n": 123,
+   "median": 42,
+   "p95": 77,
+   "min": 4,
+   "max": 109
+  },
+  "switch": {
+   "n": 429,
+   "median": 292,
+   "p95": 493,
+   "min": 16,
+   "max": 860
+  },
+  "link": {
+   "n": 3,
+   "median": 733,
+   "p95": 774,
+   "min": 280,
+   "max": 778
+  },
+  "send": {
+   "n": 195,
+   "median": 861,
+   "p95": 3160,
+   "min": 633,
+   "max": 3523
+  },
+  "dashboard": {
+   "n": 348,
+   "median": 649,
+   "p95": 774,
+   "min": 70,
+   "max": 1064
+  }
+ },
+ "modelRequests": 1550,
+ "results": [
+  {
+   "id": "L1",
+   "area": "Login and session",
+   "title": "A wrong password is refused and nothing private is shown",
+   "status": "PASS",
+   "detail": {},
+   "atS": 1,
+   "seconds": 5
+  },
+  {
+   "id": "L2",
+   "area": "Login and session",
+   "title": "Login as tester through the normal login page; identity and first sync",
+   "status": "PASS",
+   "detail": {
+    "loginToSyncMs": 790,
+    "dms": 8,
+    "channels": 10
+   },
+   "atS": 6,
+   "seconds": 0.8
+  },
+  {
+   "id": "W1",
+   "area": "Window lifecycle",
+   "title": "All six navigation paths; one native window per view",
+   "status": "PASS",
+   "detail": {
+    "paths": 6
+   },
+   "atS": 7,
+   "seconds": 3.9
+  },
+  {
+   "id": "W2",
+   "area": "Window lifecycle",
+   "title": "Opening the same view at the same moment from two windows creates one window",
+   "status": "PASS",
+   "detail": {},
+   "atS": 11,
+   "seconds": 5.4
+  },
+  {
+   "id": "W3",
+   "area": "Window lifecycle",
+   "title": "The opened window takes focus",
+   "status": "PASS",
+   "detail": {
+    "newWindow": "channels",
+    "main->dms": "dms",
+    "dms->channels": "channels",
+    "channels->main": "main"
+   },
+   "atS": 16,
+   "seconds": 6.8
+  },
+  {
+   "id": "W6",
+   "area": "Window lifecycle",
+   "title": "In a list window the conversation never covers the list, after loading and after a reload",
+   "status": "PASS",
+   "detail": {
+    "loaded": [
+     [
+      340
+     ],
+     [
+      340
+     ]
+    ],
+    "reloaded": [
+     [
+      340
+     ],
+     [
+      340
+     ]
+    ]
+   },
+   "atS": 23,
+   "seconds": 9.1
+  },
+  {
+   "id": "S1",
+   "area": "Login and session",
+   "title": "Both list windows share the session (no second login) and show tester",
+   "status": "PASS",
+   "detail": {},
+   "atS": 32,
+   "seconds": 0
+  },
+  {
+   "id": "M1",
+   "area": "Messaging and consistency",
+   "title": "Channel post, DM and thread reply reach the server once, checked from the recipients",
+   "status": "PASS",
+   "detail": {
+    "channel": "ykakzwpiapgixfhj9xd11mcpuo",
+    "dm": "cqrgn7qewpgn3fck17s6aweo9o",
+    "reply": "5phraoe56tbypre6edoeyg7wmc"
+   },
+   "atS": 32,
+   "seconds": 4.3
+  },
+  {
+   "id": "M2",
+   "area": "Messaging and consistency",
+   "title": "An incoming message appears in the open conversation and as unread in the list",
+   "status": "PASS",
+   "detail": {
+    "top": "bob"
+   },
+   "atS": 36,
+   "seconds": 0.9
+  },
+  {
+   "id": "C1",
+   "area": "Profile and configuration",
+   "title": "A profile field and the status are edited from Main and stored by the server",
+   "status": "PASS",
+   "detail": {},
+   "atS": 69,
+   "seconds": 3.2
+  },
+  {
+   "id": "C2",
+   "area": "Profile and configuration",
+   "title": "N and M: valid values apply at once and independently; invalid input is refused without damage",
+   "status": "PASS",
+   "detail": {
+    "one": {
+     "dms": 1,
+     "channels": 1,
+     "n": 1,
+     "m": 1,
+     "msg": "Settings saved."
+    },
+    "nOnly": {
+     "dms": 8,
+     "channels": 1,
+     "n": 8,
+     "m": 1,
+     "msg": "Settings saved."
+    },
+    "above": {
+     "dms": 8,
+     "channels": 43,
+     "n": 28,
+     "m": 63,
+     "msg": "Settings saved."
+    },
+    "bad:0": [
+     1,
+     1
+    ],
+    "bad:-3": [
+     1,
+     1
+    ],
+    "bad:": [
+     1,
+     1
+    ],
+    "bad:abc": [
+     1,
+     1
+    ],
+    "bad:1e9": [
+     200,
+     200
+    ],
+    "bad:2.5": [
+     200,
+     200
+    ],
+    "final": {
+     "dms": 5,
+     "channels": 5,
+     "n": 5,
+     "m": 5,
+     "msg": "Settings saved."
+    }
+   },
+   "atS": 72,
+   "seconds": 16.1
+  },
+  {
+   "id": "D1",
+   "area": "Recent DMs",
+   "title": "Order follows the latest message: incoming, outgoing, an older conversation, simultaneous arrivals",
+   "status": "PASS",
+   "detail": {
+    "top": [
+     "rde93b27gina",
+     "rde93b27hugo",
+     "carol"
+    ]
+   },
+   "atS": 88,
+   "seconds": 4.9
+  },
+  {
+   "id": "D2",
+   "area": "Recent DMs",
+   "title": "N / N+1 boundary and unread transitions",
+   "status": "PASS",
+   "detail": {
+    "entered": "erin",
+    "unreadBefore": 3
+   },
+   "atS": 93,
+   "seconds": 1.5
+  },
+  {
+   "id": "R1",
+   "area": "Important channels",
+   "title": "Known fixture: a direct request in a quiet channel outranks busy chatter; reasons match the source posts",
+   "status": "PASS",
+   "detail": {
+    "quietreq": 0,
+    "busy": 1,
+    "release": 3
+   },
+   "atS": 95,
+   "seconds": 0
+  },
+  {
+   "id": "R2",
+   "area": "Important channels",
+   "title": "M / M+1 boundary, and a request that was dealt with stops ranking high",
+   "status": "PASS",
+   "detail": {
+    "before": 38,
+    "after": 27
+   },
+   "atS": 95,
+   "seconds": 3.4
+  },
+  {
+   "id": "R3",
+   "area": "Important channels",
+   "title": "Muted, archived and left channels: muted ranks below unmuted, archived and left disappear",
+   "status": "PASS",
+   "detail": {
+    "muted": [
+     42,
+     3
+    ]
+   },
+   "atS": 98,
+   "seconds": 4.8
+  },
+  {
+   "id": "A1",
+   "area": "Model behavior and privacy",
+   "title": "Two models: each task goes to its model; with DMs not allowed nothing from a DM is sent, including a fresh marker",
+   "status": "PASS",
+   "detail": {
+    "requests": 20,
+    "conversations": 78
+   },
+   "atS": 103,
+   "seconds": 3.7
+  },
+  {
+   "id": "A2",
+   "area": "Dashboard and deep links",
+   "title": "Topics across threads, duplicate and completed actions, missing owner or date, all linked to their posts",
+   "status": "PASS",
+   "detail": {
+    "topics": 3,
+    "actions": 4
+   },
+   "atS": 107,
+   "seconds": 0
+  },
+  {
+   "id": "A3",
+   "area": "Dashboard and deep links",
+   "title": "Edited evidence updates the result; deleted evidence removes it, even when the model answers late",
+   "status": "PASS",
+   "detail": {},
+   "atS": 107,
+   "seconds": 27.8
+  },
+  {
+   "id": "A4",
+   "area": "Dashboard and deep links",
+   "title": "Links reach the exact message inside and outside N and M; the lists stay as configured",
+   "status": "PASS",
+   "detail": {
+    "far-away runbook": "outside",
+    "budget numbers": "outside",
+    "review the release notes": "any"
+   },
+   "atS": 135,
+   "seconds": 3.1
+  },
+  {
+   "id": "A5",
+   "area": "Model behavior and privacy",
+   "title": "Windows do not multiply analysis: closing and reopening them causes no request",
+   "status": "PASS",
+   "detail": {},
+   "atS": 138,
+   "seconds": 9
+  },
+  {
+   "id": "A6",
+   "area": "Model behavior and privacy",
+   "title": "Malformed, contradictory and rate-limited answers, a fabricated source and embedded instructions do no harm; the endpoint recovers",
+   "status": "PASS",
+   "detail": {
+    "callsWhileLimited": 0
+   },
+   "atS": 147,
+   "seconds": 21.4
+  },
+  {
+   "id": "X1",
+   "area": "Messaging and consistency",
+   "title": "Unicode, multiline, a long message, an attachment and a burst arrive exactly once",
+   "status": "PASS",
+   "detail": {
+    "unicode": 1,
+    "long": 1
+   },
+   "atS": 168,
+   "seconds": 12.1
+  },
+  {
+   "id": "X2",
+   "area": "Messaging and consistency",
+   "title": "A draft survives incoming activity and rapid switching; nothing is stale afterwards",
+   "status": "PASS",
+   "detail": {},
+   "atS": 180,
+   "seconds": 2.6
+  },
+  {
+   "id": "E1",
+   "area": "Concurrent and stale events",
+   "title": "N and M changed during incoming traffic, a view closed during analysis, access revoked while its thread is shown",
+   "status": "PASS",
+   "detail": {},
+   "atS": 183,
+   "seconds": 15.9
+  },
+  {
+   "id": "F1",
+   "area": "Failure and recovery",
+   "title": "Route to the server cut for 25 s: windows stay usable, messages sent meanwhile arrive after reconnection, exactly once",
+   "status": "PASS",
+   "detail": {
+    "top": "alice"
+   },
+   "atS": 251,
+   "seconds": 30.3
+  },
+  {
+   "id": "F2",
+   "area": "Failure and recovery",
+   "title": "Acknowledgements delayed by 4 s: a sent message exists exactly once",
+   "status": "PASS",
+   "detail": {},
+   "atS": 281,
+   "seconds": 22
+  },
+  {
+   "id": "F3",
+   "area": "Failure and recovery",
+   "title": "Model endpoint outage: lists fall back, cached results stay dated, analysis resumes",
+   "status": "PASS",
+   "detail": {},
+   "atS": 303,
+   "seconds": 61.3
+  },
+  {
+   "id": "F4",
+   "area": "Failure and recovery",
+   "title": "Mock server restart: the application reconnects by itself and no message is lost",
+   "status": "PASS",
+   "detail": {},
+   "atS": 364,
+   "seconds": 9
+  },
+  {
+   "id": "F5",
+   "area": "Failure and recovery",
+   "title": "A crashed conversation renderer does not take the application down and the window recovers",
+   "status": "PASS",
+   "detail": {},
+   "atS": 373,
+   "seconds": 7.3
+  },
+  {
+   "id": "F6",
+   "area": "Failure and recovery",
+   "title": "Abrupt termination: session, settings and cached results survive; no process is left behind",
+   "status": "PASS",
+   "detail": {
+    "relaunchMs": 3098
+   },
+   "atS": 380,
+   "seconds": 10.9
+  },
+  {
+   "id": "L3",
+   "area": "Login and session",
+   "title": "Session expiry: the application returns to the login page and clears private content everywhere",
+   "status": "PASS",
+   "detail": {},
+   "atS": 391,
+   "seconds": 4.5
+  },
+  {
+   "id": "L4",
+   "area": "Login and session",
+   "title": "Login again, then sign out from Main: every window is cleared",
+   "status": "PASS",
+   "detail": {},
+   "atS": 396,
+   "seconds": 5.4
+  },
+  {
+   "id": "W5",
+   "area": "Window lifecycle",
+   "title": "A list window closed while it is still loading leaves no stray window and raises no error",
+   "status": "PASS",
+   "detail": {
+    "windows": 1
+   },
+   "atS": 401,
+   "seconds": 18.8
+  },
+  {
+   "id": "W4",
+   "area": "Window lifecycle",
+   "title": "Minimise and restore, close and reopen in different orders, Main closed while others stay",
+   "status": "PASS",
+   "detail": {
+    "minimized": [
+     [
+      "channels",
+      "minimized"
+     ],
+     [
+      "dms",
+      "minimized"
+     ],
+     [
+      "main",
+      "minimized"
+     ]
+    ],
+    "dmsRestoredFromMain": true
+   },
+   "atS": 420,
+   "seconds": 19.6
+  },
+  {
+   "id": "K1",
+   "area": "Stability and resources",
+   "title": "Soak: 10 min idle, 20 min mixed, 10 min minimised idle, 25 min mixed, 10 min idle, in one session",
+   "status": "FAIL",
+   "detail": "foreground idle CPU 11.53% and 7.96% against a budget of 1%; minimised idle CPU 1.9%",
+   "atS": 491,
+   "seconds": 4575.2
+  },
+  {
+   "id": "Q1",
+   "area": "Stability and resources",
+   "title": "Responsiveness: startup, window opens, switching, links and sending are within budget",
+   "status": "FAIL",
+   "detail": "startup median 3009 ms against 3000 ms; send to server p95 3160 ms against 3000 ms",
+   "atS": 5066,
+   "seconds": 88.2
+  },
+  {
+   "id": "Q2",
+   "area": "Stability and resources",
+   "title": "Memory returns after the list windows are closed",
+   "status": "PASS",
+   "detail": {
+    "open": {
+     "pssMiB": 1038,
+     "ussMiB": 848,
+     "processes": 21,
+     "renderers": 12
+    },
+    "closed": {
+     "pssMiB": 506,
+     "ussMiB": 326,
+     "processes": 10,
+     "renderers": 4
+    }
+   },
+   "atS": 5154,
+   "seconds": 38.2
+  },
+  {
+   "id": "Z1",
+   "area": "Messaging and consistency",
+   "title": "Exact delivery: every message of the campaign exists once on the server; none is duplicated",
+   "status": "PASS",
+   "detail": {
+    "messages": 929,
+    "checked": 430
+   },
+   "atS": 5193,
+   "seconds": 1.5
+  },
+  {
+   "id": "Z2",
+   "area": "Failure and recovery",
+   "title": "Settings and results persist across a clean restart; shutdown is graceful and leaves no process",
+   "status": "PASS",
+   "detail": {
+    "quit": 5
+   },
+   "atS": 5194,
+   "seconds": 11.7
+  },
+  {
+   "id": "Z4",
+   "area": "Stability and resources",
+   "title": "No uncaught error was reported during the whole session",
+   "status": "PASS",
+   "detail": {},
+   "atS": 5206,
+   "seconds": 0
+  },
+  {
+   "id": "Z3",
+   "area": "Model behavior and privacy",
+   "title": "The application only talked to the relay and the model stub on loopback",
+   "status": "PASS",
+   "detail": {},
+   "atS": 5206,
+   "seconds": 0.1
+  }
+ ]
+}

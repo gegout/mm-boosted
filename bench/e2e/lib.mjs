@@ -336,7 +336,8 @@ export class Session {
         const pss = [];
         const uss = [];
         let last;
-        acc.update(sampleTree(this.app.pid, this.app.marker, {memory: false}));
+        const first = sampleTree(this.app.pid, this.app.marker, {memory: false});
+        acc.update(first);
         const t0 = Date.now();
         while (Date.now() - t0 < seconds * 1000) {
             await sleep(Math.min(every * 1000, (seconds * 1000) - (Date.now() - t0)));
@@ -348,6 +349,8 @@ export class Session {
         }
         const wall = (Date.now() - t0) / 1000;
         const t = totals(last);
+        const ticks = new Map(first.procs.map((p) => [p.pid, p.cpuTicks]));
+        this.lastCpuByPid = Object.fromEntries(last.procs.map((p) => [p.pid, Math.round((((p.cpuTicks - (ticks.get(p.pid) ?? p.cpuTicks)) / CLK_TCK) / wall) * 10000) / 100]));
         return {seconds: Math.round(wall), cpuPct: Math.round((acc.total / CLK_TCK / wall) * 10000) / 100, pssMiB: Math.round(median(pss)), ussMiB: Math.round(median(uss)), peakPssMiB: Math.round(Math.max(...pss)), processes: t.n, renderers: t.renderers, byRole: Object.fromEntries(Object.entries(t.byRole).map(([k, v]) => [k, {n: v.n, pssMiB: Math.round(v.pss / 1024)}]))};
     }
 
@@ -368,7 +371,7 @@ export class Session {
             }
         }
         const procs = sampleTree(this.app.pid, this.app.marker, {memory: true}).procs.
-            map((p) => ({role: p.role, pssMiB: Math.round(p.pss / 1024), what: (names[p.pid] || []).join(' | ')})).
+            map((p) => ({role: p.role, cpuPct: this.lastCpuByPid?.[p.pid], pssMiB: Math.round(p.pss / 1024), what: (names[p.pid] || []).join(' | ')})).
             filter((p) => p.pssMiB >= 5).sort((a, b) => b.pssMiB - a.pssMiB);
         return {procs, heaps};
     }
