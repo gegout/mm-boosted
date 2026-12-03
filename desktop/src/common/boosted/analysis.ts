@@ -455,6 +455,7 @@ export type Features = {
     unread: number;
     myPosts: number;
     hoursSinceLastPost: number;
+    muted: boolean;
     score: number;
     reasons: string[];
     driverPostId: string | null;
@@ -510,16 +511,23 @@ export function channelFeatures(channel: MMChannel, member: MMMember | undefined
     const unread = Math.max(0, (channel.total_msg_count ?? 0) - (member?.msg_count ?? 0));
     const unreadMentions = Math.max(0, member?.mention_count ?? 0);
     const hoursSinceLastPost = Math.max(0, now - (channel.last_post_at || 0)) / HOUR;
+
+    // A muted channel only counts for what is addressed to the user: its unread messages and
+    // its recency say nothing, because the user asked not to be told about them.
+    const muted = member?.notify_props?.mark_unread === 'mention';
     const score = Math.round(
         (30 * sat(unreadMentions, 3)) +
         (10 * sat(mentions, 5)) +
         (10 * sat(requests, 2)) +
         (10 * sat(deadlines, 2)) +
-        (15 * sat(unread, 20)) +
+        (muted ? 0 : 15 * sat(unread, 20)) +
         (10 * sat(myPosts, 5)) +
-        (15 * Math.exp(-hoursSinceLastPost / 24)),
+        (muted ? 0 : 15 * Math.exp(-hoursSinceLastPost / 24)),
     );
     const reasons: string[] = [];
+    if (muted) {
+        reasons.push('muted');
+    }
     if (unreadMentions) {
         reasons.push(plural(unreadMentions, 'unread mention'));
     } else if (mentions) {
@@ -539,7 +547,7 @@ export function channelFeatures(channel: MMChannel, member: MMMember | undefined
     }
     reasons.push(describeAge(hoursSinceLastPost));
     const driver = lastMention ?? lastRequest ?? posts[posts.length - 1];
-    return {unreadMentions, mentions, requests, deadlines, unread, myPosts, hoursSinceLastPost, score, reasons, driverPostId: driver?.id ?? null};
+    return {unreadMentions, mentions, requests, deadlines, unread, myPosts, hoursSinceLastPost, muted, score, reasons, driverPostId: driver?.id ?? null};
 }
 
 export type ConversationInput = {
@@ -559,8 +567,12 @@ export function rankChannels(inputs: ConversationInput[], me: MMUser, limit: num
     const entries = inputs.filter((i) => !isDirect(i.channel) && !i.channel.delete_at).map((input) => {
         const f = channelFeatures(input.channel, input.member, input.posts, me, now);
         const model = input.analysis?.importance ?? null;
-        const score = model ? Math.round((0.5 * f.score) + (0.5 * model.score)) : f.score;
-        const driver = model?.sources[0] ?? (f.driverPostId ? {postId: f.driverPostId, channelId: input.channel.id} : undefined);
+
+        // A model's opinion of a muted channel counts only when something there is addressed
+        // to the user; otherwise the mute decides.
+        const useModel = model && (!f.muted || f.unreadMentions + f.mentions + f.requests + f.deadlines > 0);
+        const score = useModel ? Math.round((0.5 * f.score) + (0.5 * model.score)) : f.score;
+        const driver = model?.sources[0] ?? (f.driverPostId ? {postId: f.driverPostId, channelId: input.channel.id} : {channelId: input.channel.id});
         const entry: ListEntry = {
             channelId: input.channel.id,
             type: input.channel.type,
@@ -659,6 +671,27 @@ export function groupActions(items: ActionItem[]): ActionItem[] {
 }
 
 /**
+ * Merges the same topic raised in several threads or conversations into one entry that links
+ * every place. Two entries are the same topic when their titles overlap strongly. The entry
+ * keeps the wording and the conversation of the most recent mention.
+ */
+export function groupTopics(items: Topic[]): Topic[] {
+    const groups: Array<{item: Topic; words: Set<string>}> = [];
+    for (const item of [...items].sort((a, b) => b.at - a.at || a.id.localeCompare(b.id))) {
+        const words = tokens(item.title);
+        const match = groups.find((g) => similarity(g.words, words) >= 0.6);
+        if (!match) {
+            groups.push({item: {...item, sources: [...item.sources]}, words});
+            continue;
+        }
+        const seen = new Set(match.item.sources.map((s) => s.postId));
+        match.item.sources.push(...item.sources.filter((s) => !seen.has(s.postId)));
+        match.item.sources = match.item.sources.slice(0, 8);
+    }
+    return groups.map((g) => g.item);
+}
+
+/**
  * The dashboard: the most recent topics and the most pressing actions (open before completed,
  * the user's own first, then by due date), each list cut to the size the user chose.
  */
@@ -677,11 +710,11 @@ export function buildDashboard(inputs: ConversationInput[], postTimes: (postId: 
             actions.push({...action, id: hashString(`${input.channel.id}:${action.task}:${action.sources[0].postId}`), conversation: input.name, at: latest(action.sources)});
         }
     }
-    topics.sort((a, b) => b.at - a.at || a.id.localeCompare(b.id));
+    const merged = groupTopics(topics);
     const grouped = groupActions(actions);
     const rank = (a: ActionItem) => (a.status === 'open' ? 0 : 2) + (a.owner === me.username ? 0 : 1);
     grouped.sort((a, b) => (rank(a) - rank(b)) || (a.due ?? '9999').localeCompare(b.due ?? '9999') || (b.at - a.at) || a.id.localeCompare(b.id));
-    return {topics: topics.slice(0, limits.topics), actions: grouped.slice(0, limits.actions)};
+    return {topics: merged.slice(0, limits.topics), actions: grouped.slice(0, limits.actions)};
 }
 
 /** Direct conversations by the mood of the other person, the most unhappy first. */

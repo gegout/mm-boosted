@@ -8,6 +8,7 @@ import {
     channelFeatures,
     conversationDigest,
     groupActions,
+    groupTopics,
     listDirectMessages,
     listSentiments,
     parseBatchReply,
@@ -179,6 +180,23 @@ describe('common/boosted/analysis', () => {
             expect(rankChannels([a, b, c, dm], me, 2, NOW)).toEqual(first);
             expect(first[0].driver.postId).toBe(a.posts[0].id);
         });
+        it('ranks a muted channel by what is addressed to the user only', () => {
+            const mutedMember = (id, mentions = 0) => ({channel_id: id, msg_count: 0, mention_count: mentions, last_viewed_at: 0, notify_props: {mark_unread: 'mention'}});
+            const noisy = input(channel('a', {total_msg_count: 40, last_post_at: NOW}), [post('chatter')], mutedMember('a'));
+            const fresh = input(channel('b', {total_msg_count: 1, last_post_at: NOW}), [post('one message')], {channel_id: 'b', msg_count: 0, mention_count: 0, last_viewed_at: 0});
+            const ranked = rankChannels([noisy, fresh], me, 5, NOW);
+            expect(ranked.map((e) => e.channelId)).toEqual(['b', 'a']);
+            expect(ranked[1].reasons).toContain('muted');
+            const hyped = input(channel('a', {total_msg_count: 40, last_post_at: NOW}), [post('chatter')], mutedMember('a'), {topics: [], actions: [], importance: {score: 100, reason: 'model says so', sources: [{postId: 'px', channelId: 'a'}]}});
+            expect(rankChannels([hyped, fresh], me, 5, NOW)[0].channelId).toBe('b');
+            const asked = input(channel('a', {total_msg_count: 40, last_post_at: NOW}), [post('@rita can you approve?')], mutedMember('a', 1));
+            expect(rankChannels([asked, fresh], me, 5, NOW)[0].channelId).toBe('a');
+        });
+        it('links every ranked channel to its discussion, or to the channel when nothing is recent', () => {
+            const empty = rankChannels([input(channel('c', {last_post_at: NOW - (500 * HOUR)}))], me, 5, NOW)[0];
+            expect(empty.driver).toEqual({channelId: 'c'});
+            expect(empty.reasons.length).toBeGreaterThan(0);
+        });
         it('uses a model score for half of the ranking, with its reason and source first', () => {
             const boring = input(channel('a'), [post('noise')]);
             const flagged = input(channel('b'), [post('subtle but important')], undefined, {topics: [], actions: [], importance: {score: 95, reason: 'Decision needed from you', sources: [{postId: 'px', channelId: 'b'}]}});
@@ -232,6 +250,13 @@ describe('common/boosted/analysis', () => {
         });
         it('does not merge actions with different owners', () => {
             expect(groupActions([action('review the document', {owner: 'a'}), action('review the document', {owner: 'b', at: 2})])).toHaveLength(2);
+        });
+        it('lists a topic raised in two places once, with both links', () => {
+            const t = (title, channelId, postId, at) => ({id: postId, title, summary: '', channelId, conversation: channelId, sources: [{postId, channelId}], at});
+            const merged = groupTopics([t('New onboarding flow', 'a', 'p1', 10), t('New onboarding flow', 'b', 'p2', 20), t('The new onboarding flow', 'c', 'p3', 5), t('Budget review', 'a', 'p4', 15)]);
+            expect(merged.map((x) => x.title)).toEqual(['New onboarding flow', 'Budget review']);
+            expect(merged[0]).toMatchObject({channelId: 'b', at: 20});
+            expect(merged[0].sources.map((x) => x.postId)).toEqual(['p2', 'p1', 'p3']);
         });
         it('builds a dashboard with open actions of the user first', () => {
             const analysis = {topics: [{title: 'T', summary: '', sources: [{postId: 'p1', channelId: 'a'}]}], actions: [{task: 'theirs', owner: 'bob', due: null, status: 'open', sources: [{postId: 'p1', channelId: 'a'}]}, {task: 'mine', owner: 'rita', due: '2026-12-09', status: 'open', sources: [{postId: 'p2', channelId: 'a'}]}], importance: null};

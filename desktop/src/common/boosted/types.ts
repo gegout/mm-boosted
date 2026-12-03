@@ -77,6 +77,7 @@ export type MMMember = {
     msg_count: number;
     mention_count: number;
     last_viewed_at: number;
+    notify_props?: {mark_unread?: string}; // 'mention' when the user muted the channel
 };
 
 export type MMPost = {
@@ -152,7 +153,9 @@ export type ListEntry = {
     score?: number; // channels only
     reasons: string[]; // why it ranks here / why it is flagged
     important?: boolean; // DMs only: flagged by the model
-    driver?: SourceRef; // the discussion behind the ranking or the flag
+    // The discussion behind the ranking or the flag. Without a message to point at (a channel
+    // with nothing recent) it is the conversation itself.
+    driver?: {postId?: string; channelId: string};
     fromModel: boolean;
     favorite?: boolean;
     userId?: string; // search result: a person the user has no conversation with yet

@@ -62,8 +62,8 @@ function Entry({entry, selected, onChanged}: {entry: ListEntry; selected: boolea
                     {entry.driver && (
                         <button
                             className='boosted-link boosted-entry__driver'
-                            data-post-id={entry.driver.postId}
-                            onClick={() => window.desktop.boosted.openLink({postId: entry.driver!.postId})}
+                            data-post-id={entry.driver.postId ?? ''}
+                            onClick={() => window.desktop.boosted.openLink(entry.driver!.postId ? {postId: entry.driver!.postId} : {channelId: entry.driver!.channelId})}
                         >
                             {'Open the discussion'}
                         </button>
