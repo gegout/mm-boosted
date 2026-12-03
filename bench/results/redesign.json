@@ -1,6 +1,6 @@
 {
- "at": "2026-12-03T01:16:51.893Z",
- "commit": "e683d6e+uncommitted",
+ "at": "2026-12-03T01:28:55.044Z",
+ "commit": "441368c+uncommitted",
  "variant": "dev",
  "mode": "unpackaged-inspect",
  "passed": 32,
@@ -13,10 +13,10 @@
    "title": "Existing login flow works and leads to the Main window page",
    "pass": true,
    "detail": {
-    "user": "rd4ebfdeme",
+    "user": "rdae0268me",
     "analysis": "off"
    },
-   "seconds": 2.6
+   "seconds": 3.4
   },
   {
    "id": "B1",
@@ -24,12 +24,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "rd4ebfdealice",
-     "rd4ebfdebob",
-     "rd4ebfdecarol",
-     "rd4ebfdedave",
-     "rd4ebfdeerin",
-     "rd4ebfdefrank"
+     "rdae0268alice",
+     "rdae0268bob",
+     "rdae0268carol",
+     "rdae0268dave",
+     "rdae0268erin",
+     "rdae0268frank"
     ]
    },
    "seconds": 0
@@ -70,7 +70,7 @@
    "detail": {
     "windows": [
      "Channels - Electron",
-     "Direct messages - Electron",
+     "Direct messages",
      "Town Square - Mock - Electron"
     ]
    },
@@ -114,30 +114,30 @@
     "channels": "sent",
     "dms": "sent"
    },
-   "seconds": 4.1
+   "seconds": 1.9
   },
   {
    "id": "D2",
    "title": "A thread opens inside the Channels window",
    "pass": true,
    "detail": {},
-   "seconds": 0.4
+   "seconds": 0.5
   },
   {
    "id": "E1",
    "title": "Status panel in Main sets availability and custom status on the server",
    "pass": true,
    "detail": {
-    "custom": "In review 4ebfde"
+    "custom": "In review ae0268"
    },
-   "seconds": 1.2
+   "seconds": 1
   },
   {
    "id": "E2",
    "title": "Profile fields the server allows can be changed, and a refused value is reported",
    "pass": true,
    "detail": {
-    "nickname": "Nick 4ebfde",
+    "nickname": "Nick ae0268",
     "note": "changed through the application interface call; the visible form is the web app's own profile dialog (check F2)"
    },
    "seconds": 0
@@ -160,7 +160,7 @@
      "channels": 7
     }
    },
-   "seconds": 3.4
+   "seconds": 3.5
   },
   {
    "id": "F2",
@@ -187,7 +187,7 @@
    "title": "An endpoint is configured in Main, its connection tested, and a wrong URL reported",
    "pass": true,
    "detail": {
-    "endpointId": "ep-mx6v5dr6"
+    "endpointId": "ep-mx6vl06b"
    },
    "seconds": 4.7
   },
@@ -209,16 +209,16 @@
     "done": 1,
     "topics": 3,
     "owners": [
-     "Owner: @rd4ebfdeme",
-     "Owner: @rd4ebfdeerin",
-     "Owner: @rd4ebfdedave"
+     "Owner: @rdae0268me",
+     "Owner: @rdae0268erin",
+     "Owner: @rdae0268dave"
     ],
     "due": [
      "Due: 2026-12-10",
      "Due: 2026-12-05"
     ]
    },
-   "seconds": 1.8
+   "seconds": 1.7
   },
   {
    "id": "G4",
@@ -232,13 +232,13 @@
      "status": "open",
      "sources": [
       {
-       "postId": "9jksx9dntbnj8jscakmqkjyc8e",
-       "channelId": "e8qy3n1bdfbbbbkytn78m8yhnw"
+       "postId": "hq55f7nrj3ng3n71rp13q8mery",
+       "channelId": "xtn4une5p7ns3kmye56zugoqwc"
       }
      ],
-     "id": "eda411e2382d9610",
-     "conversation": "lab 4ebfde",
-     "at": 1796260506195
+     "id": "e57ca05bc3598531",
+     "conversation": "lab ae0268",
+     "at": 1796261235971
     },
     "lab": [
      "1 unread message",
@@ -267,7 +267,7 @@
      "quiet3:13"
     ]
    },
-   "seconds": 0.3
+   "seconds": 0.2
   },
   {
    "id": "G6",
@@ -293,24 +293,24 @@
    "pass": true,
    "detail": {
     "order": [
-     "iah7",
-     "kxa1",
-     "*xxmk",
-     "3du3",
-     "3dcj",
-     "qu4e"
+     "3bs6",
+     "8nub",
+     "*rtwc",
+     "ot4c",
+     "1can",
+     "gfaz"
     ]
    },
-   "seconds": 2
+   "seconds": 2.1
   },
   {
    "id": "J2",
    "title": "A new message moves its DM to the top; importance never reorders",
    "pass": true,
    "detail": {
-    "top": "rd4ebfdeerin"
+    "top": "rdae0268erin"
    },
-   "seconds": 0.5
+   "seconds": 0.4
   },
   {
    "id": "K1",
@@ -318,25 +318,25 @@
    "pass": true,
    "detail": {
     "channels": {
-     "path": "/rd4ebfde/channels/far-4ebfde/96nyxe6suj85jy431yeew4bf9c",
+     "path": "/rdae0268/channels/far-ae0268/jtnxqhqucfgabfayx8s5bm573c",
      "highlighted": true,
      "inView": true
     },
     "dms": {
-     "path": "/rd4ebfde/messages/@rd4ebfdefrank/qe1an9p78inkmbapcu7uqi3mzc",
+     "path": "/rdae0268/messages/@rdae0268frank/wbm6froofbnfiyqut79cgh33he",
      "highlighted": true,
      "inView": true
     }
    },
-   "seconds": 3
+   "seconds": 2.9
   },
   {
    "id": "K2",
    "title": "A list entry's \"Open the discussion\" link shows the message that drove its ranking",
    "pass": true,
    "detail": {
-    "channel": "release 4ebfde",
-    "post": "kkz499wbjtbp7fq98c41tkru1r"
+    "channel": "release ae0268",
+    "post": "yxjh319s1ircjxd3f3h3877tya"
    },
    "seconds": 0.2
   },
@@ -347,7 +347,7 @@
    "detail": {
     "requests": 1
    },
-   "seconds": 2.1
+   "seconds": 2
   },
   {
    "id": "L2",
@@ -364,20 +364,20 @@
    "title": "With a slow model, messaging and navigation stay responsive",
    "pass": true,
    "detail": {
-    "openMs": 100,
-    "pendingFor": 19098
+    "openMs": 214,
+    "pendingFor": 15484
    },
-   "seconds": 19.1
+   "seconds": 15.5
   },
   {
    "id": "M2",
    "title": "With the model unavailable, all windows work on deterministic ranking and cached, dated results",
    "pass": true,
    "detail": {
-    "status": "The model could not be reached (127.0.0.1:44973: HTTP 500 (the service is temporarily unavailable; try again)). Showing the last results.\nLast updated: Dec 3, 2026, 2:16 AM (just now)",
+    "status": "The model could not be reached (127.0.0.1:36103: HTTP 500 (the service is temporarily unavailable; try again)). Showing the last results.\nLast updated: Dec 3, 2026, 2:28 AM (just now)",
     "attempts": 2
    },
-   "seconds": 4.6
+   "seconds": 4.3
   },
   {
    "id": "N1",
@@ -398,14 +398,14 @@
     "actions": 5,
     "callsDuringStart": 2
    },
-   "seconds": 5.6
+   "seconds": 5.2
   },
   {
    "id": "P1",
    "title": "The application only talked to the mock server and to loopback",
    "pass": true,
    "detail": {},
-   "seconds": 0.2
+   "seconds": 0.1
   },
   {
    "id": "Q1",

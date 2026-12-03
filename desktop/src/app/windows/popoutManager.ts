@@ -57,6 +57,8 @@ const log = new Logger('PopoutManager');
 // The list windows show conversations only: the web app's sidebars are replaced by the window's
 // own list, and its account menu and settings live in the main window,
 // and the product menu (Playbooks, Integrations, ...) has no place in them.
+const BOOSTED_CLOSE_PLUGIN_PANEL = "(() => { const rhs = document.getElementById('sidebar-right'); if (rhs && rhs.querySelector('[id^=\"playbooks-rhs\"]')) { const b = rhs.querySelector('button[aria-label=\"Close\"], #rhsCloseButton, .sidebar--right__close'); if (b) { b.click(); } } return true; })()";
+
 const BOOSTED_EMBED_CSS = [
     '#SidebarContainer, #sidebar-left, .team-sidebar, #team_sidebar, #CustomizeYourExperienceTour, #product_switch_menu, [class*="ProductMenu"], [class*="ProductBranding"] { display: none !important; }',
 
@@ -64,6 +66,13 @@ const BOOSTED_EMBED_CSS = [
     // the logo at the top left turning into its electric orange at the bottom right.
     ':root, body { --global-header-background: #14161B !important; --global-header-background-rgb: 20, 22, 27 !important; --global-header-text: #FFFFFF !important; --global-header-text-rgb: 255, 255, 255 !important; }',
     'body, .main-wrapper { background: #14161B !important; }',
+
+    // The strip on the right holds shortcuts to server plugins (Playbooks and the like). It
+    // stays as a plain band in the logo's orange, with nothing to click, and the Playbooks
+    // panel is not shown.
+    '#root > .app-bar { background: #FF6A00 !important; }',
+    '#root > .app-bar > * { display: none !important; }',
+    '#sidebar-right:has([id^="playbooks-rhs"]) { display: none !important; }',
     '#global-header { background: radial-gradient(130% 260% at 100% 100%, #FF6A00 0%, #C24E00 14%, #5A2606 34%, #1B1E25 58%, #14161B 100%) !important; }',
 ].join(' ');
 
@@ -205,6 +214,16 @@ export class PopoutManager {
             // The window's own list replaces the web app's sidebars.
             webContentsView.webContents.on('dom-ready', () => {
                 webContentsView.webContents.insertCSS(BOOSTED_EMBED_CSS).catch(() => {});
+            });
+
+            // A Playbooks panel left open in an earlier session would keep its space reserved
+            // although it is hidden: close it once the page has settled.
+            webContentsView.webContents.on('did-finish-load', () => {
+                setTimeout(() => {
+                    if (!webContentsView.webContents.isDestroyed()) {
+                        webContentsView.webContents.executeJavaScript(BOOSTED_CLOSE_PLUGIN_PANEL).catch(() => {});
+                    }
+                }, 4000);
             });
         }
 
