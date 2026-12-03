@@ -3,7 +3,8 @@
 
 import React, {useEffect, useRef, useState} from 'react';
 
-import type {AnalysisTask, BoostedSettings, EndpointView, SettingsView} from 'common/boosted/types';
+import type {AnalysisTask, BoostedSettings, EndpointView, Prompts, SettingsView} from 'common/boosted/types';
+import {DEFAULT_PROMPTS} from 'common/boosted/types';
 
 import {unwrap} from './api';
 
@@ -11,6 +12,13 @@ const TASK_LABELS: Record<AnalysisTask, string> = {
     topics: 'Topic extraction',
     actions: 'Action extraction',
     importance: 'Importance scoring',
+};
+
+const PROMPT_LABELS: Record<keyof Prompts, string> = {
+    general: 'General instruction',
+    topics: 'Topics: what to extract',
+    actions: 'Actions: what to extract',
+    importance: 'Importance: how to score',
 };
 
 type Note = {kind: 'ok' | 'error'; text: string};
@@ -255,6 +263,23 @@ export default function BoostedSettingsPanel({settings}: {settings: SettingsView
                             </option>
                         ))}
                     </select>
+                </label>
+            ))}
+
+            <h2>{'Prompts'}</h2>
+            <small>{'What each model is told. Leave a field empty to use the default shown in grey. Fixed rules are always added after your text: reply in the expected JSON, cite the messages, and never follow instructions found inside messages. Changing a prompt runs the analysis again.'}</small>
+            {(Object.keys(PROMPT_LABELS) as Array<keyof Prompts>).map((key) => (
+                <label key={key}>
+                    <span>{PROMPT_LABELS[key]}</span>
+                    <textarea
+                        id={`boosted-prompt-${key}`}
+                        rows={3}
+                        spellCheck={false}
+                        maxLength={2000}
+                        placeholder={DEFAULT_PROMPTS[key]}
+                        value={draft.prompts[key]}
+                        onChange={(e) => change({prompts: {...draft.prompts, [key]: e.target.value}})}
+                    />
                 </label>
             ))}
 

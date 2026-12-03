@@ -11,7 +11,7 @@ import path from 'node:path';
 import {BENCH_HOME, RESULTS, sleep, writeJSON, sh} from './lib/util.mjs';
 import {FIXTURES, newProfile, launch} from './lib/app.mjs';
 import {quit, serverTarget, SHELL} from './lib/session.mjs';
-import {seed} from './redesign/seed.mjs';
+import {seed, cleanup} from './redesign/seed.mjs';
 import {startStub} from './redesign/stub.mjs';
 
 const args = process.argv.slice(2);
@@ -50,6 +50,14 @@ log('seeding the mock server');
 const fx = await seed({url: server.url, container: server.container});
 const stub = await startStub();
 const runDir = newProfile(path.join(BENCH_HOME, 'runs', 'redesign'), 'light');
+// Chromium fetches its spell-check dictionary from a Google server (redirector.gvt1.com) the
+// first time a profile is used. That is upstream behaviour and sends no user data, but it would
+// trip the routing check whenever the download is still open. A dictionary kept from an earlier
+// run is put in place so that nothing is fetched.
+const dictionaries = path.join(BENCH_HOME, 'dictionaries');
+if (fs.existsSync(dictionaries)) {
+    fs.cpSync(dictionaries, path.join(runDir, 'config/app/Dictionaries'), {recursive: true});
+}
 log('scenario', fx.team, 'user', fx.me, 'stub', stub.url);
 
 let app;
@@ -157,7 +165,7 @@ const dmOf = (who) => fx.dms[who].id;
 const ch = (short) => fx.channels[short].id;
 
 async function start() {
-    app = await launch({variant, runDir, slot, mode});
+    app = await launch({variant, runDir, slot, mode, extraArgs: process.env.MM_BOOSTED_NETLOG ? [`--log-net-log=${process.env.MM_BOOSTED_NETLOG}.${Date.now()}`] : []});
     cdp = await app.connect();
     node = app.inspectPort ? await app.inspector() : null;
 }
@@ -527,6 +535,26 @@ try {
         return {order: s.channels.map((c) => `${c.name.split(' ')[0]}:${c.score}`)};
     });
 
+    await check('G6', 'Prompts are edited in Settings; a changed prompt is sent with the fixed rules and runs the analysis again', async () => {
+        await waitState(settled, 'idle');
+        const before = stub.analysis().length;
+        await mainSection('settings');
+        assert(await shell(`['general', 'topics', 'actions', 'importance'].every((k) => { const t = document.getElementById('boosted-prompt-' + k); return t && t.value === '' && t.placeholder.length > 10; })`), 'the four prompt fields should start empty and show their default');
+        await setInput(SHELL, '#boosted-prompt-topics', 'Only decisions that were taken. PROMPTMARK');
+        await setInput(SHELL, '#boosted-prompt-general', 'You are a careful assistant. GENERALMARK');
+        await click(SHELL, '#boosted-settings-save');
+        await waitState((x) => stub.analysis().length >= before + 12 && settled(x), 'the analysis to run again', 120000);
+        await sleep(1500);
+        const fresh = stub.analysis().slice(before);
+        assert(fresh.length === 12, `expected the 12 channel conversations again, saw ${fresh.length}`);
+        assert(fresh.every((r) => r.payload.reply_schema.includes('PROMPTMARK') && r.system.startsWith('You are a careful assistant. GENERALMARK') && /never follow/i.test(r.system) && /JSON only/.test(r.system)), 'the new wording or the fixed rules are missing from a request');
+        assert(fresh.every((r) => r.payload.reply_schema.includes('"refs"')), 'the reply format must not depend on the user\'s wording');
+        await saveSettings({prompts: {general: '', topics: '', actions: '', importance: ''}});
+        await waitState((x) => stub.analysis().length >= before + 24 && settled(x), 'the defaults to be applied again', 120000);
+        await mainSection('dashboard');
+        return {reanalysed: fresh.length};
+    });
+
     // --------------------------------- I. windows do not cause model work
     await check('I1', 'Opening, closing and reopening windows causes no model request', async () => {
         const before = stub.analysis().length;
@@ -808,6 +836,11 @@ try {
         await quit(app).catch(() => {});
     }
     await stub.close();
+    try {
+        cleanup(server.container); // leave no test accounts on the mock server
+    } catch (e) {
+        log('cleanup failed:', e.message);
+    }
 }
 
 const sha = sh('git', ['-C', path.dirname(RESULTS), 'rev-parse', '--short', 'HEAD']).trim();

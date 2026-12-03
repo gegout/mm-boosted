@@ -57,7 +57,15 @@ const log = new Logger('PopoutManager');
 // The list windows show conversations only: the web app's sidebars are replaced by the window's
 // own list, and its account menu and settings live in the main window,
 // and the product menu (Playbooks, Integrations, ...) has no place in them.
-const BOOSTED_EMBED_CSS = '#SidebarContainer, #sidebar-left, .team-sidebar, #team_sidebar, #CustomizeYourExperienceTour, #product_switch_menu, [class*="ProductMenuContainer"] { display: none !important; }';
+const BOOSTED_EMBED_CSS = [
+    '#SidebarContainer, #sidebar-left, .team-sidebar, #team_sidebar, #CustomizeYourExperienceTour, #product_switch_menu, [class*="ProductMenu"], [class*="ProductBranding"] { display: none !important; }',
+
+    // The bar carries the application's colours instead of the server theme's: the black of
+    // the logo at the top left turning into its electric orange at the bottom right.
+    ':root, body { --global-header-background: #14161B !important; --global-header-background-rgb: 20, 22, 27 !important; --global-header-text: #FFFFFF !important; --global-header-text-rgb: 255, 255, 255 !important; }',
+    'body, .main-wrapper { background: #14161B !important; }',
+    '#global-header { background: radial-gradient(130% 260% at 100% 100%, #FF6A00 0%, #C24E00 14%, #5A2606 34%, #1B1E25 58%, #14161B 100%) !important; }',
+].join(' ');
 
 export class PopoutManager {
     private popoutWindows: Map<string, BaseWindow>;

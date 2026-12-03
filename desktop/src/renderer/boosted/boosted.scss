@@ -55,6 +55,9 @@
 // three windows. The bar itself stays: it is what the window is dragged by.
 .topBar .three-dot-menu, .ServerDropdownButton { display: none !important; }
 
+// The application's colours on the bar of the main window: logo black to electric orange.
+.topBar .topBar-bg { background: radial-gradient(130% 260% at 100% 100%, #FF6A00 0%, #C24E00 14%, #5A2606 34%, #1B1E25 58%, #14161B 100%) !important; }
+
 // The tab strip belongs to the server view, which the main page replaces once signed in.
 body.boosted-covered #tabBar { visibility: hidden; }
 
@@ -123,7 +126,7 @@ body.boosted-covered #tabBar { visibility: hidden; }
 
     label { display: block; margin: 10px 0; }
     label > span { display: block; font-weight: 600; margin-bottom: 2px; }
-    input:not([type='checkbox']), select {
+    input:not([type='checkbox']), select, textarea {
         width: 100%;
         box-sizing: border-box;
         padding: 6px 8px;
@@ -134,6 +137,7 @@ body.boosted-covered #tabBar { visibility: hidden; }
         font: inherit;
     }
     input:disabled { opacity: 0.6; }
+    textarea { resize: vertical; line-height: 20px; }
     .boosted-check { display: flex; align-items: center; gap: 8px; }
     .boosted-check > span { font-weight: 400; margin: 0; }
     &__actions { display: flex; align-items: center; gap: 12px; margin: 16px 0; }

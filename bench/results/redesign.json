@@ -1,19 +1,19 @@
 {
- "at": "2026-12-03T00:54:31.990Z",
- "commit": "90f6be1+uncommitted",
+ "at": "2026-12-03T01:16:51.893Z",
+ "commit": "e683d6e+uncommitted",
  "variant": "dev",
  "mode": "unpackaged-inspect",
- "passed": 31,
+ "passed": 32,
  "failed": 0,
  "skipped": 1,
- "modelRequests": 29,
+ "modelRequests": 53,
  "results": [
   {
    "id": "A1",
    "title": "Existing login flow works and leads to the Main window page",
    "pass": true,
    "detail": {
-    "user": "rd6d0cf3me",
+    "user": "rd4ebfdeme",
     "analysis": "off"
    },
    "seconds": 2.6
@@ -24,12 +24,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "rd6d0cf3alice",
-     "rd6d0cf3bob",
-     "rd6d0cf3carol",
-     "rd6d0cf3dave",
-     "rd6d0cf3erin",
-     "rd6d0cf3frank"
+     "rd4ebfdealice",
+     "rd4ebfdebob",
+     "rd4ebfdecarol",
+     "rd4ebfdedave",
+     "rd4ebfdeerin",
+     "rd4ebfdefrank"
     ]
    },
    "seconds": 0
@@ -70,11 +70,11 @@
    "detail": {
     "windows": [
      "Channels - Electron",
-     "Direct messages",
+     "Direct messages - Electron",
      "Town Square - Mock - Electron"
     ]
    },
-   "seconds": 3
+   "seconds": 3.2
   },
   {
    "id": "C2",
@@ -114,7 +114,7 @@
     "channels": "sent",
     "dms": "sent"
    },
-   "seconds": 6.2
+   "seconds": 4.1
   },
   {
    "id": "D2",
@@ -128,16 +128,16 @@
    "title": "Status panel in Main sets availability and custom status on the server",
    "pass": true,
    "detail": {
-    "custom": "In review 6d0cf3"
+    "custom": "In review 4ebfde"
    },
-   "seconds": 1
+   "seconds": 1.2
   },
   {
    "id": "E2",
    "title": "Profile fields the server allows can be changed, and a refused value is reported",
    "pass": true,
    "detail": {
-    "nickname": "Nick 6d0cf3",
+    "nickname": "Nick 4ebfde",
     "note": "changed through the application interface call; the visible form is the web app's own profile dialog (check F2)"
    },
    "seconds": 0
@@ -187,7 +187,7 @@
    "title": "An endpoint is configured in Main, its connection tested, and a wrong URL reported",
    "pass": true,
    "detail": {
-    "endpointId": "ep-mx6ucv9u"
+    "endpointId": "ep-mx6v5dr6"
    },
    "seconds": 4.7
   },
@@ -209,16 +209,16 @@
     "done": 1,
     "topics": 3,
     "owners": [
-     "Owner: @rd6d0cf3me",
-     "Owner: @rd6d0cf3erin",
-     "Owner: @rd6d0cf3dave"
+     "Owner: @rd4ebfdeme",
+     "Owner: @rd4ebfdeerin",
+     "Owner: @rd4ebfdedave"
     ],
     "due": [
      "Due: 2026-12-10",
      "Due: 2026-12-05"
     ]
    },
-   "seconds": 1.7
+   "seconds": 1.8
   },
   {
    "id": "G4",
@@ -232,13 +232,13 @@
      "status": "open",
      "sources": [
       {
-       "postId": "xep7oz818pnfbchq8m6dp84fio",
-       "channelId": "3zqws1fqwi887n1eub53gqmz4e"
+       "postId": "9jksx9dntbnj8jscakmqkjyc8e",
+       "channelId": "e8qy3n1bdfbbbbkytn78m8yhnw"
       }
      ],
-     "id": "df993f9e56443630",
-     "conversation": "lab 6d0cf3",
-     "at": 1796259173914
+     "id": "eda411e2382d9610",
+     "conversation": "lab 4ebfde",
+     "at": 1796260506195
     },
     "lab": [
      "1 unread message",
@@ -267,14 +267,23 @@
      "quiet3:13"
     ]
    },
-   "seconds": 0.2
+   "seconds": 0.3
+  },
+  {
+   "id": "G6",
+   "title": "Prompts are edited in Settings; a changed prompt is sent with the fixed rules and runs the analysis again",
+   "pass": true,
+   "detail": {
+    "reanalysed": 12
+   },
+   "seconds": 3.2
   },
   {
    "id": "I1",
    "title": "Opening, closing and reopening windows causes no model request",
    "pass": true,
    "detail": {
-    "requests": 12
+    "requests": 36
    },
    "seconds": 8.4
   },
@@ -284,22 +293,22 @@
    "pass": true,
    "detail": {
     "order": [
-     "gfij",
-     "dzbm",
-     "*9o4a",
-     "kuhm",
-     "w33i",
-     "qi3o"
+     "iah7",
+     "kxa1",
+     "*xxmk",
+     "3du3",
+     "3dcj",
+     "qu4e"
     ]
    },
-   "seconds": 2.1
+   "seconds": 2
   },
   {
    "id": "J2",
    "title": "A new message moves its DM to the top; importance never reorders",
    "pass": true,
    "detail": {
-    "top": "rd6d0cf3erin"
+    "top": "rd4ebfdeerin"
    },
    "seconds": 0.5
   },
@@ -309,27 +318,27 @@
    "pass": true,
    "detail": {
     "channels": {
-     "path": "/rd6d0cf3/channels/far-6d0cf3/5b4comnpjbyxzd441indm7zn9c",
+     "path": "/rd4ebfde/channels/far-4ebfde/96nyxe6suj85jy431yeew4bf9c",
      "highlighted": true,
      "inView": true
     },
     "dms": {
-     "path": "/rd6d0cf3/messages/@rd6d0cf3frank/yibifnm6hjbubd6bzctztaa91r",
+     "path": "/rd4ebfde/messages/@rd4ebfdefrank/qe1an9p78inkmbapcu7uqi3mzc",
      "highlighted": true,
      "inView": true
     }
    },
-   "seconds": 2.9
+   "seconds": 3
   },
   {
    "id": "K2",
    "title": "A list entry's \"Open the discussion\" link shows the message that drove its ranking",
    "pass": true,
    "detail": {
-    "channel": "release 6d0cf3",
-    "post": "r96gns5o77nrx8q46f4gwugrrr"
+    "channel": "release 4ebfde",
+    "post": "kkz499wbjtbp7fq98c41tkru1r"
    },
-   "seconds": 0.3
+   "seconds": 0.2
   },
   {
    "id": "L1",
@@ -355,20 +364,20 @@
    "title": "With a slow model, messaging and navigation stay responsive",
    "pass": true,
    "detail": {
-    "openMs": 174,
-    "pendingFor": 16817
+    "openMs": 100,
+    "pendingFor": 19098
    },
-   "seconds": 16.8
+   "seconds": 19.1
   },
   {
    "id": "M2",
    "title": "With the model unavailable, all windows work on deterministic ranking and cached, dated results",
    "pass": true,
    "detail": {
-    "status": "The model could not be reached (127.0.0.1:40907: HTTP 500 (the service is temporarily unavailable; try again)). Showing the last results.\nLast updated: Dec 3, 2026, 1:54 AM (just now)",
+    "status": "The model could not be reached (127.0.0.1:44973: HTTP 500 (the service is temporarily unavailable; try again)). Showing the last results.\nLast updated: Dec 3, 2026, 2:16 AM (just now)",
     "attempts": 2
    },
-   "seconds": 4.4
+   "seconds": 4.6
   },
   {
    "id": "N1",
@@ -389,14 +398,14 @@
     "actions": 5,
     "callsDuringStart": 2
    },
-   "seconds": 5
+   "seconds": 5.6
   },
   {
    "id": "P1",
    "title": "The application only talked to the mock server and to loopback",
    "pass": true,
    "detail": {},
-   "seconds": 0.1
+   "seconds": 0.2
   },
   {
    "id": "Q1",

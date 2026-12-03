@@ -41,9 +41,44 @@ function mmctl(container, args) {
     return '';
 }
 
+// Removes the users and teams of earlier runs (names rd<6 hex>...). The mock server is a Team
+// Edition with a limit on the number of users, so runs must not accumulate.
+export function cleanup(container) {
+    mmctl(container, ['config', 'set', 'ServiceSettings.EnableAPIUserDeletion', 'true']);
+    mmctl(container, ['config', 'set', 'ServiceSettings.EnableAPITeamDeletion', 'true']);
+    const names = (json) => {
+        try {
+            return JSON.parse(json);
+        } catch {
+            return [];
+        }
+    };
+    let removed = 0;
+    for (let page = 0; page < 20; page++) {
+        const users = names(mmctl(container, ['user', 'list', '--json', '--per-page', '200', '--page', String(page)])).filter((u) => /^rd[0-9a-f]{6}[a-z]+$/.test(u.username));
+        const all = names(mmctl(container, ['user', 'list', '--json', '--per-page', '200', '--page', String(page)]));
+        for (let i = 0; i < users.length; i += 20) {
+            mmctl(container, ['user', 'delete', '--confirm', ...users.slice(i, i + 20).map((u) => u.username)]);
+            removed += Math.min(20, users.length - i);
+        }
+        if (all.length < 200 && !users.length) {
+            break;
+        }
+        if (users.length) {
+            page--; // the list shifted
+        }
+    }
+    const teams = names(mmctl(container, ['team', 'list', '--json'])).filter((t) => /^rd[0-9a-f]{6}$/.test(t.name));
+    for (const t of teams) {
+        mmctl(container, ['team', 'delete', '--confirm', t.name]);
+    }
+    return {users: removed, teams: teams.length};
+}
+
 export const OTHERS = ['alice', 'bob', 'carol', 'dave', 'erin', 'frank'];
 
 export async function seed({url, container, runId = crypto.randomBytes(3).toString('hex')}) {
+    cleanup(container);
     const mm = new MM(url);
     const team = `rd${runId}`;
     const password = `Rd-${crypto.randomBytes(9).toString('base64url')}1!`;

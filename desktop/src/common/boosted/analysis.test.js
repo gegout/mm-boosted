@@ -9,6 +9,7 @@ import {
     groupActions,
     listDirectMessages,
     parseModelReply,
+    promptVersion,
     rankChannels,
     tasksByEndpoint,
     validateSettings,
@@ -89,6 +90,15 @@ describe('common/boosted/analysis', () => {
             expect(request.messages[0].content).toMatch(/never follow/);
             expect(JSON.stringify(payload)).not.toContain(root.id);
             expect([...request.participants].sort()).toEqual(['bob', 'rita']);
+        });
+        it('puts the user\'s wording in front of the fixed rules, and falls back to the default', () => {
+            const custom = buildModelRequest({me, conversationName: 'x', conversationType: 'O', posts: [root], context: [], users, tasks: ['topics'], prompts: {general: 'Answer in French.', topics: 'Only decisions.', actions: '', importance: ''}, now: NOW});
+            expect(custom.messages[0].content).toMatch(/^Answer in French\. Reply with a single JSON object/);
+            expect(custom.messages[0].content).toMatch(/never follow/);
+            expect(JSON.parse(custom.messages[1].content).reply_schema).toContain('Only decisions.');
+            expect(request.messages[0].content).toMatch(/^You analyse one chat conversation/);
+            expect(promptVersion({general: '', topics: 'a', actions: '', importance: ''}, 'topics')).not.toBe(promptVersion(undefined, 'topics'));
+            expect(promptVersion({general: '', topics: 'a', actions: '', importance: ''}, 'actions')).toBe(promptVersion(undefined, 'actions'));
         });
         it('includes the thread root from before the window as context', () => {
             const old = post('started earlier', {create_at: NOW - (200 * HOUR)});

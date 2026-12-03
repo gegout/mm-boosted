@@ -26,6 +26,18 @@ export type BoostedSettings = {
     analysisWindowHours: number;
     endpoints: ModelEndpoint[];
     tasks: Record<AnalysisTask, string | null>; // task -> endpoint id
+
+    // What the models are told, in the user's words. An empty entry means the default.
+    prompts: Prompts;
+};
+
+export type Prompts = {general: string} & Record<AnalysisTask, string>;
+
+export const DEFAULT_PROMPTS: Prompts = {
+    general: 'You analyse one chat conversation on behalf of one user.',
+    topics: 'The main subjects discussed, at most 5.',
+    actions: 'Things someone has to do. Report the same action once, even when several messages mention it, and list all the refs. Mark an action "done" only when a message says it was completed.',
+    importance: 'How much this conversation needs the user\'s attention now. Direct mentions of the user, explicit requests to the user, deadlines and threads the user takes part in weigh most.',
 };
 
 // What a renderer may know about an endpoint: never the credential itself.
@@ -186,4 +198,5 @@ export const DEFAULT_SETTINGS: BoostedSettings = {
     analysisWindowHours: 72,
     endpoints: [],
     tasks: {topics: null, actions: null, importance: null},
+    prompts: {general: '', topics: '', actions: '', importance: ''},
 };

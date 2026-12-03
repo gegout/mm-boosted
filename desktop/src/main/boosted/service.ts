@@ -16,6 +16,7 @@ import {
     isDirect,
     listDirectMessages,
     parseModelReply,
+    promptVersion,
     rankChannels,
     tasksByEndpoint,
     visiblePosts,
@@ -522,11 +523,11 @@ export class BoostedService extends EventEmitter {
                     continue;
                 }
                 const by = `${endpoint.id}:${endpoint.model}`;
-                const needed = tasks.filter((t) => cached?.tasks[t]?.digest !== digest || cached?.tasks[t]?.by !== by);
+                const needed = tasks.filter((t) => cached?.tasks[t]?.digest !== digest || cached?.tasks[t]?.by !== `${by}:${promptVersion(settings.prompts, t)}`);
                 if (!needed.length) {
                     continue;
                 }
-                const key = `${channel.id}:${by}:${needed.join('+')}:${digest}`;
+                const key = `${channel.id}:${by}:${needed.map((t) => t + promptVersion(settings.prompts, t)).join('+')}:${digest}`;
                 const failedAt = this.failed.get(key);
                 if (this.inFlight.has(key) || (failedAt && now - failedAt < FAILURE_RETRY_MS)) {
                     continue;
@@ -569,6 +570,7 @@ export class BoostedService extends EventEmitter {
         if (!tasks.length) {
             return;
         }
+        const prompts = settingsStore.get().prompts;
         const windowStart = this.windowStart();
         const context = [...(this.posts.get(job.channelId)?.values() ?? [])].filter((p) => p.create_at < windowStart && !p.delete_at);
         const request = buildModelRequest({
@@ -579,6 +581,7 @@ export class BoostedService extends EventEmitter {
             context,
             users: this.users,
             tasks,
+            prompts,
             now: Date.now(),
         });
         try {
@@ -586,9 +589,8 @@ export class BoostedService extends EventEmitter {
             const reply = await complete(job.endpoint, settingsStore.getKey(job.endpoint.id), request.messages);
             const parsed = parseModelReply(reply, request, tasks, job.channelId);
             const cached = this.analyses.get(job.channelId) ?? {value: {topics: [], actions: [], importance: null}, tasks: {}};
-            const stamp = {digest: job.digest, by: `${job.endpoint.id}:${job.endpoint.model}`, at: Date.now()};
             for (const task of tasks) {
-                cached.tasks[task] = stamp;
+                cached.tasks[task] = {digest: job.digest, by: `${job.endpoint.id}:${job.endpoint.model}:${promptVersion(prompts, task)}`, at: Date.now()};
                 if (task === 'topics') {
                     cached.value.topics = parsed.topics;
                 } else if (task === 'actions') {
