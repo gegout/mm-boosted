@@ -1,6 +1,6 @@
 {
- "at": "2026-12-03T00:47:13.809Z",
- "commit": "6402019+uncommitted",
+ "at": "2026-12-03T00:54:31.990Z",
+ "commit": "90f6be1+uncommitted",
  "variant": "dev",
  "mode": "unpackaged-inspect",
  "passed": 31,
@@ -13,7 +13,7 @@
    "title": "Existing login flow works and leads to the Main window page",
    "pass": true,
    "detail": {
-    "user": "rd13612eme",
+    "user": "rd6d0cf3me",
     "analysis": "off"
    },
    "seconds": 2.6
@@ -24,12 +24,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "rd13612ealice",
-     "rd13612ebob",
-     "rd13612ecarol",
-     "rd13612edave",
-     "rd13612eerin",
-     "rd13612efrank"
+     "rd6d0cf3alice",
+     "rd6d0cf3bob",
+     "rd6d0cf3carol",
+     "rd6d0cf3dave",
+     "rd6d0cf3erin",
+     "rd6d0cf3frank"
     ]
    },
    "seconds": 0
@@ -69,12 +69,12 @@
    "pass": true,
    "detail": {
     "windows": [
-     "Channels",
+     "Channels - Electron",
      "Direct messages",
      "Town Square - Mock - Electron"
     ]
    },
-   "seconds": 3.4
+   "seconds": 3
   },
   {
    "id": "C2",
@@ -97,7 +97,7 @@
    "title": "A closed window is created again on demand, still as the only one of its kind",
    "pass": true,
    "detail": {},
-   "seconds": 2.3
+   "seconds": 2.2
   },
   {
    "id": "C4",
@@ -114,7 +114,7 @@
     "channels": "sent",
     "dms": "sent"
    },
-   "seconds": 4.1
+   "seconds": 6.2
   },
   {
    "id": "D2",
@@ -128,7 +128,7 @@
    "title": "Status panel in Main sets availability and custom status on the server",
    "pass": true,
    "detail": {
-    "custom": "In review 13612e"
+    "custom": "In review 6d0cf3"
    },
    "seconds": 1
   },
@@ -137,7 +137,7 @@
    "title": "Profile fields the server allows can be changed, and a refused value is reported",
    "pass": true,
    "detail": {
-    "nickname": "Nick 13612e",
+    "nickname": "Nick 6d0cf3",
     "note": "changed through the application interface call; the visible form is the web app's own profile dialog (check F2)"
    },
    "seconds": 0
@@ -187,7 +187,7 @@
    "title": "An endpoint is configured in Main, its connection tested, and a wrong URL reported",
    "pass": true,
    "detail": {
-    "endpointId": "ep-mx6u3iun"
+    "endpointId": "ep-mx6ucv9u"
    },
    "seconds": 4.7
   },
@@ -198,7 +198,7 @@
    "detail": {
     "requests": 12
    },
-   "seconds": 2.4
+   "seconds": 2.3
   },
   {
    "id": "G3",
@@ -209,16 +209,16 @@
     "done": 1,
     "topics": 3,
     "owners": [
-     "Owner: @rd13612eme",
-     "Owner: @rd13612eerin",
-     "Owner: @rd13612edave"
+     "Owner: @rd6d0cf3me",
+     "Owner: @rd6d0cf3erin",
+     "Owner: @rd6d0cf3dave"
     ],
     "due": [
      "Due: 2026-12-10",
      "Due: 2026-12-05"
     ]
    },
-   "seconds": 0.6
+   "seconds": 1.7
   },
   {
    "id": "G4",
@@ -232,13 +232,13 @@
      "status": "open",
      "sources": [
       {
-       "postId": "jqazrd3p6fyd5pqxanp1ypjxyy",
-       "channelId": "3r4pauuu5tbn3g635teqzdjsze"
+       "postId": "xep7oz818pnfbchq8m6dp84fio",
+       "channelId": "3zqws1fqwi887n1eub53gqmz4e"
       }
      ],
-     "id": "66a88aa8f70202ca",
-     "conversation": "lab 13612e",
-     "at": 1796258739881
+     "id": "df993f9e56443630",
+     "conversation": "lab 6d0cf3",
+     "at": 1796259173914
     },
     "lab": [
      "1 unread message",
@@ -284,12 +284,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "nudn",
-     "qomf",
-     "*s39d",
-     "dzn8",
-     "dgqy",
-     "yja7"
+     "gfij",
+     "dzbm",
+     "*9o4a",
+     "kuhm",
+     "w33i",
+     "qi3o"
     ]
    },
    "seconds": 2.1
@@ -299,7 +299,7 @@
    "title": "A new message moves its DM to the top; importance never reorders",
    "pass": true,
    "detail": {
-    "top": "rd13612eerin"
+    "top": "rd6d0cf3erin"
    },
    "seconds": 0.5
   },
@@ -309,12 +309,12 @@
    "pass": true,
    "detail": {
     "channels": {
-     "path": "/rd13612e/channels/far-13612e/fcj1qe1cx7ftzbano17asmsgwa",
+     "path": "/rd6d0cf3/channels/far-6d0cf3/5b4comnpjbyxzd441indm7zn9c",
      "highlighted": true,
      "inView": true
     },
     "dms": {
-     "path": "/rd13612e/messages/@rd13612efrank/xsp3w487ppr38f31anyo6yepyw",
+     "path": "/rd6d0cf3/messages/@rd6d0cf3frank/yibifnm6hjbubd6bzctztaa91r",
      "highlighted": true,
      "inView": true
     }
@@ -326,10 +326,10 @@
    "title": "A list entry's \"Open the discussion\" link shows the message that drove its ranking",
    "pass": true,
    "detail": {
-    "channel": "release 13612e",
-    "post": "4w5w38wjbbdzme7uau9ahzdmor"
+    "channel": "release 6d0cf3",
+    "post": "r96gns5o77nrx8q46f4gwugrrr"
    },
-   "seconds": 0.2
+   "seconds": 0.3
   },
   {
    "id": "L1",
@@ -338,7 +338,7 @@
    "detail": {
     "requests": 1
    },
-   "seconds": 2
+   "seconds": 2.1
   },
   {
    "id": "L2",
@@ -355,20 +355,20 @@
    "title": "With a slow model, messaging and navigation stay responsive",
    "pass": true,
    "detail": {
-    "openMs": 233,
-    "pendingFor": 15561
+    "openMs": 174,
+    "pendingFor": 16817
    },
-   "seconds": 15.6
+   "seconds": 16.8
   },
   {
    "id": "M2",
    "title": "With the model unavailable, all windows work on deterministic ranking and cached, dated results",
    "pass": true,
    "detail": {
-    "status": "The model could not be reached (127.0.0.1:36015: HTTP 500 (the service is temporarily unavailable; try again)). Showing the last results.\nLast updated: Dec 3, 2026, 1:46 AM (just now)",
+    "status": "The model could not be reached (127.0.0.1:40907: HTTP 500 (the service is temporarily unavailable; try again)). Showing the last results.\nLast updated: Dec 3, 2026, 1:54 AM (just now)",
     "attempts": 2
    },
-   "seconds": 4.6
+   "seconds": 4.4
   },
   {
    "id": "N1",
@@ -389,7 +389,7 @@
     "actions": 5,
     "callsDuringStart": 2
    },
-   "seconds": 5.1
+   "seconds": 5
   },
   {
    "id": "P1",

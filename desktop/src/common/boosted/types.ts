@@ -20,6 +20,8 @@ export type ModelEndpoint = {
 export type BoostedSettings = {
     dmCount: number; // N
     channelCount: number; // M
+    topicCount: number; // key topics on the dashboard
+    actionCount: number; // actions on the dashboard
     analysisEnabled: boolean;
     analysisWindowHours: number;
     endpoints: ModelEndpoint[];
@@ -178,6 +180,8 @@ export type Result<T = undefined> = {ok: true; value?: T} | {ok: false; error: s
 export const DEFAULT_SETTINGS: BoostedSettings = {
     dmCount: 10,
     channelCount: 10,
+    topicCount: 10,
+    actionCount: 10,
     analysisEnabled: false,
     analysisWindowHours: 72,
     endpoints: [],

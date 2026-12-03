@@ -490,6 +490,16 @@ try {
         assert(d.open === s.actions.filter((a) => a.status === 'open').length && d.done >= 1 && d.topics === s.topics.length && d.links, 'the page does not show what the service holds: ' + dom);
         assert(/Last updated: .*\d/.test(d.updated), 'no last-update time: ' + d.updated);
         await cdp.screenshot(SHELL, path.join(shots, 'main-dashboard-filled.png'));
+        // The two dashboard sizes are settings of their own.
+        await mainSection('settings');
+        await setInput(SHELL, '#boosted-setting-topic-count', 2);
+        await setInput(SHELL, '#boosted-setting-action-count', 1);
+        await click(SHELL, '#boosted-settings-save');
+        const cut = await waitState((x) => x.topics.length === 2 && x.actions.length === 1, 'the dashboard to shrink', 15000);
+        assert(cut.actions[0].status === 'open' && cut.actions[0].owner === fx.me, 'the one action kept should be an open one of the user');
+        await saveSettings({topicCount: 10, actionCount: 10});
+        await waitState((x) => x.topics.length === s.topics.length, 'the dashboard to grow back', 15000);
+        await mainSection('dashboard');
         return {open: d.open, done: d.done, topics: d.topics, owners: d.owner, due: d.due};
     });
     await check('G4', 'Invalid model output is rejected: no ungrounded claim, no invented owner or date, no markup', async () => {

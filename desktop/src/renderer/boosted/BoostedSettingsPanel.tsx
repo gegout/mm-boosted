@@ -122,6 +122,10 @@ export default function BoostedSettingsPanel({settings}: {settings: SettingsView
             {number('boosted-setting-dm-count', 'Direct messages shown (N)', 'The most recent conversations, newest first.', draft.dmCount, 1, 200, (dmCount) => change({dmCount}))}
             {number('boosted-setting-channel-count', 'Channels shown (M)', 'The channels most relevant to you right now.', draft.channelCount, 1, 200, (channelCount) => change({channelCount}))}
 
+            <h2>{'Dashboard'}</h2>
+            {number('boosted-setting-topic-count', 'Key topics shown', 'The most recent topics.', draft.topicCount, 1, 100, (topicCount) => change({topicCount}))}
+            {number('boosted-setting-action-count', 'Actions shown', 'Open actions first: yours, then by due date. Completed ones fill what is left.', draft.actionCount, 1, 100, (actionCount) => change({actionCount}))}
+
             <h2>{'Model analysis'}</h2>
             <label className='boosted-check'>
                 <input

@@ -713,7 +713,7 @@ export class BoostedService extends EventEmitter {
         }));
         base.dms = listDirectMessages(inputs, settings.dmCount);
         base.channels = rankChannels(inputs, this.me, settings.channelCount, now);
-        const dashboard = buildDashboard(inputs, (postId) => this.posts.get(this.postChannel.get(postId) ?? '')?.get(postId)?.create_at ?? 0, this.me);
+        const dashboard = buildDashboard(inputs, (postId) => this.posts.get(this.postChannel.get(postId) ?? '')?.get(postId)?.create_at ?? 0, this.me, {topics: settings.topicCount, actions: settings.actionCount});
         base.topics = dashboard.topics;
         base.actions = dashboard.actions;
         return base;

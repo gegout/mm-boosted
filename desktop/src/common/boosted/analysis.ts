@@ -42,6 +42,8 @@ const endpointSchema = Joi.object({
 const settingsSchema = Joi.object({
     dmCount: Joi.number().integer().min(1).max(200).default(DEFAULT_SETTINGS.dmCount),
     channelCount: Joi.number().integer().min(1).max(200).default(DEFAULT_SETTINGS.channelCount),
+    topicCount: Joi.number().integer().min(1).max(100).default(DEFAULT_SETTINGS.topicCount),
+    actionCount: Joi.number().integer().min(1).max(100).default(DEFAULT_SETTINGS.actionCount),
     analysisEnabled: Joi.boolean().default(false),
     analysisWindowHours: Joi.number().integer().min(1).max(24 * 30).default(DEFAULT_SETTINGS.analysisWindowHours),
     endpoints: Joi.array().items(endpointSchema).max(20).unique('id').default([]),
@@ -528,7 +530,11 @@ export function groupActions(items: ActionItem[]): ActionItem[] {
     return groups.map((g) => g.item);
 }
 
-export function buildDashboard(inputs: ConversationInput[], postTimes: (postId: string) => number, me: MMUser): {topics: Topic[]; actions: ActionItem[]} {
+/**
+ * The dashboard: the most recent topics and the most pressing actions (open before completed,
+ * the user's own first, then by due date), each list cut to the size the user chose.
+ */
+export function buildDashboard(inputs: ConversationInput[], postTimes: (postId: string) => number, me: MMUser, limits: {topics: number; actions: number} = {topics: 10, actions: 10}): {topics: Topic[]; actions: ActionItem[]} {
     const topics: Topic[] = [];
     const actions: ActionItem[] = [];
     const latest = (sources: SourceRef[]) => Math.max(0, ...sources.map((s) => postTimes(s.postId)));
@@ -547,7 +553,7 @@ export function buildDashboard(inputs: ConversationInput[], postTimes: (postId: 
     const grouped = groupActions(actions);
     const rank = (a: ActionItem) => (a.status === 'open' ? 0 : 2) + (a.owner === me.username ? 0 : 1);
     grouped.sort((a, b) => (rank(a) - rank(b)) || (a.due ?? '9999').localeCompare(b.due ?? '9999') || (b.at - a.at) || a.id.localeCompare(b.id));
-    return {topics: topics.slice(0, 20), actions: grouped.slice(0, 40)};
+    return {topics: topics.slice(0, limits.topics), actions: grouped.slice(0, limits.actions)};
 }
 
 /** Which tasks an endpoint may run on a conversation, given what the user allowed it to see. */

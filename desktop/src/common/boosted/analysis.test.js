@@ -190,6 +190,9 @@ describe('common/boosted/analysis', () => {
             const d = buildDashboard([input(channel('a'), [], undefined, analysis)], () => 5, me);
             expect(d.actions.map((a) => a.task)).toEqual(['mine', 'theirs']);
             expect(d.topics[0]).toMatchObject({title: 'T', channelId: 'a', at: 5});
+            const cut = buildDashboard([input(channel('a'), [], undefined, analysis)], () => 5, me, {topics: 1, actions: 1});
+            expect(cut.actions.map((a) => a.task)).toEqual(['mine']);
+            expect(cut.topics).toHaveLength(1);
         });
     });
 });
