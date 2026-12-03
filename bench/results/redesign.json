@@ -1,9 +1,9 @@
 {
- "at": "2026-12-03T00:01:03.908Z",
- "commit": "e22a20f+uncommitted",
+ "at": "2026-12-03T00:21:48.466Z",
+ "commit": "44cabd0+uncommitted",
  "variant": "dev",
  "mode": "unpackaged-inspect",
- "passed": 29,
+ "passed": 30,
  "failed": 0,
  "skipped": 1,
  "modelRequests": 29,
@@ -13,10 +13,10 @@
    "title": "Existing login flow works and leads to the Main window page",
    "pass": true,
    "detail": {
-    "user": "rda0f3a9me",
+    "user": "rd668282me",
     "analysis": "off"
    },
-   "seconds": 2.9
+   "seconds": 2.8
   },
   {
    "id": "B1",
@@ -24,12 +24,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "rda0f3a9alice",
-     "rda0f3a9bob",
-     "rda0f3a9carol",
-     "rda0f3a9dave",
-     "rda0f3a9erin",
-     "rda0f3a9frank"
+     "rd668282alice",
+     "rd668282bob",
+     "rd668282carol",
+     "rd668282dave",
+     "rd668282erin",
+     "rd668282frank"
     ]
    },
    "seconds": 0
@@ -69,12 +69,12 @@
    "pass": true,
    "detail": {
     "windows": [
-     "Channels",
-     "Direct messages",
+     "Channels - Electron",
+     "Direct messages - Electron",
      "Town Square - Mock - Electron"
     ]
    },
-   "seconds": 3.3
+   "seconds": 3.1
   },
   {
    "id": "C2",
@@ -128,10 +128,10 @@
    "title": "Profile is shown and edited from Main; the server stores the change",
    "pass": true,
    "detail": {
-    "nickname": "Nick a0f3a9",
+    "nickname": "Nick 668282",
     "position": "Redesign tester"
    },
-   "seconds": 0.6
+   "seconds": 0.7
   },
   {
    "id": "F1",
@@ -154,11 +154,31 @@
    "seconds": 3.1
   },
   {
+   "id": "F2",
+   "title": "The web app's account menu and settings open inside Main's settings, and are absent from the list windows",
+   "pass": true,
+   "detail": {
+    "settings": {
+     "x": 0,
+     "y": 140,
+     "width": 1280,
+     "height": 660
+    },
+    "account": {
+     "x": 0,
+     "y": 140,
+     "width": 1280,
+     "height": 660
+    }
+   },
+   "seconds": 5.7
+  },
+  {
    "id": "G1",
    "title": "An endpoint is configured in Main, its connection tested, and a wrong URL reported",
    "pass": true,
    "detail": {
-    "endpointId": "ep-mx6sg7wn"
+    "endpointId": "ep-mx6t6wps"
    },
    "seconds": 0.8
   },
@@ -180,9 +200,9 @@
     "done": 1,
     "topics": 3,
     "owners": [
-     "Owner: @rda0f3a9me",
-     "Owner: @rda0f3a9erin",
-     "Owner: @rda0f3a9dave"
+     "Owner: @rd668282me",
+     "Owner: @rd668282erin",
+     "Owner: @rd668282dave"
     ],
     "due": [
      "Due: 2026-12-10",
@@ -203,13 +223,13 @@
      "status": "open",
      "sources": [
       {
-       "postId": "ra56xeorafnc5dtoo4nsxus84a",
-       "channelId": "5d1rfgeypin4uezt8aopwtasuo"
+       "postId": "dkrni1c71jbk5csz13nr6fpdch",
+       "channelId": "ykcdsr6cjiggie4jqu3jq1yhzr"
       }
      ],
-     "id": "f7d82c2361720d81",
-     "conversation": "lab a0f3a9",
-     "at": 1796255980736
+     "id": "eab65b0cd1baea22",
+     "conversation": "lab 668282",
+     "at": 1796257220413
     },
     "lab": [
      "1 unread message",
@@ -255,12 +275,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "nj66",
-     "h7zb",
-     "*egxo",
-     "wayx",
-     "epd3",
-     "qf3n"
+     "39w3",
+     "s4ie",
+     "*szx1",
+     "n1x9",
+     "jwt4",
+     "pekr"
     ]
    },
    "seconds": 2.1
@@ -270,7 +290,7 @@
    "title": "A new message moves its DM to the top; importance never reorders",
    "pass": true,
    "detail": {
-    "top": "rda0f3a9erin"
+    "top": "rd668282erin"
    },
    "seconds": 0.5
   },
@@ -280,27 +300,27 @@
    "pass": true,
    "detail": {
     "channels": {
-     "path": "/rda0f3a9/channels/far-a0f3a9/r58wmm9cd3fhbqqaw6x8cpz7yw",
+     "path": "/rd668282/channels/far-668282/3o9jetecrjf4ifr8yycnrhejxw",
      "highlighted": true,
      "inView": true
     },
     "dms": {
-     "path": "/rda0f3a9/messages/@rda0f3a9frank/zf96fjbkcibdjpxz71jrr3eaah",
+     "path": "/rd668282/messages/@rd668282frank/bi8azrwybtfwiprzxsg7n5768o",
      "highlighted": true,
      "inView": true
     }
    },
-   "seconds": 3.2
+   "seconds": 3.1
   },
   {
    "id": "K2",
    "title": "A list entry's \"Open the discussion\" link shows the message that drove its ranking",
    "pass": true,
    "detail": {
-    "channel": "release a0f3a9",
-    "post": "1uh5ojej9tfkfccx6o3si836yh"
+    "channel": "release 668282",
+    "post": "6w1xhbg5rinffbdnjy7ybn98io"
    },
-   "seconds": 0.3
+   "seconds": 0.2
   },
   {
    "id": "L1",
@@ -326,8 +346,8 @@
    "title": "With a slow model, messaging and navigation stay responsive",
    "pass": true,
    "detail": {
-    "openMs": 165,
-    "pendingFor": 15473
+    "openMs": 184,
+    "pendingFor": 15477
    },
    "seconds": 15.5
   },
@@ -336,10 +356,10 @@
    "title": "With the model unavailable, all windows work on deterministic ranking and cached, dated results",
    "pass": true,
    "detail": {
-    "status": "The model could not be reached (127.0.0.1:40429: HTTP 500). Showing the last results.\nLast updated: Dec 3, 2026, 1:00 AM (just now)",
+    "status": "The model could not be reached (127.0.0.1:41381: HTTP 500). Showing the last results.\nLast updated: Dec 3, 2026, 1:21 AM (just now)",
     "attempts": 2
    },
-   "seconds": 4.6
+   "seconds": 4.4
   },
   {
    "id": "N1",
@@ -360,14 +380,14 @@
     "actions": 5,
     "callsDuringStart": 2
    },
-   "seconds": 5.5
+   "seconds": 5.3
   },
   {
    "id": "P1",
    "title": "The application only talked to the mock server and to loopback",
    "pass": true,
    "detail": {},
-   "seconds": 0.2
+   "seconds": 0.1
   },
   {
    "id": "Q1",

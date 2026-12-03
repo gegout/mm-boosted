@@ -12,6 +12,7 @@ import ReactDOM from 'react-dom';
 import type {BoostedState, ListEntry} from 'common/boosted/types';
 
 import {timeAgo, useBoostedState} from './boosted/api';
+import BoostedLogo from './boosted/BoostedLogo';
 import {useConfig} from './hooks/useConfig';
 import setupDarkMode from './modals/darkMode';
 
@@ -91,7 +92,10 @@ function ListWindow() {
                 data-kind={kind}
             >
                 <header className='boosted-list__header'>
-                    <h1>{TITLES[kind]}</h1>
+                    <h1>
+                        <BoostedLogo size={22}/>
+                        {TITLES[kind]}
+                    </h1>
                     <div className='boosted-list__nav'>
                         <button
                             id='boosted-open-main'

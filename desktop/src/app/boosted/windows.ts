@@ -5,6 +5,7 @@ import type {IpcMainInvokeEvent} from 'electron';
 import {app, ipcMain} from 'electron';
 
 import MainWindow from 'app/mainWindow/mainWindow';
+import type {MattermostWebContentsView} from 'app/views/MattermostWebContentsView';
 import WebContentsManager from 'app/views/webContentsManager';
 import PopoutManager from 'app/windows/popoutManager';
 import type {BoostedState, BoostedWindowKind, Result} from 'common/boosted/types';
@@ -15,8 +16,10 @@ import {
     BOOSTED_OPEN_WINDOW,
     BOOSTED_REFRESH,
     BOOSTED_SAVE_PROFILE,
+    BOOSTED_PANEL_CLOSED,
     BOOSTED_SAVE_SETTINGS,
     BOOSTED_SET_ENDPOINT_KEY,
+    BOOSTED_SHOW_PANEL,
     BOOSTED_STATE,
     BOOSTED_TEST_ENDPOINT,
     BROWSER_HISTORY_PUSH,
@@ -34,6 +37,29 @@ import settingsStore from 'main/boosted/settingsStore';
 const log = new Logger('BoostedWindows');
 
 type ListKind = Exclude<BoostedWindowKind, 'main'>;
+type PanelKind = 'account' | 'settings';
+type PanelHost = {
+    setEmbedded: (rect?: Electron.Rectangle) => boolean;
+    getCurrentActiveTabView: () => MattermostWebContentsView | undefined;
+};
+
+// How the web app's panels are reached. These depend on element ids of the Mattermost web app.
+const PANEL_CSS = [
+    '#root { opacity: 0 !important; pointer-events: none !important; }',
+    'body { background: var(--center-channel-bg, #fff) !important; }',
+    '.modal-backdrop, #backdropForMenuComponent { opacity: 0 !important; }',
+
+    // The settings dialog fills the panel instead of floating over a page that is not shown.
+    '#accountSettingsModal { padding: 0 !important; overflow: hidden !important; }',
+    '#accountSettingsModal .modal-dialog { margin: 0 auto !important; width: 100% !important; max-width: 1100px !important; height: 100vh !important; max-height: 100vh !important; transform: none !important; }',
+    '#accountSettingsModal .modal-content { height: 100% !important; max-height: 100% !important; box-shadow: none !important; border: 0 !important; border-radius: 0 !important; }',
+].join(' ');
+const PANEL_OPEN: Record<PanelKind, string> = {
+    account: "(() => { const b = document.getElementById('userAccountMenuButton'); if (b) { b.click(); } return Boolean(b); })()",
+    settings: "(() => { const b = document.querySelector('#CustomizeYourExperienceTour button[aria-label=\"Settings\"]'); if (b) { b.click(); } return Boolean(b); })()",
+};
+const PANEL_IS_OPEN = "Boolean(document.querySelector('body > .modal, body > [role=dialog], #accountSettingsModal, #userAccountMenu, body > div [role=menu]'))";
+const PANEL_DISMISS = "(() => { document.querySelectorAll('body > .modal .close, body > .modal [aria-label=\"Close\"]').forEach((b) => b.click()); const d = document.getElementById('backdropForMenuComponent'); if (d) { d.click(); } return true; })()";
 const INTERNAL_ORIGIN = 'mattermost-desktop://renderer/';
 
 /**
@@ -57,7 +83,12 @@ export class BoostedWindows {
         });
     }
 
-    init = () => {
+    // The tab manager owns the server view of the main window. It is handed in at start-up
+    // because importing it here would be circular.
+    private host?: PanelHost;
+
+    init = (host?: PanelHost) => {
+        this.host = host;
         const handle = <A extends unknown[], T>(channel: string, fn: (...args: A) => Promise<T> | T) => {
             ipcMain.handle(channel, async (event: IpcMainInvokeEvent, ...args: unknown[]): Promise<Result<T>> => {
                 // Only the application's own pages may call these, never a page from a server.
@@ -95,11 +126,17 @@ export class BoostedWindows {
         });
         handle(BOOSTED_TEST_ENDPOINT, (endpointId: string) => this.service.testEndpoint(endpointId));
         handle(BOOSTED_REFRESH, () => this.service.scheduleSync(0));
+        handle(BOOSTED_SHOW_PANEL, (kind: unknown, rect: unknown) => this.showPanel(kind, rect));
 
         MainWindow.hasCompanionWindows = () => Object.values(this.views).some((viewId) => {
             const win = PopoutManager.getWindow(viewId)?.browserWindow;
             return Boolean(win && !win.isDestroyed());
         });
+        try {
+            settingsStore.importKeyFile();
+        } catch (error) {
+            log.warn('could not read the key file', {message: (error as Error).message});
+        }
         this.service.on('state', this.broadcast);
         ServerManager.on(SERVER_LOGGED_IN_CHANGED, this.handleLoggedInChanged);
         ViewManager.on(VIEW_REMOVED, this.handleViewRemoved);
@@ -131,6 +168,7 @@ export class BoostedWindows {
         if (loggedIn) {
             this.service.start();
         } else {
+            this.closePanel(true);
             this.service.stop();
         }
     };
@@ -160,6 +198,73 @@ export class BoostedWindows {
             if (target && !target.isDestroyed()) {
                 target.send(BOOSTED_STATE, state);
             }
+        }
+    };
+
+    // ---- panels of the web app shown inside the main window --------------------
+
+    private panel?: {kind: PanelKind; css?: string; timer: NodeJS.Timeout; misses: number};
+
+    /**
+     * Shows the web app's own account menu or settings dialog inside the main window's settings,
+     * in the rectangle the page reserved for it. The background server view is placed there with
+     * everything but its dialogs and menus hidden, and goes back to the background when the
+     * dialog or menu is closed.
+     */
+    showPanel = async (kind: unknown, rect: unknown): Promise<boolean> => {
+        if (kind !== 'account' && kind !== 'settings') {
+            await this.closePanel(false);
+            return true;
+        }
+        const r = rect as Electron.Rectangle;
+        if (!r || ![r.x, r.y, r.width, r.height].every((n) => Number.isFinite(n) && n >= 0 && n < 100000)) {
+            throw new Error('Invalid rectangle');
+        }
+        const bounds = {x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height)};
+        const view = this.host?.getCurrentActiveTabView();
+        const contents = view?.getWebContentsView().webContents;
+        if (!contents || !this.host?.setEmbedded(bounds)) {
+            throw new Error('Sign in first');
+        }
+        if (this.panel?.kind === kind) {
+            return true; // only the rectangle changed
+        }
+        if (this.panel) {
+            clearInterval(this.panel.timer);
+            await contents.executeJavaScript(PANEL_DISMISS).catch(() => {});
+        }
+        const css = this.panel?.css ?? await contents.insertCSS(PANEL_CSS);
+        await contents.executeJavaScript(PANEL_OPEN[kind]);
+        const panel = {kind: kind as PanelKind,
+            css,
+            misses: 0,
+            timer: setInterval(async () => {
+                const open = await contents.executeJavaScript(PANEL_IS_OPEN).catch(() => false);
+                panel.misses = open ? 0 : panel.misses + 1;
+                if (panel.misses >= 2 && this.panel === panel) {
+                    await this.closePanel(true);
+                }
+            }, 350)};
+        this.panel = panel;
+        return true;
+    };
+
+    private closePanel = async (notify: boolean) => {
+        const panel = this.panel;
+        this.panel = undefined;
+        if (panel) {
+            clearInterval(panel.timer);
+            const contents = this.host?.getCurrentActiveTabView()?.getWebContentsView().webContents;
+            if (contents && !contents.isDestroyed()) {
+                await contents.executeJavaScript(PANEL_DISMISS).catch(() => {});
+                if (panel.css) {
+                    await contents.removeInsertedCSS(panel.css).catch(() => {});
+                }
+            }
+        }
+        this.host?.setEmbedded(undefined);
+        if (notify) {
+            MainWindow.get()?.webContents.send(BOOSTED_PANEL_CLOSED);
         }
     };
 

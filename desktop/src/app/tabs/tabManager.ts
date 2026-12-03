@@ -181,6 +181,34 @@ export class TabManager extends EventEmitter {
     // dashboard page of its own renderer. The server view keeps running (it delivers
     // notifications and unread counts) but is not attached to the window. Signed out, the
     // server view is shown as before so the user can log in.
+    /**
+     * mm-boosted: shows the background server view inside the main page, in the given rectangle,
+     * so that a panel of the web app (its settings, its account menu) can be used from there.
+     * Without a rectangle the view goes back to the background.
+     */
+    setEmbedded = (rect?: Electron.Rectangle): boolean => {
+        const mainWindow = MainWindow.get();
+        const view = this.getCurrentActiveTabView();
+        if (!mainWindow || !view || !this.isCovered(view.serverId)) {
+            this.embedded = false;
+            return false;
+        }
+        if (rect) {
+            this.embedded = true;
+            mainWindow.contentView.addChildView(view.getWebContentsView());
+            view.getWebContentsView().setBounds(rect);
+            this.currentVisibleTab = view.id;
+            view.focus();
+        } else if (this.embedded) {
+            this.embedded = false;
+            this.removeCurrentVisibleTab();
+            this.focusMainPage();
+        }
+        return true;
+    };
+
+    private embedded = false;
+
     // Gives the keyboard to the main page, but only inside a window the user is already in:
     // asking for focus from the background would pull the main window over the one in use.
     private focusMainPage = () => {
@@ -361,7 +389,7 @@ export class TabManager extends EventEmitter {
         log.silly('handleSetCurrentViewBounds', {newBounds});
 
         const currentView = this.getCurrentActiveTabView();
-        if (currentView && currentView.currentURL) {
+        if (currentView && currentView.currentURL && !this.embedded) {
             const adjustedBounds = getAdjustedWindowBoundaries(newBounds.width, newBounds.height);
             currentView.setBounds(adjustedBounds);
         }
@@ -445,6 +473,7 @@ export class TabManager extends EventEmitter {
             return;
         }
 
+        this.embedded = false;
         if (this.isCovered(view.serverId)) {
             this.removeCurrentVisibleTab();
             MainWindow.window?.fadeLoadingScreen();

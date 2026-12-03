@@ -54,7 +54,10 @@ import {getWindowBoundaries} from 'main/utils';
 
 const log = new Logger('PopoutManager');
 
-const BOOSTED_EMBED_CSS = '#SidebarContainer, #sidebar-left, .team-sidebar, #team_sidebar { display: none !important; }';
+// The list windows show conversations only: the web app's sidebars are replaced by the window's
+// own list, and its account menu and settings live in the main window,
+// and the product menu (Playbooks, Integrations, ...) has no place in them.
+const BOOSTED_EMBED_CSS = '#SidebarContainer, #sidebar-left, .team-sidebar, #team_sidebar, #CustomizeYourExperienceTour, #product_switch_menu, [class*="ProductMenuContainer"] { display: none !important; }';
 
 export class PopoutManager {
     private popoutWindows: Map<string, BaseWindow>;

@@ -17,7 +17,8 @@
     -webkit-app-region: no-drag;
 
     h1, h2, h3 { margin: 0; font-weight: 600; }
-    h1 { font-size: 16px; }
+    h1 { font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .boosted-logo { flex: none; }
     h2 { font-size: 16px; margin: 20px 0 8px; }
     h3 { font-size: 14px; margin: 16px 0 6px; color: var(--b-soft); }
     ul { list-style: none; margin: 0; padding: 0; }
@@ -135,6 +136,19 @@ body.boosted-covered #tabBar { visibility: hidden; }
     &__actions--sticky { position: sticky; bottom: -32px; background: var(--b-bg); padding: 12px 0; border-top: 1px solid var(--b-line); }
 }
 .boosted-endpoint { border: 1px solid var(--b-line); border-radius: 4px; margin: 12px 0; padding: 4px 12px; }
+
+// A panel of the web app shown inside the settings: the page keeps the space free and the main
+// process puts the server view over it.
+.boosted-content:has(.boosted-webpanel) { padding: 0; overflow: hidden; display: flex; }
+.boosted-webpanel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+
+    &__bar { display: flex; align-items: center; gap: 12px; padding: 8px 24px; border-bottom: 1px solid var(--b-line); }
+    &__area { flex: 1; min-height: 0; }
+}
 
 // ---- list windows ----
 .boosted-list-window {

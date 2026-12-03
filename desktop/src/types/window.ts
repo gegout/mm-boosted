@@ -147,6 +147,8 @@ declare global {
                 setEndpointKey: (endpointId: string, key: string) => Promise<Result<SettingsView>>;
                 testEndpoint: (endpointId: string) => Promise<Result<void>>;
                 refresh: () => Promise<Result<void>>;
+                showPanel: (kind: 'account' | 'settings' | null, rect?: {x: number; y: number; width: number; height: number}) => Promise<Result<boolean>>;
+                onPanelClosed: (listener: () => void) => () => void;
             };
 
             modals: {

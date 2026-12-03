@@ -64,6 +64,20 @@ same order.
   unaffected, and the dashboard keeps the last results with their time
   (`boosted-cache.json`).
 
+- Sign-in through an identity provider (OAuth, OpenID, SAML) happens in a "Sign in" window of
+  the application (`src/app/boosted/loginWindow.ts`), not in the system browser, whose
+  `mattermost://` callback belongs to whichever Mattermost application registered it.
+- The web app's account menu (status, custom status, log out) and its settings dialog open
+  inside Main → Settings: the background server view is placed in the page with everything
+  but its dialogs and menus hidden (`BoostedWindows.showPanel`). Both, and the product menu,
+  are hidden in the list windows.
+- Closing Main while a list window is open only hides Main; closing the last window quits.
+- At start-up, providers found in `.model_api_keys` in the configuration folder
+  (`OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, optional `*_BASE_URL`) are added
+  as endpoints with their key, once, with no permission to see any conversation.
+- The logo is `src/assets/boosted/logo.svg`; Linux icons are rendered from it. The macOS and
+  Windows icon files and the tray icons are still upstream's.
+
 Settings live in `boosted.json` in the data folder. Known limits:
 
 - Three Mattermost views run when all windows are open (background, direct messages,

@@ -1,11 +1,12 @@
 // Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
 import type {ActionItem, BoostedState, ProfileInfo, ProfilePatch, SourceRef, Topic} from 'common/boosted/types';
 
 import {clock, timeAgo, unwrap, useBoostedState} from './api';
+import BoostedLogo from './BoostedLogo';
 import BoostedSettingsPanel from './BoostedSettingsPanel';
 
 import './boosted.scss';
@@ -228,10 +229,67 @@ function Profile() {
     );
 }
 
+type PanelKind = 'account' | 'settings';
+const PANEL_TITLES: Record<PanelKind, string> = {account: 'Status and account', settings: 'Mattermost settings'};
+
+/**
+ * Hosts a panel of the Mattermost web app (its account menu or its settings dialog). The page
+ * only reserves the space; the main process places the server view there.
+ */
+function WebAppPanel({kind, onClose}: {kind: PanelKind; onClose: () => void}) {
+    const area = useRef<HTMLDivElement>(null);
+    const [error, setError] = useState<string | undefined>(undefined);
+    useLayoutEffect(() => {
+        const place = () => {
+            const box = area.current?.getBoundingClientRect();
+            if (box && box.width > 0 && box.height > 0) {
+                window.desktop.boosted.showPanel(kind, {x: box.x, y: box.y, width: box.width, height: box.height}).then((r) => {
+                    if (!r.ok) {
+                        setError(r.error);
+                    }
+                });
+            }
+        };
+        place();
+        window.addEventListener('resize', place);
+        const off = window.desktop.boosted.onPanelClosed(onClose);
+        return () => {
+            window.removeEventListener('resize', place);
+            off();
+            window.desktop.boosted.showPanel(null);
+        };
+    }, [kind, onClose]);
+    return (
+        <div
+            className='boosted-webpanel'
+            id='boosted-webpanel'
+            data-kind={kind}
+        >
+            <div className='boosted-webpanel__bar'>
+                <button
+                    id='boosted-webpanel-back'
+                    className='boosted-button'
+                    onClick={onClose}
+                >
+                    {'Back to settings'}
+                </button>
+                <strong>{PANEL_TITLES[kind]}</strong>
+                {error && <span className='boosted-message boosted-message--error'>{error}</span>}
+            </div>
+            <div
+                className='boosted-webpanel__area'
+                ref={area}
+            />
+        </div>
+    );
+}
+
 /** The main window once signed in: dashboard, profile and settings, and the way to the other two windows. */
 export default function BoostedMain() {
     const state = useBoostedState();
     const [section, setSection] = useState<Section>('dashboard');
+    const [panel, setPanel] = useState<PanelKind | null>(null);
+    const closePanel = useCallback(() => setPanel(null), []);
     const covered = Boolean(state?.loggedIn);
     useEffect(() => {
         document.body.classList.toggle('boosted-covered', covered);
@@ -243,7 +301,10 @@ export default function BoostedMain() {
         <button
             id={`boosted-tab-${id}`}
             className={`boosted-tab${section === id ? ' boosted-tab--active' : ''}`}
-            onClick={() => setSection(id)}
+            onClick={() => {
+                setPanel(null);
+                setSection(id);
+            }}
         >
             {label}
         </button>
@@ -254,6 +315,7 @@ export default function BoostedMain() {
             id='boosted-main'
         >
             <header className='boosted-header'>
+                <BoostedLogo size={28}/>
                 <div className='boosted-header__who'>
                     <strong id='boosted-me'>{state.me ? `@${state.me.username}` : 'Loading…'}</strong>
                     {state.serverName && <span>{` on ${state.serverName}`}</span>}
@@ -283,7 +345,37 @@ export default function BoostedMain() {
             <main className='boosted-content'>
                 {section === 'dashboard' && <Dashboard state={state}/>}
                 {section === 'profile' && <Profile/>}
-                {section === 'settings' && <BoostedSettingsPanel settings={state.settings}/>}
+                {section === 'settings' && panel && (
+                    <WebAppPanel
+                        kind={panel}
+                        onClose={closePanel}
+                    />
+                )}
+                {section === 'settings' && !panel && (
+                    <>
+                        <div className='boosted-section boosted-form'>
+                            <h2>{'Mattermost account'}</h2>
+                            <small>{'Your status, custom status and log out, and Mattermost\'s own notification, display, sidebar and advanced settings.'}</small>
+                            <div className='boosted-form__actions'>
+                                <button
+                                    id='boosted-panel-account'
+                                    className='boosted-button'
+                                    onClick={() => setPanel('account')}
+                                >
+                                    {PANEL_TITLES.account}
+                                </button>
+                                <button
+                                    id='boosted-panel-settings'
+                                    className='boosted-button'
+                                    onClick={() => setPanel('settings')}
+                                >
+                                    {PANEL_TITLES.settings}
+                                </button>
+                            </div>
+                        </div>
+                        <BoostedSettingsPanel settings={state.settings}/>
+                    </>
+                )}
             </main>
         </div>
     );

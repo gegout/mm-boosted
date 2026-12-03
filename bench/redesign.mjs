@@ -358,6 +358,40 @@ try {
         return {a, b, c};
     });
 
+    await check('F2', "The web app's account menu and settings open inside Main's settings, and are absent from the list windows", async () => {
+        const primary = (t) => t.targetId === primaryId;
+        const out = {};
+        for (const [kind, selector] of [['settings', '#accountSettingsModal'], ['account', '#userAccountMenu']]) {
+            await mainSection('settings');
+            assert(await click(SHELL, `#boosted-panel-${kind}`), 'no button for ' + kind);
+            const r = await cdp.waitFor(primary, `!!document.querySelector('${selector}') && document.visibilityState === 'visible' && getComputedStyle(document.getElementById('root')).opacity === '0'`, {timeoutMs: 15000});
+            assert(!r.timeout, `${kind}: the panel did not open in the main window`);
+            const w = (await windows()).find((x) => !x.title.startsWith('Direct') && !x.title.startsWith('Channels'));
+            const bounds = await node.eval(`(() => { const w = require('electron').BrowserWindow.getAllWindows().find((x) => !x.getTitle().startsWith('Direct') && !x.getTitle().startsWith('Channels') && x.getBounds().width > 400); return w.contentView.children.map((c) => c.getBounds()).filter((b) => b.width > 300 && b.y > 60); })()`);
+            assert(bounds.value?.length >= 1, `${kind}: the view is not placed inside the main page: ` + JSON.stringify(bounds));
+            await sleep(900);
+            await cdp.screenshot(primary, path.join(shots, `panel-${kind}.png`));
+            out[kind] = bounds.value[0];
+            void w;
+            if (kind === 'settings') {
+                // Closing the dialog inside the panel returns to the settings page by itself.
+                await cdp.value(primary, `(() => { document.querySelector('#accountSettingsModal .close, #accountSettingsModal [aria-label="Close"]').click(); return true; })()`);
+            } else {
+                await click(SHELL, '#boosted-webpanel-back');
+            }
+            const back = await cdp.waitFor(SHELL, `!document.getElementById('boosted-webpanel') && !!document.getElementById('boosted-settings')`, {timeoutMs: 10000});
+            assert(!back.timeout, `${kind}: the settings page did not come back`);
+            await sleep(600);
+            assert(await cdp.value(primary, `getComputedStyle(document.getElementById('root')).opacity`) === '1', `${kind}: the server view was left in panel mode`);
+        }
+        for (const kind of ['dms', 'channels']) {
+            const view = await webView(kind);
+            const shown = await cdp.value(view, `(() => { const b = document.getElementById('userAccountMenuButton'); return !!b && b.getClientRects().length > 0; })()`);
+            assert(!shown, `the account menu is still shown in the ${kind} window`);
+        }
+        return out;
+    });
+
     // ------------------------------------ G. endpoint, analysis, grounding
     await saveSettings({dmCount: 10, channelCount: 12});
     let endpointId;

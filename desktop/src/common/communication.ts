@@ -281,3 +281,5 @@ export const BOOSTED_SAVE_SETTINGS = 'boosted-save-settings';
 export const BOOSTED_SET_ENDPOINT_KEY = 'boosted-set-endpoint-key';
 export const BOOSTED_TEST_ENDPOINT = 'boosted-test-endpoint';
 export const BOOSTED_REFRESH = 'boosted-refresh';
+export const BOOSTED_SHOW_PANEL = 'boosted-show-panel';
+export const BOOSTED_PANEL_CLOSED = 'boosted-panel-closed';

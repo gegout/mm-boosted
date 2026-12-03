@@ -16,6 +16,7 @@ import MenuManager from 'app/menus';
 import NavigationManager from 'app/navigationManager';
 import {setupBadge} from 'app/system/badge';
 import Tray from 'app/system/tray/tray';
+import TabManager from 'app/tabs/tabManager';
 import WebContentsManager from 'app/views/webContentsManager';
 import {
     QUIT,
@@ -331,7 +332,7 @@ async function initializeAfterAppReady() {
     ServerManager.on(SERVER_ADDED, PreAuthManager.loadPreAuthSecretForServer);
     ServerManager.init();
     ServerManager.off(SERVER_ADDED, PreAuthManager.loadPreAuthSecretForServer);
-    BoostedWindows.init();
+    BoostedWindows.init(TabManager);
 
     app.setAppUserModelId('Gegout.MMBoosted'); // Use explicit AppUserModelID
     const defaultSession = session.defaultSession;
