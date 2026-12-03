@@ -260,6 +260,22 @@ try {
         return {};
     });
 
+    await check('C4', 'Closing the Main window leaves the other windows and the application running; "Main" brings it back', async () => {
+        const closeMain = `(() => { const w = require('electron').BrowserWindow.getAllWindows().find((x) => !x.getTitle().startsWith('Direct messages') && !x.getTitle().startsWith('Channels') && x.getBounds().width > 400); w.close(); return true; })()`;
+        const r = await node.eval(closeMain);
+        assert(!r.error, r.error);
+        await sleep(1500);
+        const w = await windows();
+        assert(app.alive(), 'the application quit');
+        assert(w.length === 2 && w.every((x) => x.title.startsWith('Direct messages') || x.title.startsWith('Channels')), 'expected only the two list windows: ' + JSON.stringify(w.map((x) => x.title)));
+        assert(await list('dms', `document.querySelectorAll('.boosted-entry').length`) > 0, 'the DM window stopped working');
+        await openFrom('dms', 'main');
+        const back = await windows();
+        assert(back.length === 3, 'the Main window did not come back');
+        assert(await shell(`!!document.querySelector('#boosted-main')`), 'the Main page is gone');
+        return {};
+    });
+
     // ------------------------------------------------- D. read, reply, threads
     await check('D1', 'Reading and replying works in both list windows', async () => {
         const out = {};
@@ -704,6 +720,24 @@ try {
         results.push({id: 'Q1', title: 'Live endpoint smoke test', pass: null, detail: 'not run: needs MM_BOOSTED_LIVE_URL and MM_BOOSTED_LIVE_MODEL (external access)'});
         log('SKIP Q1 live endpoint smoke test: no endpoint configured');
     }
+    await check('O2', 'Closing the last window ends the application', async () => {
+        await openFrom('main', 'dms');
+        for (const title of ['main', 'Direct messages']) {
+            await node.eval(`(() => { const all = require('electron').BrowserWindow.getAllWindows().filter((x) => x.isVisible() && x.getBounds().width > 400); const w = all.find((x) => ${title === 'main' ? "!x.getTitle().startsWith('Direct messages')" : "x.getTitle().startsWith('Direct messages')"}); w.close(); return true; })()`, 5000);
+            await sleep(1500);
+            if (title === 'main') {
+                assert(app.alive(), 'the application quit while the DM window was open');
+            }
+        }
+        // An attached main-process debugger keeps a quitting process alive: let go of it first.
+        node.close();
+        app.node = null;
+        for (let i = 0; i < 60 && app.alive(); i++) {
+            await sleep(250);
+        }
+        assert(!app.alive(), 'the application is still running with no window');
+        return {};
+    });
 } catch (e) {
     results.push({id: 'X', title: 'harness', pass: false, error: String(e.stack).slice(0, 800)});
     log('HARNESS ERROR', e.stack);

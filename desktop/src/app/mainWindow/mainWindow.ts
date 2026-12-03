@@ -288,6 +288,9 @@ export class MainWindow extends EventEmitter {
         this.saveWindowState(boundsInfoPath, browserWindow);
     };
 
+    // Set by the code that owns the other windows of the application.
+    hasCompanionWindows: () => boolean = () => false;
+
     private onClose = (event: Event) => {
         log.debug('onClose');
 
@@ -303,6 +306,14 @@ export class MainWindow extends EventEmitter {
             function hideWindow(window?: BrowserWindow) {
                 window?.blur(); // To move focus to the next top-level window in Windows
                 window?.hide();
+            }
+
+            // mm-boosted: while a direct-message or channel window is open, closing the main
+            // window only closes that window. The application goes on in the others, and
+            // their "Main" button brings this one back.
+            if (this.hasCompanionWindows()) {
+                hideWindow(this.win.browserWindow);
+                return;
             }
             switch (process.platform) {
             case 'win32':

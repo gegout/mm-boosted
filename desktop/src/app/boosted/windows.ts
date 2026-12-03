@@ -2,7 +2,7 @@
 // See LICENSE.txt for license information.
 
 import type {IpcMainInvokeEvent} from 'electron';
-import {ipcMain} from 'electron';
+import {app, ipcMain} from 'electron';
 
 import MainWindow from 'app/mainWindow/mainWindow';
 import WebContentsManager from 'app/views/webContentsManager';
@@ -23,6 +23,7 @@ import {
     SERVER_LOGGED_IN_CHANGED,
     VIEW_REMOVED,
 } from 'common/communication';
+import Config from 'common/config';
 import {Logger} from 'common/log';
 import ServerManager from 'common/servers/serverManager';
 import {ViewType} from 'common/views/MattermostView';
@@ -95,6 +96,10 @@ export class BoostedWindows {
         handle(BOOSTED_TEST_ENDPOINT, (endpointId: string) => this.service.testEndpoint(endpointId));
         handle(BOOSTED_REFRESH, () => this.service.scheduleSync(0));
 
+        MainWindow.hasCompanionWindows = () => Object.values(this.views).some((viewId) => {
+            const win = PopoutManager.getWindow(viewId)?.browserWindow;
+            return Boolean(win && !win.isDestroyed());
+        });
         this.service.on('state', this.broadcast);
         ServerManager.on(SERVER_LOGGED_IN_CHANGED, this.handleLoggedInChanged);
         ViewManager.on(VIEW_REMOVED, this.handleViewRemoved);
@@ -136,6 +141,13 @@ export class BoostedWindows {
                 delete this.views[kind];
                 this.service.setSelected(kind, null);
             }
+        }
+
+        // The last window of the application was just closed: with the main window already
+        // closed and no tray icon to come back from, nothing is left to keep running for.
+        const main = MainWindow.get();
+        if (!Object.keys(this.views).length && main && !main.isVisible() && !main.isMinimized() && !Config.minimizeToTray && !global.willAppQuit) {
+            app.quit();
         }
     };
 

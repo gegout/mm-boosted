@@ -1,11 +1,11 @@
 {
- "at": "2026-12-02T23:30:19.123Z",
- "commit": "b74485a",
+ "at": "2026-12-03T00:01:03.908Z",
+ "commit": "e22a20f+uncommitted",
  "variant": "dev",
  "mode": "unpackaged-inspect",
- "passed": 28,
+ "passed": 29,
  "failed": 0,
- "skipped": 0,
+ "skipped": 1,
  "modelRequests": 29,
  "results": [
   {
@@ -13,10 +13,10 @@
    "title": "Existing login flow works and leads to the Main window page",
    "pass": true,
    "detail": {
-    "user": "rd4532c9me",
+    "user": "rda0f3a9me",
     "analysis": "off"
    },
-   "seconds": 2.5
+   "seconds": 2.9
   },
   {
    "id": "B1",
@@ -24,12 +24,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "rd4532c9alice",
-     "rd4532c9bob",
-     "rd4532c9carol",
-     "rd4532c9dave",
-     "rd4532c9erin",
-     "rd4532c9frank"
+     "rda0f3a9alice",
+     "rda0f3a9bob",
+     "rda0f3a9carol",
+     "rda0f3a9dave",
+     "rda0f3a9erin",
+     "rda0f3a9frank"
     ]
    },
    "seconds": 0
@@ -69,12 +69,12 @@
    "pass": true,
    "detail": {
     "windows": [
-     "Channels - Electron",
+     "Channels",
      "Direct messages",
      "Town Square - Mock - Electron"
     ]
    },
-   "seconds": 2.9
+   "seconds": 3.3
   },
   {
    "id": "C2",
@@ -97,7 +97,14 @@
    "title": "A closed window is created again on demand, still as the only one of its kind",
    "pass": true,
    "detail": {},
-   "seconds": 2.3
+   "seconds": 2.2
+  },
+  {
+   "id": "C4",
+   "title": "Closing the Main window leaves the other windows and the application running; \"Main\" brings it back",
+   "pass": true,
+   "detail": {},
+   "seconds": 2.2
   },
   {
    "id": "D1",
@@ -107,24 +114,24 @@
     "channels": "sent",
     "dms": "sent"
    },
-   "seconds": 6.3
+   "seconds": 4.1
   },
   {
    "id": "D2",
    "title": "A thread opens inside the Channels window",
    "pass": true,
    "detail": {},
-   "seconds": 0.7
+   "seconds": 0.5
   },
   {
    "id": "E1",
    "title": "Profile is shown and edited from Main; the server stores the change",
    "pass": true,
    "detail": {
-    "nickname": "Nick 4532c9",
+    "nickname": "Nick a0f3a9",
     "position": "Redesign tester"
    },
-   "seconds": 0.9
+   "seconds": 0.6
   },
   {
    "id": "F1",
@@ -144,16 +151,16 @@
      "channels": 7
     }
    },
-   "seconds": 3.2
+   "seconds": 3.1
   },
   {
    "id": "G1",
    "title": "An endpoint is configured in Main, its connection tested, and a wrong URL reported",
    "pass": true,
    "detail": {
-    "endpointId": "ep-mx6rclav"
+    "endpointId": "ep-mx6sg7wn"
    },
-   "seconds": 1.1
+   "seconds": 0.8
   },
   {
    "id": "G2",
@@ -162,7 +169,7 @@
    "detail": {
     "requests": 12
    },
-   "seconds": 2.4
+   "seconds": 2.3
   },
   {
    "id": "G3",
@@ -173,16 +180,16 @@
     "done": 1,
     "topics": 3,
     "owners": [
-     "Owner: @rd4532c9me",
-     "Owner: @rd4532c9erin",
-     "Owner: @rd4532c9dave"
+     "Owner: @rda0f3a9me",
+     "Owner: @rda0f3a9erin",
+     "Owner: @rda0f3a9dave"
     ],
     "due": [
      "Due: 2026-12-10",
      "Due: 2026-12-05"
     ]
    },
-   "seconds": 0.9
+   "seconds": 0.7
   },
   {
    "id": "G4",
@@ -196,13 +203,13 @@
      "status": "open",
      "sources": [
       {
-       "postId": "qgb3px1istfhdc7jb6jigc8och",
-       "channelId": "upuwt1pncbrsp8t6spr3c5935c"
+       "postId": "ra56xeorafnc5dtoo4nsxus84a",
+       "channelId": "5d1rfgeypin4uezt8aopwtasuo"
       }
      ],
-     "id": "f3df6b784e02026a",
-     "conversation": "lab 4532c9",
-     "at": 1796254132105
+     "id": "f7d82c2361720d81",
+     "conversation": "lab a0f3a9",
+     "at": 1796255980736
     },
     "lab": [
      "1 unread message",
@@ -231,7 +238,7 @@
      "quiet3:13"
     ]
    },
-   "seconds": 0.3
+   "seconds": 0.2
   },
   {
    "id": "I1",
@@ -240,7 +247,7 @@
    "detail": {
     "requests": 12
    },
-   "seconds": 8.6
+   "seconds": 8.4
   },
   {
    "id": "J1",
@@ -248,12 +255,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "x9kq",
-     "c6qn",
-     "*43mp",
-     "d181",
-     "qxmr",
-     "zjyt"
+     "nj66",
+     "h7zb",
+     "*egxo",
+     "wayx",
+     "epd3",
+     "qf3n"
     ]
    },
    "seconds": 2.1
@@ -263,9 +270,9 @@
    "title": "A new message moves its DM to the top; importance never reorders",
    "pass": true,
    "detail": {
-    "top": "rd4532c9erin"
+    "top": "rda0f3a9erin"
    },
-   "seconds": 0.6
+   "seconds": 0.5
   },
   {
    "id": "K1",
@@ -273,27 +280,27 @@
    "pass": true,
    "detail": {
     "channels": {
-     "path": "/rd4532c9/channels/far-4532c9/ezrff18pbpgxtd1jz98kff4qjh",
+     "path": "/rda0f3a9/channels/far-a0f3a9/r58wmm9cd3fhbqqaw6x8cpz7yw",
      "highlighted": true,
      "inView": true
     },
     "dms": {
-     "path": "/rd4532c9/messages/@rd4532c9frank/jfz1fo7dhbbpzndzjz41at8nsa",
+     "path": "/rda0f3a9/messages/@rda0f3a9frank/zf96fjbkcibdjpxz71jrr3eaah",
      "highlighted": true,
      "inView": true
     }
    },
-   "seconds": 3.1
+   "seconds": 3.2
   },
   {
    "id": "K2",
    "title": "A list entry's \"Open the discussion\" link shows the message that drove its ranking",
    "pass": true,
    "detail": {
-    "channel": "release 4532c9",
-    "post": "nnrds5icxjfe3pbrkxuiexuu8h"
+    "channel": "release a0f3a9",
+    "post": "1uh5ojej9tfkfccx6o3si836yh"
    },
-   "seconds": 0.1
+   "seconds": 0.3
   },
   {
    "id": "L1",
@@ -319,17 +326,17 @@
    "title": "With a slow model, messaging and navigation stay responsive",
    "pass": true,
    "detail": {
-    "openMs": 525,
-    "pendingFor": 17397
+    "openMs": 165,
+    "pendingFor": 15473
    },
-   "seconds": 17.4
+   "seconds": 15.5
   },
   {
    "id": "M2",
    "title": "With the model unavailable, all windows work on deterministic ranking and cached, dated results",
    "pass": true,
    "detail": {
-    "status": "The model could not be reached (127.0.0.1:42195: HTTP 500). Showing the last results.\nLast updated: Dec 3, 2026, 12:30 AM (just now)",
+    "status": "The model could not be reached (127.0.0.1:40429: HTTP 500). Showing the last results.\nLast updated: Dec 3, 2026, 1:00 AM (just now)",
     "attempts": 2
    },
    "seconds": 4.6
@@ -353,24 +360,27 @@
     "actions": 5,
     "callsDuringStart": 2
    },
-   "seconds": 4.6
+   "seconds": 5.5
   },
   {
    "id": "P1",
    "title": "The application only talked to the mock server and to loopback",
    "pass": true,
    "detail": {},
-   "seconds": 0.1
+   "seconds": 0.2
   },
   {
    "id": "Q1",
    "title": "Live endpoint smoke test",
+   "pass": null,
+   "detail": "not run: needs MM_BOOSTED_LIVE_URL and MM_BOOSTED_LIVE_MODEL (external access)"
+  },
+  {
+   "id": "O2",
+   "title": "Closing the last window ends the application",
    "pass": true,
-   "detail": {
-    "topics": 16,
-    "actions": 7
-   },
-   "seconds": 6.3
+   "detail": {},
+   "seconds": 4
   }
  ]
 }
