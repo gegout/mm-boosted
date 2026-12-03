@@ -4,7 +4,7 @@
 import fs from 'fs';
 import path from 'path';
 
-import {app} from 'electron';
+import {app, session} from 'electron';
 import {EventEmitter} from 'events';
 import Joi from 'joi';
 
@@ -43,6 +43,7 @@ import type {
     SourceRef,
     UserStatus,
 } from 'common/boosted/types';
+import {COOKIE_NAME_AUTH_TOKEN} from 'common/constants';
 import {Logger} from 'common/log';
 
 import {isMattermostId, MMClient, MMError} from './mmClient';
@@ -52,14 +53,32 @@ import settingsStore from './settingsStore';
 const log = new Logger('BoostedService');
 
 const POLL_INTERVAL_MS = Number(process.env.MM_BOOSTED_POLL_MS) || 30 * 1000;
+
+// While the live connection is up, changes arrive as events and polling is only a safety net.
+const CONNECTED_POLL_INTERVAL_MS = Number(process.env.MM_BOOSTED_POLL_MS) || 5 * 60 * 1000;
 const EDIT_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 const MAX_ACTIVE_CONVERSATIONS = 150;
 const MAX_ANALYSED_CONVERSATIONS = 60;
 const MODEL_CONCURRENCY = 2;
 const FAILURE_RETRY_MS = 5 * 60 * 1000;
 const ENDPOINT_PAUSE_MS = 60 * 1000;
+const ENDPOINT_PAUSE_MAX_MS = 5 * 60 * 1000;
 const CACHE_FILE = 'boosted-cache.json';
 const HOUR = 60 * 60 * 1000;
+
+// Server events that change what a Mattermost page shows or make it raise a notification. A
+// sleeping view is woken for these (and for every plugin event, which includes calls); the
+// rest (presence changes, server jobs, ...) is housekeeping a page catches up on when it wakes.
+const WAKING_EVENTS = new Set([
+    'posted', 'post_edited', 'post_deleted', 'post_unread', 'ephemeral_message', 'typing', 'reaction_added', 'reaction_removed',
+    'channel_viewed', 'multiple_channels_viewed', 'channel_created', 'channel_deleted', 'channel_updated', 'channel_converted',
+    'channel_restored', 'channel_member_updated', 'direct_added', 'group_added', 'user_added', 'user_removed', 'user_updated',
+    'thread_updated', 'thread_read_changed', 'thread_follow_changed', 'preferences_changed', 'preferences_deleted',
+    'sidebar_category_created', 'sidebar_category_updated', 'sidebar_category_deleted', 'sidebar_category_order_updated',
+    'leave_team', 'added_to_team', 'update_team', 'delete_team', 'role_updated', 'memberrole_updated', 'emoji_added',
+    'open_dialog', 'post_acknowledgement_added', 'post_acknowledgement_removed', 'draft_created', 'draft_updated', 'draft_deleted',
+    'scheduled_post_created', 'scheduled_post_updated', 'scheduled_post_deleted', 'new_user', 'user_role_updated',
+]);
 
 type TaskResult = {digest: string; by: string; at: number};
 type CachedAnalysis = {
@@ -101,6 +120,8 @@ export class BoostedService extends EventEmitter {
     private socket?: WebSocket;
     private socketAlive = false;
     private lastEditSweep = 0;
+    private lastSyncStart = 0;
+    private lastEmitted = '';
 
     private serverName: string | null = null;
     private me: MMUser | null = null;
@@ -121,6 +142,8 @@ export class BoostedService extends EventEmitter {
     private inFlight = new Set<string>();
     private failed = new Map<string, number>(); // job key -> time of failure
     private pausedUntil = new Map<string, number>(); // endpoint id -> do not call before
+    private pauseLength = new Map<string, number>(); // endpoint id -> length of its last pause
+    private resumeTimer?: NodeJS.Timeout;
     private lastSuccessAt: number | null = null;
     private lastError: string | null = null;
     private selected: {dms: string | null; channels: string | null} = {dms: null, channels: null};
@@ -146,7 +169,12 @@ export class BoostedService extends EventEmitter {
         this.running = true;
         this.serverName = this.getServer()?.name ?? null;
         this.loadCache();
-        this.pollTimer = setInterval(() => this.scheduleSync(0), POLL_INTERVAL_MS);
+        session.defaultSession.cookies.on('changed', this.onCookieChanged);
+        this.pollTimer = setInterval(() => {
+            if (!this.socketAlive || Date.now() - this.lastSyncStart >= CONNECTED_POLL_INTERVAL_MS - 1000) {
+                this.scheduleSync(0);
+            }
+        }, POLL_INTERVAL_MS);
         this.scheduleSync(0);
     };
 
@@ -158,6 +186,8 @@ export class BoostedService extends EventEmitter {
         this.running = false;
         clearInterval(this.pollTimer);
         clearTimeout(this.syncTimer);
+        clearTimeout(this.resumeTimer);
+        session.defaultSession.cookies.off('changed', this.onCookieChanged);
         this.closeSocket();
         this.me = null;
         this.teams.clear();
@@ -172,6 +202,10 @@ export class BoostedService extends EventEmitter {
         this.dirty.clear();
         this.queue = [];
         this.analyses.clear();
+        this.failed.clear();
+        this.pausedUntil.clear();
+        this.pauseLength.clear();
+        this.lastError = null;
         this.syncedAt = null;
         this.selected = {dms: null, channels: null};
         this.emitState();
@@ -195,6 +229,7 @@ export class BoostedService extends EventEmitter {
         this.seenLastPostAt.clear();
         this.failed.clear();
         this.pausedUntil.clear();
+        this.pauseLength.clear();
         this.emitState();
         this.scheduleSync(0);
     };
@@ -219,8 +254,12 @@ export class BoostedService extends EventEmitter {
             return;
         }
         this.syncing = true;
+        this.lastSyncStart = Date.now();
         try {
             if (!await this.client.hasSession()) {
+                if (this.me) {
+                    this.sessionEnded();
+                }
                 return;
             }
             if (!this.me) {
@@ -261,7 +300,7 @@ export class BoostedService extends EventEmitter {
             this.planAnalysis();
         } catch (error) {
             if (error instanceof MMError && error.status === 401) {
-                log.info('session is no longer valid');
+                this.sessionEnded();
             } else {
                 log.warn('sync failed', {message: (error as Error).message});
             }
@@ -273,6 +312,24 @@ export class BoostedService extends EventEmitter {
                 this.scheduleSync(200);
             }
         }
+    };
+
+    // The web app drops its session cookie as soon as the server refuses it: check at once
+    // instead of waiting for the next poll.
+    private onCookieChanged = (_event: Electron.Event, cookie: Electron.Cookie, _cause: string, removed: boolean) => {
+        if (removed && cookie.name === COOKIE_NAME_AUTH_TOKEN) {
+            this.scheduleSync(500);
+        }
+    };
+
+    // The server no longer accepts the session (expired, revoked, signed out elsewhere): nothing
+    // private may stay on screen. The windows are told, and they bring back the login page.
+    private sessionEnded = () => {
+        if (!this.running) {
+            return;
+        }
+        log.info('session is no longer valid');
+        this.emit('session-ended');
     };
 
     private inBatches = async <T>(items: T[], size: number, fn: (item: T) => Promise<void>) => {
@@ -428,6 +485,9 @@ export class BoostedService extends EventEmitter {
                 }
                 this.socket = undefined;
                 this.socketAlive = false;
+
+                // The server closes the connection when it ends the session: check at once.
+                this.scheduleSync(1000);
                 if (this.running && this.me) {
                     setTimeout(() => this.running && this.me && this.openSocket(), 15 * 1000).unref?.();
                 }
@@ -458,11 +518,17 @@ export class BoostedService extends EventEmitter {
             return;
         }
         if (message?.event === 'hello') {
+            // Whatever happened while the connection was down is fetched now.
             this.socketAlive = true;
+            this.scheduleSync(0);
             return;
         }
         if (typeof message?.event !== 'string') {
             return;
+        }
+        if (WAKING_EVENTS.has(message.event) || message.event.startsWith('custom_')) {
+            // The views hear the same event on their own connection: they must be awake for it.
+            this.emit('server-event');
         }
         let channelId: unknown = message.broadcast?.channel_id;
         if (typeof message.data?.post === 'string') {
@@ -472,7 +538,7 @@ export class BoostedService extends EventEmitter {
                 // not a post
             }
         }
-        const relevant = ['posted', 'post_edited', 'post_deleted', 'channel_viewed', 'multiple_channels_viewed', 'post_unread', 'user_added', 'user_removed', 'channel_created', 'channel_deleted', 'channel_updated', 'direct_added', 'group_added', 'thread_updated', 'thread_read_changed'];
+        const relevant = ['posted', 'post_edited', 'post_deleted', 'channel_viewed', 'multiple_channels_viewed', 'post_unread', 'user_added', 'user_removed', 'channel_created', 'channel_deleted', 'channel_updated', 'direct_added', 'group_added', 'thread_updated', 'thread_read_changed', 'channel_member_updated', 'channel_converted', 'channel_restored', 'leave_team', 'added_to_team', 'user_updated'];
         if (!relevant.includes(message.event)) {
             return;
         }
@@ -638,16 +704,22 @@ export class BoostedService extends EventEmitter {
             if (results.size) {
                 this.lastSuccessAt = Date.now();
                 this.lastError = null;
+                this.pauseLength.delete(batch.endpoint.id);
                 this.saveCacheSoon();
             }
         } catch (error) {
-            // One failure pauses the endpoint: an unreachable model is asked once a minute,
-            // not once per conversation.
-            sent.forEach((job) => this.failed.set(job.key, Date.now()));
-            this.pausedUntil.set(batch.endpoint.id, Date.now() + ENDPOINT_PAUSE_MS);
+            // One failure pauses the endpoint: an unreachable model is asked once a minute, not
+            // once per conversation, and less often while it stays down (up to five minutes).
+            // The conversations are asked again as soon as the pause ends.
+            const pause = Math.min(ENDPOINT_PAUSE_MAX_MS, (this.pauseLength.get(batch.endpoint.id) ?? (ENDPOINT_PAUSE_MS / 2)) * 2);
+            this.pauseLength.set(batch.endpoint.id, pause);
+            this.pausedUntil.set(batch.endpoint.id, Date.now() + pause);
             this.queue = this.queue.filter((queued) => queued.endpoint.id !== batch.endpoint.id);
             this.lastError = (error as Error).message;
             log.warn('analysis request failed', {endpoint: batch.endpoint.id, reason: this.lastError});
+            clearTimeout(this.resumeTimer);
+            const next = Math.min(...this.pausedUntil.values());
+            this.resumeTimer = setTimeout(() => this.running && this.planAnalysis(), Math.max(1000, (next - Date.now()) + 500));
         }
     };
 
@@ -779,7 +851,17 @@ export class BoostedService extends EventEmitter {
 
     private emitState = () => {
         clearTimeout(this.emitTimer);
-        this.emitTimer = setTimeout(() => this.emit('state', this.getState()), 100);
+        this.emitTimer = setTimeout(() => {
+            // Windows are only woken when something they show has changed.
+            const state = this.getState();
+            const {syncedAt, ...shown} = state;
+            const serialized = JSON.stringify({...shown, synced: Boolean(syncedAt)});
+            if (serialized === this.lastEmitted) {
+                return;
+            }
+            this.lastEmitted = serialized;
+            this.emit('state', state);
+        }, 100);
     };
 
     // ---- search and favourites --------------------------------------------------

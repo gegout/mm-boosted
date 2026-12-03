@@ -10,7 +10,9 @@ import installExtension, {REACT_DEVELOPER_TOOLS, REDUX_DEVTOOLS} from 'electron-
 import isDev from 'electron-is-dev';
 import Joi from 'joi';
 
+import IdleFreezer from 'app/boosted/idleFreezer';
 import BoostedWindows from 'app/boosted/windows';
+import CallsWidgetWindow from 'app/callsWidgetWindow';
 import MainWindow from 'app/mainWindow/mainWindow';
 import MenuManager from 'app/menus';
 import NavigationManager from 'app/navigationManager';
@@ -333,6 +335,7 @@ async function initializeAfterAppReady() {
     ServerManager.init();
     ServerManager.off(SERVER_ADDED, PreAuthManager.loadPreAuthSecretForServer);
     BoostedWindows.init(TabManager);
+    IdleFreezer.isBlocked = () => CallsWidgetWindow.isOpen();
 
     app.setAppUserModelId('Gegout.MMBoosted'); // Use explicit AppUserModelID
     const defaultSession = session.defaultSession;

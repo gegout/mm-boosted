@@ -8,6 +8,7 @@ import Joi from 'joi';
 
 import type {Theme} from '@mattermost/desktop-api';
 
+import IdleFreezer from 'app/boosted/idleFreezer';
 import popoutMenu from 'app/popoutMenu';
 import WebContentsEventManager from 'app/views/webContentEvents';
 import type BaseWindow from 'app/windows/baseWindow';
@@ -115,6 +116,7 @@ export class WebContentsManager {
         webContentsView.getWebContentsView().webContents.on('blur', () => {
             this.focusedWebContentsView = undefined;
         });
+        IdleFreezer.track(webContentsView.getWebContentsView().webContents);
         if (!deferLoad) {
             webContentsView.load(view.getLoadingURL());
         }

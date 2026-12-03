@@ -220,8 +220,10 @@ export class PopoutManager {
             // although it is hidden: close it once the page has settled.
             webContentsView.webContents.on('did-finish-load', () => {
                 setTimeout(() => {
-                    if (!webContentsView.webContents.isDestroyed()) {
-                        webContentsView.webContents.executeJavaScript(BOOSTED_CLOSE_PLUGIN_PANEL).catch(() => {});
+                    // The window may have been closed in the meantime: its view is then gone.
+                    const contents = webContentsView.webContents as Electron.WebContents | undefined;
+                    if (contents && !contents.isDestroyed()) {
+                        contents.executeJavaScript(BOOSTED_CLOSE_PLUGIN_PANEL).catch(() => {});
                     }
                 }, 4000);
             });

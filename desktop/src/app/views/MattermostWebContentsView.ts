@@ -7,6 +7,7 @@ import type {Options} from 'electron-context-menu';
 import {EventEmitter} from 'events';
 import semver from 'semver';
 
+import IdleFreezer from 'app/boosted/idleFreezer';
 import NavigationManager from 'app/navigationManager';
 import AppState from 'common/appState';
 import {
@@ -236,6 +237,7 @@ export class MattermostWebContentsView extends EventEmitter {
     };
 
     reload = (loadURL?: URL | string) => {
+        IdleFreezer.wake(this.webContents);
         this.resetLoadingStatus();
         AppState.updateExpired(this.serverId, false);
         this.emit(RELOAD_VIEW, this.id, loadURL);
@@ -365,6 +367,7 @@ export class MattermostWebContentsView extends EventEmitter {
      */
 
     sendToRenderer = (channel: string, ...args: any[]) => {
+        IdleFreezer.wake(this.webContents);
         this.webContents?.send(channel, ...args);
     };
 

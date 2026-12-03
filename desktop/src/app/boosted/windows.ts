@@ -28,6 +28,7 @@ import {
     BOOSTED_TOGGLE_FAVORITE,
     BOOSTED_TEST_ENDPOINT,
     BROWSER_HISTORY_PUSH,
+    LOADSCREEN_END,
     SERVER_LOGGED_IN_CHANGED,
     VIEW_REMOVED,
 } from 'common/communication';
@@ -38,6 +39,8 @@ import {ViewType} from 'common/views/MattermostView';
 import ViewManager from 'common/views/viewManager';
 import {BoostedService} from 'main/boosted/service';
 import settingsStore from 'main/boosted/settingsStore';
+
+import IdleFreezer from './idleFreezer';
 
 const log = new Logger('BoostedWindows');
 
@@ -119,6 +122,9 @@ export class BoostedWindows {
         handle(BOOSTED_SAVE_SETTINGS, (settings: unknown) => {
             // Favourites are changed from the lists, not from the settings form: a form that
             // was opened earlier must not bring back an old set.
+            if (!settings || typeof settings !== 'object' || Array.isArray(settings)) {
+                throw new Error('Invalid settings');
+            }
             settingsStore.set({...(settings as object), favorites: settingsStore.get().favorites});
             this.service.settingsChanged();
             return settingsStore.view();
@@ -159,6 +165,8 @@ export class BoostedWindows {
             log.warn('could not read the key file', {message: (error as Error).message});
         }
         this.service.on('state', this.broadcast);
+        this.service.on('session-ended', this.handleSessionEnded);
+        this.service.on('server-event', IdleFreezer.wakeAll);
         ServerManager.on(SERVER_LOGGED_IN_CHANGED, this.handleLoggedInChanged);
         ViewManager.on(VIEW_REMOVED, this.handleViewRemoved);
 
@@ -194,10 +202,23 @@ export class BoostedWindows {
         }
     };
 
+    // The server ended the session behind the application's back. Treated like a sign-out: the
+    // list windows close, the state is cleared and the main window shows the login page.
+    private handleSessionEnded = () => {
+        const serverId = ServerManager.getCurrentServerId();
+        if (!serverId) {
+            return;
+        }
+        log.info('the session ended on the server');
+        ServerManager.setLoggedIn(serverId, false);
+        this.host?.getCurrentActiveTabView()?.reload();
+    };
+
     private handleViewRemoved = (viewId: string) => {
         for (const kind of ['dms', 'channels'] as ListKind[]) {
             if (this.views[kind] === viewId) {
                 delete this.views[kind];
+                delete this.pendingPath[kind];
                 this.service.setSelected(kind, null);
             }
         }
@@ -244,6 +265,7 @@ export class BoostedWindows {
         const bounds = {x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height)};
         const view = this.host?.getCurrentActiveTabView();
         const contents = view?.getWebContentsView().webContents;
+        IdleFreezer.wake(contents);
         if (!contents || !this.host?.setEmbedded(bounds)) {
             throw new Error('Sign in first');
         }
@@ -264,6 +286,7 @@ export class BoostedWindows {
             css,
             misses: 0,
             timer: setInterval(async () => {
+                IdleFreezer.wake(contents); // a panel on screen is in use
                 const open = await contents.executeJavaScript(PANEL_IS_OPEN).catch(() => false);
                 panel.misses = open ? 0 : panel.misses + 1;
                 if (panel.misses >= 2 && this.panel === panel) {
@@ -280,6 +303,7 @@ export class BoostedWindows {
         if (panel) {
             clearInterval(panel.timer);
             const contents = this.host?.getCurrentActiveTabView()?.getWebContentsView().webContents;
+            IdleFreezer.wake(contents);
             if (contents && !contents.isDestroyed()) {
                 await contents.executeJavaScript(PANEL_DISMISS).catch(() => {});
                 if (panel.css) {
@@ -317,7 +341,7 @@ export class BoostedWindows {
             existing.show();
             existing.focus();
             if (path) {
-                WebContentsManager.getView(existingId)?.sendToRenderer(BROWSER_HISTORY_PUSH, path);
+                this.navigate(kind, existingId, path);
             }
             return true;
         }
@@ -334,6 +358,32 @@ export class BoostedWindows {
         }
         this.views[kind] = view.id;
         return true;
+    };
+
+    // Sends a window to a destination. A window that is still loading cannot navigate yet: the
+    // latest destination is kept and delivered when its view is ready.
+    private pendingPath: Partial<Record<ListKind, string>> = {};
+
+    private navigate = (kind: ListKind, viewId: string, path: string) => {
+        const view = WebContentsManager.getView(viewId);
+        if (!view) {
+            return;
+        }
+        if (view.isReady()) {
+            view.sendToRenderer(BROWSER_HISTORY_PUSH, path);
+            return;
+        }
+        const waiting = kind in this.pendingPath;
+        this.pendingPath[kind] = path;
+        if (!waiting) {
+            view.once(LOADSCREEN_END, () => {
+                const latest = this.pendingPath[kind];
+                delete this.pendingPath[kind];
+                if (latest && this.views[kind] === viewId) {
+                    WebContentsManager.getView(viewId)?.sendToRenderer(BROWSER_HISTORY_PUSH, latest);
+                }
+            });
+        }
     };
 
     /**

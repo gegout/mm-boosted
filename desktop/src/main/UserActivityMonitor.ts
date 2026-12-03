@@ -30,7 +30,7 @@ export class UserActivityMonitor extends EventEmitter {
         this.systemIdleTimeIntervalID = -1;
 
         this.config = {
-            updateFrequencyMs: 1 * 1000, // eslint-disable-line no-magic-numbers
+            updateFrequencyMs: 5 * 1000, // eslint-disable-line no-magic-numbers -- mm-boosted: was every second, around the clock
             inactiveThresholdMs: 60 * 1000, // eslint-disable-line no-magic-numbers
             statusUpdateThresholdMs: 60 * 1000, // eslint-disable-line no-magic-numbers
         };

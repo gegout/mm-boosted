@@ -1,0 +1,91 @@
+// Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
+// See LICENSE.txt for license information.
+
+import {EventEmitter} from 'events';
+
+import {IdleFreezer, QUIET_MS} from 'app/boosted/idleFreezer';
+
+jest.mock('electron', () => ({app: {on: jest.fn()}}));
+
+let nextId = 1;
+function makeContents() {
+    const contents = new EventEmitter();
+    contents.id = nextId++;
+    contents.isDestroyed = () => false;
+    contents.isLoading = () => false;
+    contents.isCurrentlyAudible = () => false;
+    contents.isDevToolsOpened = () => false;
+    contents.debugger = new EventEmitter();
+    contents.debugger.attach = jest.fn();
+    contents.debugger.sendCommand = jest.fn().mockResolvedValue({});
+    return contents;
+}
+const flush = async () => {
+    for (let i = 0; i < 5; i++) {
+        await Promise.resolve(); // eslint-disable-line no-await-in-loop
+    }
+};
+const states = (contents) => contents.debugger.sendCommand.mock.calls.filter((c) => c[0] === 'Page.setWebLifecycleState').map((c) => c[1].state);
+
+describe('app/boosted/idleFreezer', () => {
+    let freezer;
+    let contents;
+    beforeEach(() => {
+        jest.useFakeTimers();
+        freezer = new IdleFreezer();
+        contents = makeContents();
+        freezer.track(contents);
+        contents.emit('did-finish-load');
+    });
+    afterEach(() => {
+        contents.emit('destroyed');
+        jest.useRealTimers();
+    });
+
+    it('freezes a view after a quiet minute and wakes it on input', async () => {
+        jest.advanceTimersByTime(QUIET_MS - 20000);
+        expect(states(contents)).toEqual([]);
+        jest.advanceTimersByTime(40000);
+        await flush();
+        expect(states(contents)).toEqual(['frozen']);
+        expect(freezer.isFrozen(contents)).toBe(true);
+        contents.emit('input-event');
+        expect(states(contents)).toEqual(['frozen', 'active']);
+        expect(freezer.isFrozen(contents)).toBe(false);
+    });
+
+    it('wakes every view on a server event and keeps it awake for a while', async () => {
+        jest.advanceTimersByTime(QUIET_MS + 20000);
+        await flush();
+        freezer.wakeAll();
+        expect(states(contents)).toEqual(['frozen', 'active']);
+        jest.advanceTimersByTime(QUIET_MS - 20000);
+        expect(freezer.isFrozen(contents)).toBe(false);
+    });
+
+    it('leaves a view alone while a request is under way, sound plays or a call runs', async () => {
+        contents.debugger.emit('message', {}, 'Network.requestWillBeSent', {requestId: 'r1'});
+        jest.advanceTimersByTime(QUIET_MS * 3);
+        expect(states(contents)).toEqual([]);
+        contents.debugger.emit('message', {}, 'Network.loadingFinished', {requestId: 'r1'});
+        contents.isCurrentlyAudible = () => true;
+        jest.advanceTimersByTime(QUIET_MS * 2);
+        expect(states(contents)).toEqual([]);
+        contents.isCurrentlyAudible = () => false;
+        freezer.isBlocked = () => true;
+        jest.advanceTimersByTime(QUIET_MS * 2);
+        expect(states(contents)).toEqual([]);
+        freezer.isBlocked = () => false;
+        jest.advanceTimersByTime(QUIET_MS * 2);
+        await flush();
+        expect(states(contents)).toEqual(['frozen']);
+    });
+
+    it('treats a new document as awake', async () => {
+        jest.advanceTimersByTime(QUIET_MS + 20000);
+        await flush();
+        contents.emit('did-start-navigation', {isMainFrame: true, isSameDocument: false});
+        expect(freezer.isFrozen(contents)).toBe(false);
+        expect(states(contents)).toEqual(['frozen']);
+    });
+});

@@ -155,6 +155,44 @@ nothing would keep what the last burst of activity left behind (about 30 MiB of 
 on the reference machine). While the cursor is idle the view therefore repaints one invisible
 pixel every 15 seconds (`HOUSEKEEPING_FRAME_INTERVAL_MS`), which is enough for that cleanup.
 
+### Idle views are frozen
+
+Files: `src/app/boosted/idleFreezer.ts` (+ test), hooks in `src/app/views/webContentsManager.ts`,
+`src/app/views/MattermostWebContentsView.ts`, `src/app/boosted/windows.ts`,
+`src/main/app/initialize.ts`.
+
+The application keeps up to three live Mattermost pages (the background view of the main window
+and one per list window). Each costs CPU around the clock, even with nothing happening. A view
+that has seen no input, navigation, request or server event for 60 seconds is put in the page
+lifecycle state `frozen` (what browsers do to background tabs): its content stays on screen and
+its connection stays open, but it runs nothing. Chromium also returns the memory a frozen page
+no longer needs (one short burst of work per view, within about three minutes of freezing).
+
+A frozen view is woken at once by: input on it (pointer or keyboard), any window of the
+application taking focus, navigation, anything the application sends it (links, panels,
+reload), and every event the server sends for the account. The background service hears those
+events on its own connection, so a message reaches an awake page and notifications are raised
+as before.
+
+A view is never frozen while it loads, plays sound, has a request under way (an upload), has
+its developer tools open, or while a call is running.
+
+The lifecycle state is only reachable through the debugging interface, so each server view has
+an in-process debugger session attached (`webContents.debugger`). Set
+`MM_BOOSTED_KEEP_VIEWS_ACTIVE=1` to switch freezing off; `MM_BOOSTED_FREEZE_AFTER_MS` changes
+the delay.
+
+Related changes in the background service (`src/main/boosted/service.ts`): while its live
+connection is up it polls the server every 5 minutes instead of every 30 seconds (events drive
+the updates), and it only wakes the windows when what they show has changed.
+
+### Session ended by the server
+
+When the server refuses the session (expired, revoked, signed out elsewhere) the service treats
+it as a sign-out: the list windows close, the state is cleared and the main window shows the
+login page. It notices through a 401 answer, the closing of its connection, or the removal of
+the session cookie.
+
 ### Build targets
 
 `babel.config.js` now targets Electron 45 / Node 24, the versions actually shipped,
