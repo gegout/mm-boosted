@@ -997,9 +997,11 @@ try {
         currentPhase = 'P4';
         log('phase P4 starts');
         await run('K1', 'Stability and resources', 'Soak: 10 min idle, 20 min mixed, 10 min minimised idle, 25 min mixed, 10 min idle, in one session', async () => {
-            if (!(await S.state()).loggedIn) {
+            // Also when the soak runs on its own, straight after the application started.
+            if (!(await S.state().catch(() => ({}))).loggedIn) {
                 await S.loginUI('tester', fx.password);
                 await S.waitMain();
+                await S.waitState((x) => x.me && x.syncedAt, 'sync');
             }
             await ensureWindows();
             await S.saveSettings({dmCount: 5, channelCount: 5});
@@ -1018,6 +1020,18 @@ try {
                 soak[name].modelRequests = stub.requests.length - reqs;
                 soak[name].kBToServer = Math.round((proxy.bytesUp - up) / 1024);
                 soak[name].windows = (await S.openWindows()).map((w) => `${w.kind}:${w.state}`).sort();
+                soak[name].pages = await S.pages().catch((e) => String(e.message));
+                if (process.env.SOAK_TRIM_PROBE) { // diagnosis only: how much of the memory is garbage?
+                    for (const t of (await S.cdp.targets()).filter((x) => x.type === 'page')) {
+                        const sid = await S.cdp.session(t.targetId).catch(() => null);
+                        if (sid) {
+                            await S.cdp.send('HeapProfiler.collectGarbage', {}, sid).catch(() => {});
+                        }
+                    }
+                    await sleep(5000);
+                    soak[name].trimmed = {...S.snapshot(), pages: await S.pages().catch((e) => String(e.message))};
+                    log('soak', name, 'trimmed', JSON.stringify(soak[name].trimmed).slice(0, 120));
+                }
                 log('soak', name, JSON.stringify(soak[name]).slice(0, 300));
                 save();
             };
@@ -1083,6 +1097,12 @@ try {
                 log('soak', name, JSON.stringify(soak[name]));
                 save();
             };
+            // The two idle checkpoints must be equivalent: a minute of the same activity first, so
+            // that what the application starts once and keeps (the audio service after the first
+            // notification sound, the conversations each window has shown) is in both. It is not
+            // part of the 75 minutes.
+            await mixed('warmup', 1);
+            soak.cycles = 0;
             await quiet('idle1', 10);
             await mixed('mixed1', 20);
             for (const k of ['main', 'dms', 'channels']) {

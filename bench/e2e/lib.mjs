@@ -351,6 +351,28 @@ export class Session {
         return {seconds: Math.round(wall), cpuPct: Math.round((acc.total / CLK_TCK / wall) * 10000) / 100, pssMiB: Math.round(median(pss)), ussMiB: Math.round(median(uss)), peakPssMiB: Math.round(Math.max(...pss)), processes: t.n, renderers: t.renderers, byRole: Object.fromEntries(Object.entries(t.byRole).map(([k, v]) => [k, {n: v.n, pssMiB: Math.round(v.pss / 1024)}]))};
     }
 
+    // Memory by process, with what each renderer shows and how much JavaScript heap its pages use.
+    async pages() {
+        const r = await this.node.eval(`require('electron').webContents.getAllWebContents().map((w) => [w.getOSProcessId(), w.getType() + ' ' + w.getURL().replace(/^https?:\\/\\/[^/]+/, 'server').replace(/^file:.*\\//, '').slice(0, 60)])`, 10000);
+        const names = {};
+        for (const [pid, what] of r.value || []) {
+            (names[pid] ||= []).push(what);
+        }
+        const heaps = {};
+        for (const t of (await this.cdp.targets()).filter((x) => x.type === 'page')) {
+            const key = t.url.replace(/^https?:\/\/[^/]+/, 'server').replace(/^file:.*\//, '').slice(0, 60);
+            const v = await this.cdp.value(t, `JSON.stringify([performance.memory.usedJSHeapSize, document.getElementsByTagName('*').length])`).catch(() => null);
+            if (v) {
+                const [heap, nodes] = JSON.parse(v);
+                (heaps[key] ||= []).push({heapMiB: Math.round(heap / 1048576), nodes});
+            }
+        }
+        const procs = sampleTree(this.app.pid, this.app.marker, {memory: true}).procs.
+            map((p) => ({role: p.role, pssMiB: Math.round(p.pss / 1024), what: (names[p.pid] || []).join(' | ')})).
+            filter((p) => p.pssMiB >= 5).sort((a, b) => b.pssMiB - a.pssMiB);
+        return {procs, heaps};
+    }
+
     snapshot() {
         const t = totals(sampleTree(this.app.pid, this.app.marker, {memory: true}));
         return {pssMiB: Math.round(t.pss / 1024), ussMiB: Math.round(t.uss / 1024), processes: t.n, renderers: t.renderers};

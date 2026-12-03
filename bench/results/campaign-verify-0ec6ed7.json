@@ -1,0 +1,1246 @@
+{
+ "label": "final",
+ "at": "2026-12-03T12:16:26.120Z",
+ "commit": "0ec6ed7",
+ "scale": 1,
+ "elapsedS": 5165,
+ "counts": {
+  "PASS": 41,
+  "FAIL": 1,
+  "BLOCKED": 0,
+  "UNTESTED": 0
+ },
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "perf": {
+  "startMs": [
+   2807,
+   3099,
+   2355,
+   2975,
+   2712,
+   3118,
+   2670,
+   2980,
+   2553,
+   2632
+  ],
+  "openFirstMs": [
+   87,
+   142,
+   86,
+   105,
+   79,
+   115,
+   50,
+   111,
+   57,
+   191
+  ],
+  "openAgainMs": [
+   101,
+   27,
+   6,
+   6,
+   17,
+   9,
+   14,
+   18,
+   17,
+   16,
+   10,
+   11,
+   10,
+   14,
+   6,
+   12,
+   9,
+   12,
+   8,
+   6,
+   7,
+   10,
+   9,
+   17,
+   15,
+   10,
+   11,
+   8,
+   9,
+   13,
+   11,
+   13,
+   10,
+   11,
+   8,
+   12,
+   9
+  ],
+  "switchMs": [
+   221,
+   60,
+   21,
+   86,
+   64,
+   59,
+   47,
+   26,
+   55,
+   89,
+   80,
+   50,
+   71,
+   27,
+   84,
+   57,
+   94,
+   75,
+   76,
+   70,
+   67,
+   72,
+   63,
+   65,
+   95,
+   48,
+   98,
+   77,
+   37,
+   75,
+   72,
+   79,
+   94,
+   27,
+   79,
+   96,
+   28,
+   100,
+   94,
+   65,
+   28,
+   48,
+   73,
+   67,
+   57,
+   65,
+   72,
+   39,
+   68,
+   41,
+   30,
+   81,
+   67,
+   86,
+   42,
+   78,
+   33,
+   60,
+   67,
+   93,
+   76,
+   21,
+   63,
+   51,
+   43,
+   120,
+   23,
+   61,
+   48,
+   35,
+   66,
+   21,
+   60,
+   46,
+   48,
+   60,
+   35,
+   65,
+   47,
+   59,
+   54
+  ],
+  "linkMs": [
+   823,
+   877,
+   379
+  ],
+  "sendMs": [
+   913,
+   730,
+   725,
+   638,
+   791,
+   751,
+   713,
+   714,
+   744,
+   712,
+   3183,
+   717,
+   780,
+   810,
+   734,
+   738,
+   796,
+   794,
+   761,
+   733,
+   704,
+   687
+  ],
+  "dashboardMs": [
+   622,
+   618,
+   623,
+   624,
+   400,
+   683,
+   666,
+   377,
+   648,
+   662,
+   399,
+   672,
+   642,
+   647,
+   413,
+   480,
+   623,
+   632,
+   638,
+   380,
+   680,
+   654,
+   668,
+   644,
+   642,
+   653,
+   647,
+   664,
+   642,
+   647,
+   615,
+   614,
+   617,
+   621,
+   635,
+   620,
+   650,
+   656,
+   635,
+   654,
+   690,
+   726,
+   644,
+   667,
+   655,
+   633,
+   654,
+   666,
+   633,
+   9,
+   469,
+   703,
+   507,
+   681,
+   640,
+   496,
+   456,
+   761,
+   451,
+   716,
+   748,
+   452,
+   418,
+   687,
+   414,
+   683,
+   680,
+   679,
+   413,
+   671,
+   687,
+   708,
+   736,
+   692,
+   698,
+   677,
+   399,
+   692,
+   681,
+   676,
+   686,
+   693,
+   687,
+   640,
+   725,
+   684,
+   689,
+   687,
+   398,
+   684,
+   688,
+   403,
+   697,
+   649,
+   711,
+   684,
+   696,
+   682,
+   698,
+   687,
+   414,
+   389,
+   710,
+   689,
+   412,
+   689,
+   392,
+   675,
+   661,
+   666
+  ],
+  "idle": {
+   "closeWindows": {
+    "open": {
+     "pssMiB": 1048,
+     "ussMiB": 858,
+     "processes": 21,
+     "renderers": 12
+    },
+    "closed": {
+     "pssMiB": 506,
+     "ussMiB": 326,
+     "processes": 10,
+     "renderers": 4
+    }
+   }
+  },
+  "soak": {
+   "missing": [],
+   "cycles": 110,
+   "errors": [
+    "cycle 1: dms: the conversation did not open",
+    "cycle 2: dms: the conversation did not open",
+    "cycle 3: dms: the conversation did not open",
+    "cycle 4: dms: the conversation did not open",
+    "cycle 5: dms: the conversation did not open",
+    "cycle 6: dms: the conversation did not open",
+    "cycle 7: dms: the conversation did not open",
+    "cycle 8: dms: the conversation did not open",
+    "cycle 9: dms: the conversation did not open",
+    "cycle 10: dms: the conversation did not open",
+    "cycle 11: dms: the conversation did not open",
+    "cycle 12: dms: the conversation did not open",
+    "cycle 13: dms: the conversation did not open",
+    "cycle 14: dms: the conversation did not open",
+    "cycle 15: dms: the conversation did not open",
+    "cycle 16: dms: the conversation did not open",
+    "cycle 17: dms: the conversation did not open",
+    "cycle 18: dms: the conversation did not open",
+    "cycle 19: dms: the conversation did not open",
+    "cycle 20: dms: the conversation did not open",
+    "cycle 21: dms: the conversation did not open",
+    "cycle 22: dms: the conversation did not open",
+    "cycle 23: dms: the conversation did not open",
+    "cycle 24: dms: the conversation did not open",
+    "cycle 25: dms: the conversation did not open",
+    "cycle 26: dms: the conversation did not open",
+    "cycle 27: dms: the conversation did not open",
+    "cycle 28: dms: the conversation did not open",
+    "cycle 29: dms: the conversation did not open",
+    "cycle 30: dms: the conversation did not open",
+    "cycle 31: dms: the conversation did not open",
+    "cycle 32: dms: the conversation did not open",
+    "cycle 33: dms: the conversation did not open",
+    "cycle 34: dms: the conversation did not open",
+    "cycle 35: dms: the conversation did not open",
+    "cycle 36: dms: the conversation did not open",
+    "cycle 37: dms: the conversation did not open",
+    "cycle 38: dms: the conversation did not open",
+    "cycle 39: dms: the conversation did not open",
+    "cycle 40: dms: the conversation did not open",
+    "cycle 41: dms: the conversation did not open",
+    "cycle 42: dms: the conversation did not open",
+    "cycle 43: dms: the conversation did not open",
+    "cycle 44: dms: the conversation did not open",
+    "cycle 45: dms: the conversation did not open",
+    "cycle 46: dms: the conversation did not open",
+    "cycle 47: dms: the conversation did not open",
+    "cycle 48: dms: the conversation did not open",
+    "cycle 49: dms: the conversation did not open",
+    "cycle 1: dms: the conversation did not open",
+    "cycle 2: dms: the conversation did not open",
+    "cycle 3: dms: the conversation did not open",
+    "cycle 4: dms: the conversation did not open",
+    "cycle 5: dms: the conversation did not open",
+    "cycle 6: dms: the conversation did not open",
+    "cycle 7: dms: the conversation did not open",
+    "cycle 8: dms: the conversation did not open",
+    "cycle 9: dms: the conversation did not open",
+    "cycle 10: dms: the conversation did not open",
+    "cycle 11: dms: the conversation did not open",
+    "cycle 12: dms: the conversation did not open",
+    "cycle 13: dms: the conversation did not open",
+    "cycle 14: dms: the conversation did not open",
+    "cycle 15: dms: the conversation did not open",
+    "cycle 16: dms: the conversation did not open",
+    "cycle 17: dms: the conversation did not open",
+    "cycle 18: dms: the conversation did not open",
+    "cycle 19: dms: the conversation did not open",
+    "cycle 20: dms: the conversation did not open",
+    "cycle 21: dms: the conversation did not open",
+    "cycle 22: dms: the conversation did not open",
+    "cycle 23: dms: the conversation did not open",
+    "cycle 24: dms: the conversation did not open",
+    "cycle 25: dms: the conversation did not open",
+    "cycle 26: dms: the conversation did not open",
+    "cycle 27: dms: the conversation did not open",
+    "cycle 28: dms: the conversation did not open",
+    "cycle 29: dms: the conversation did not open",
+    "cycle 30: dms: the conversation did not open",
+    "cycle 31: dms: the conversation did not open",
+    "cycle 32: dms: the conversation did not open",
+    "cycle 33: dms: the conversation did not open",
+    "cycle 34: dms: the conversation did not open",
+    "cycle 35: dms: the conversation did not open",
+    "cycle 36: dms: the conversation did not open",
+    "cycle 37: dms: the conversation did not open",
+    "cycle 38: dms: the conversation did not open",
+    "cycle 39: dms: the conversation did not open",
+    "cycle 40: dms: the conversation did not open",
+    "cycle 41: dms: the conversation did not open",
+    "cycle 42: dms: the conversation did not open",
+    "cycle 43: dms: the conversation did not open",
+    "cycle 44: dms: the conversation did not open",
+    "cycle 45: dms: the conversation did not open",
+    "cycle 46: dms: the conversation did not open",
+    "cycle 47: dms: the conversation did not open",
+    "cycle 48: dms: the conversation did not open",
+    "cycle 49: dms: the conversation did not open",
+    "cycle 50: dms: the conversation did not open",
+    "cycle 51: dms: the conversation did not open",
+    "cycle 52: dms: the conversation did not open",
+    "cycle 53: dms: the conversation did not open",
+    "cycle 54: dms: the conversation did not open",
+    "cycle 55: dms: the conversation did not open",
+    "cycle 56: dms: the conversation did not open",
+    "cycle 57: dms: the conversation did not open",
+    "cycle 58: dms: the conversation did not open",
+    "cycle 59: dms: the conversation did not open",
+    "cycle 60: dms: the conversation did not open",
+    "cycle 61: dms: the conversation did not open"
+   ],
+   "idle1": {
+    "seconds": 480,
+    "cpuPct": 0.7,
+    "pssMiB": 765,
+    "ussMiB": 576,
+    "peakPssMiB": 819,
+    "processes": 18,
+    "renderers": 12,
+    "byRole": {
+     "main": {
+      "n": 1,
+      "pssMiB": 123
+     },
+     "utility:network.Network": {
+      "n": 1,
+      "pssMiB": 24
+     },
+     "zygote": {
+      "n": 3,
+      "pssMiB": 19
+     },
+     "renderer": {
+      "n": 12,
+      "pssMiB": 513
+     },
+     "gpu-process": {
+      "n": 1,
+      "pssMiB": 85
+     }
+    },
+    "modelRequests": 0,
+    "kBToServer": 1,
+    "windows": [
+     "channels:normal",
+     "dms:normal",
+     "main:normal"
+    ]
+   },
+   "mixed1": {
+    "cycles": 49,
+    "seconds": 1217,
+    "sent": 98,
+    "before": {
+     "pssMiB": 765,
+     "ussMiB": 576,
+     "processes": 18,
+     "renderers": 12
+    },
+    "after": {
+     "pssMiB": 839,
+     "ussMiB": 647,
+     "processes": 19,
+     "renderers": 12
+    }
+   },
+   "minimized": {
+    "seconds": 480,
+    "cpuPct": 0.28,
+    "pssMiB": 829,
+    "ussMiB": 638,
+    "peakPssMiB": 832,
+    "processes": 19,
+    "renderers": 12,
+    "byRole": {
+     "main": {
+      "n": 1,
+      "pssMiB": 131
+     },
+     "utility:audio.Audio": {
+      "n": 1,
+      "pssMiB": 19
+     },
+     "utility:network.Network": {
+      "n": 1,
+      "pssMiB": 24
+     },
+     "zygote": {
+      "n": 3,
+      "pssMiB": 18
+     },
+     "renderer": {
+      "n": 12,
+      "pssMiB": 555
+     },
+     "gpu-process": {
+      "n": 1,
+      "pssMiB": 84
+     }
+    },
+    "modelRequests": 0,
+    "kBToServer": 0,
+    "windows": [
+     "channels:minimized",
+     "dms:minimized",
+     "main:minimized"
+    ]
+   },
+   "mixed2": {
+    "cycles": 61,
+    "seconds": 1514,
+    "sent": 122,
+    "before": {
+     "pssMiB": 829,
+     "ussMiB": 637,
+     "processes": 19,
+     "renderers": 12
+    },
+    "after": {
+     "pssMiB": 902,
+     "ussMiB": 710,
+     "processes": 19,
+     "renderers": 12
+    }
+   },
+   "idle2": {
+    "seconds": 480,
+    "cpuPct": 0.33,
+    "pssMiB": 896,
+    "ussMiB": 704,
+    "peakPssMiB": 898,
+    "processes": 19,
+    "renderers": 12,
+    "byRole": {
+     "main": {
+      "n": 1,
+      "pssMiB": 136
+     },
+     "utility:audio.Audio": {
+      "n": 1,
+      "pssMiB": 19
+     },
+     "utility:network.Network": {
+      "n": 1,
+      "pssMiB": 23
+     },
+     "zygote": {
+      "n": 3,
+      "pssMiB": 17
+     },
+     "renderer": {
+      "n": 12,
+      "pssMiB": 618
+     },
+     "gpu-process": {
+      "n": 1,
+      "pssMiB": 84
+     }
+    },
+    "modelRequests": 0,
+    "kBToServer": 0,
+    "windows": [
+     "channels:normal",
+     "dms:normal",
+     "main:normal"
+    ]
+   },
+   "growthPct": 17.1,
+   "rendererDelta": 0
+  },
+  "startStats": {
+   "n": 10,
+   "median": 2760,
+   "p95": 3109,
+   "min": 2355,
+   "max": 3118
+  },
+  "openFirst": {
+   "n": 10,
+   "median": 96,
+   "p95": 169,
+   "min": 50,
+   "max": 191
+  },
+  "openAgain": {
+   "n": 37,
+   "median": 11,
+   "p95": 20,
+   "min": 6,
+   "max": 101
+  },
+  "switch": {
+   "n": 81,
+   "median": 64,
+   "p95": 96,
+   "min": 21,
+   "max": 221
+  },
+  "link": {
+   "n": 3,
+   "median": 823,
+   "p95": 872,
+   "min": 379,
+   "max": 877
+  },
+  "send": {
+   "n": 22,
+   "median": 736,
+   "p95": 908,
+   "min": 638,
+   "max": 3183
+  },
+  "dashboard": {
+   "n": 110,
+   "median": 654,
+   "p95": 714,
+   "min": 9,
+   "max": 761
+  }
+ },
+ "modelRequests": 489,
+ "results": [
+  {
+   "id": "L1",
+   "area": "Login and session",
+   "title": "A wrong password is refused and nothing private is shown",
+   "status": "PASS",
+   "detail": {},
+   "atS": 1,
+   "seconds": 4.8
+  },
+  {
+   "id": "L2",
+   "area": "Login and session",
+   "title": "Login as tester through the normal login page; identity and first sync",
+   "status": "PASS",
+   "detail": {
+    "loginToSyncMs": 1370,
+    "dms": 8,
+    "channels": 10
+   },
+   "atS": 6,
+   "seconds": 1.4
+  },
+  {
+   "id": "W1",
+   "area": "Window lifecycle",
+   "title": "All six navigation paths; one native window per view",
+   "status": "PASS",
+   "detail": {
+    "paths": 6
+   },
+   "atS": 7,
+   "seconds": 3.9
+  },
+  {
+   "id": "W2",
+   "area": "Window lifecycle",
+   "title": "Opening the same view at the same moment from two windows creates one window",
+   "status": "PASS",
+   "detail": {},
+   "atS": 11,
+   "seconds": 5.4
+  },
+  {
+   "id": "W3",
+   "area": "Window lifecycle",
+   "title": "The opened window takes focus",
+   "status": "PASS",
+   "detail": {
+    "newWindow": "channels",
+    "main->dms": "dms",
+    "dms->channels": "channels",
+    "channels->main": "main"
+   },
+   "atS": 17,
+   "seconds": 6.4
+  },
+  {
+   "id": "W6",
+   "area": "Window lifecycle",
+   "title": "In a list window the conversation never covers the list, after loading and after a reload",
+   "status": "PASS",
+   "detail": {
+    "loaded": [
+     [
+      340
+     ],
+     [
+      340
+     ]
+    ],
+    "reloaded": [
+     [
+      340
+     ],
+     [
+      340
+     ]
+    ]
+   },
+   "atS": 23,
+   "seconds": 9.1
+  },
+  {
+   "id": "S1",
+   "area": "Login and session",
+   "title": "Both list windows share the session (no second login) and show tester",
+   "status": "PASS",
+   "detail": {},
+   "atS": 32,
+   "seconds": 0
+  },
+  {
+   "id": "M1",
+   "area": "Messaging and consistency",
+   "title": "Channel post, DM and thread reply reach the server once, checked from the recipients",
+   "status": "PASS",
+   "detail": {
+    "channel": "rag99tf1bjgfucdtctyqdgxxfw",
+    "dm": "dbphmq737jy5de31563csynoko",
+    "reply": "ia44jg99fpbs3ktgisep68wy1c"
+   },
+   "atS": 32,
+   "seconds": 3.7
+  },
+  {
+   "id": "M2",
+   "area": "Messaging and consistency",
+   "title": "An incoming message appears in the open conversation and as unread in the list",
+   "status": "PASS",
+   "detail": {
+    "top": "bob"
+   },
+   "atS": 36,
+   "seconds": 0.8
+  },
+  {
+   "id": "C1",
+   "area": "Profile and configuration",
+   "title": "A profile field and the status are edited from Main and stored by the server",
+   "status": "PASS",
+   "detail": {},
+   "atS": 69,
+   "seconds": 3.2
+  },
+  {
+   "id": "C2",
+   "area": "Profile and configuration",
+   "title": "N and M: valid values apply at once and independently; invalid input is refused without damage",
+   "status": "PASS",
+   "detail": {
+    "one": {
+     "dms": 1,
+     "channels": 1,
+     "n": 1,
+     "m": 1,
+     "msg": "Settings saved."
+    },
+    "nOnly": {
+     "dms": 8,
+     "channels": 1,
+     "n": 8,
+     "m": 1,
+     "msg": "Settings saved."
+    },
+    "above": {
+     "dms": 8,
+     "channels": 43,
+     "n": 28,
+     "m": 63,
+     "msg": "Settings saved."
+    },
+    "bad:0": [
+     1,
+     1
+    ],
+    "bad:-3": [
+     1,
+     1
+    ],
+    "bad:": [
+     1,
+     1
+    ],
+    "bad:abc": [
+     1,
+     1
+    ],
+    "bad:1e9": [
+     200,
+     200
+    ],
+    "bad:2.5": [
+     200,
+     200
+    ],
+    "final": {
+     "dms": 5,
+     "channels": 5,
+     "n": 5,
+     "m": 5,
+     "msg": "Settings saved."
+    }
+   },
+   "atS": 72,
+   "seconds": 16
+  },
+  {
+   "id": "D1",
+   "area": "Recent DMs",
+   "title": "Order follows the latest message: incoming, outgoing, an older conversation, simultaneous arrivals",
+   "status": "PASS",
+   "detail": {
+    "top": [
+     "rd47781ehugo",
+     "rd47781egina",
+     "carol"
+    ]
+   },
+   "atS": 88,
+   "seconds": 4.8
+  },
+  {
+   "id": "D2",
+   "area": "Recent DMs",
+   "title": "N / N+1 boundary and unread transitions",
+   "status": "PASS",
+   "detail": {
+    "entered": "erin",
+    "unreadBefore": 3
+   },
+   "atS": 93,
+   "seconds": 1.5
+  },
+  {
+   "id": "R1",
+   "area": "Important channels",
+   "title": "Known fixture: a direct request in a quiet channel outranks busy chatter; reasons match the source posts",
+   "status": "PASS",
+   "detail": {
+    "quietreq": 0,
+    "busy": 1,
+    "release": 3
+   },
+   "atS": 94,
+   "seconds": 0
+  },
+  {
+   "id": "R2",
+   "area": "Important channels",
+   "title": "M / M+1 boundary, and a request that was dealt with stops ranking high",
+   "status": "PASS",
+   "detail": {
+    "before": 38,
+    "after": 29
+   },
+   "atS": 94,
+   "seconds": 1.5
+  },
+  {
+   "id": "R3",
+   "area": "Important channels",
+   "title": "Muted, archived and left channels: muted ranks below unmuted, archived and left disappear",
+   "status": "PASS",
+   "detail": {
+    "muted": [
+     42,
+     3
+    ]
+   },
+   "atS": 96,
+   "seconds": 4.8
+  },
+  {
+   "id": "A1",
+   "area": "Model behavior and privacy",
+   "title": "Two models: each task goes to its model; with DMs not allowed nothing from a DM is sent, including a fresh marker",
+   "status": "PASS",
+   "detail": {
+    "requests": 20,
+    "conversations": 78
+   },
+   "atS": 100,
+   "seconds": 3.4
+  },
+  {
+   "id": "A2",
+   "area": "Dashboard and deep links",
+   "title": "Topics across threads, duplicate and completed actions, missing owner or date, all linked to their posts",
+   "status": "PASS",
+   "detail": {
+    "topics": 3,
+    "actions": 4
+   },
+   "atS": 104,
+   "seconds": 0
+  },
+  {
+   "id": "A3",
+   "area": "Dashboard and deep links",
+   "title": "Edited evidence updates the result; deleted evidence removes it, even when the model answers late",
+   "status": "PASS",
+   "detail": {},
+   "atS": 104,
+   "seconds": 28.2
+  },
+  {
+   "id": "A4",
+   "area": "Dashboard and deep links",
+   "title": "Links reach the exact message inside and outside N and M; the lists stay as configured",
+   "status": "PASS",
+   "detail": {
+    "far-away runbook": "outside",
+    "budget numbers": "outside",
+    "review the release notes": "any"
+   },
+   "atS": 132,
+   "seconds": 3.5
+  },
+  {
+   "id": "A5",
+   "area": "Model behavior and privacy",
+   "title": "Windows do not multiply analysis: closing and reopening them causes no request",
+   "status": "PASS",
+   "detail": {},
+   "atS": 136,
+   "seconds": 8.8
+  },
+  {
+   "id": "A6",
+   "area": "Model behavior and privacy",
+   "title": "Malformed, contradictory and rate-limited answers, a fabricated source and embedded instructions do no harm; the endpoint recovers",
+   "status": "PASS",
+   "detail": {
+    "callsWhileLimited": 0
+   },
+   "atS": 144,
+   "seconds": 21.7
+  },
+  {
+   "id": "X1",
+   "area": "Messaging and consistency",
+   "title": "Unicode, multiline, a long message, an attachment and a burst arrive exactly once",
+   "status": "PASS",
+   "detail": {
+    "unicode": 1,
+    "long": 1
+   },
+   "atS": 166,
+   "seconds": 12
+  },
+  {
+   "id": "X2",
+   "area": "Messaging and consistency",
+   "title": "A draft survives incoming activity and rapid switching; nothing is stale afterwards",
+   "status": "PASS",
+   "detail": {},
+   "atS": 178,
+   "seconds": 2.9
+  },
+  {
+   "id": "E1",
+   "area": "Concurrent and stale events",
+   "title": "N and M changed during incoming traffic, a view closed during analysis, access revoked while its thread is shown",
+   "status": "PASS",
+   "detail": {},
+   "atS": 181,
+   "seconds": 16.5
+  },
+  {
+   "id": "F1",
+   "area": "Failure and recovery",
+   "title": "Route to the server cut for 25 s: windows stay usable, messages sent meanwhile arrive after reconnection, exactly once",
+   "status": "PASS",
+   "detail": {
+    "top": "alice"
+   },
+   "atS": 250,
+   "seconds": 31.1
+  },
+  {
+   "id": "F2",
+   "area": "Failure and recovery",
+   "title": "Acknowledgements delayed by 4 s: a sent message exists exactly once",
+   "status": "PASS",
+   "detail": {},
+   "atS": 281,
+   "seconds": 22
+  },
+  {
+   "id": "F3",
+   "area": "Failure and recovery",
+   "title": "Model endpoint outage: lists fall back, cached results stay dated, analysis resumes",
+   "status": "PASS",
+   "detail": {},
+   "atS": 303,
+   "seconds": 61.1
+  },
+  {
+   "id": "F4",
+   "area": "Failure and recovery",
+   "title": "Mock server restart: the application reconnects by itself and no message is lost",
+   "status": "PASS",
+   "detail": {},
+   "atS": 364,
+   "seconds": 7.8
+  },
+  {
+   "id": "F5",
+   "area": "Failure and recovery",
+   "title": "A crashed conversation renderer does not take the application down and the window recovers",
+   "status": "PASS",
+   "detail": {},
+   "atS": 372,
+   "seconds": 7.8
+  },
+  {
+   "id": "F6",
+   "area": "Failure and recovery",
+   "title": "Abrupt termination: session, settings and cached results survive; no process is left behind",
+   "status": "PASS",
+   "detail": {
+    "relaunchMs": 2807
+   },
+   "atS": 379,
+   "seconds": 10.8
+  },
+  {
+   "id": "L3",
+   "area": "Login and session",
+   "title": "Session expiry: the application returns to the login page and clears private content everywhere",
+   "status": "PASS",
+   "detail": {},
+   "atS": 390,
+   "seconds": 4.4
+  },
+  {
+   "id": "L4",
+   "area": "Login and session",
+   "title": "Login again, then sign out from Main: every window is cleared",
+   "status": "PASS",
+   "detail": {},
+   "atS": 395,
+   "seconds": 5.7
+  },
+  {
+   "id": "W5",
+   "area": "Window lifecycle",
+   "title": "A list window closed while it is still loading leaves no stray window and raises no error",
+   "status": "PASS",
+   "detail": {
+    "windows": 1
+   },
+   "atS": 400,
+   "seconds": 18.7
+  },
+  {
+   "id": "W4",
+   "area": "Window lifecycle",
+   "title": "Minimise and restore, close and reopen in different orders, Main closed while others stay",
+   "status": "PASS",
+   "detail": {
+    "minimized": [
+     [
+      "channels",
+      "minimized"
+     ],
+     [
+      "dms",
+      "minimized"
+     ],
+     [
+      "main",
+      "minimized"
+     ]
+    ],
+    "dmsRestoredFromMain": true
+   },
+   "atS": 419,
+   "seconds": 19.6
+  },
+  {
+   "id": "K1",
+   "area": "Stability and resources",
+   "title": "Soak: 10 min idle, 20 min mixed, 10 min minimised idle, 25 min mixed, 10 min idle, in one session",
+   "status": "FAIL",
+   "detail": "110 failed cycles, first: cycle 1: dms: the conversation did not open; PSS grew 17.1% between equivalent idle checkpoints (765 -> 896 MiB)",
+   "atS": 487,
+   "seconds": 4536.3
+  },
+  {
+   "id": "Q1",
+   "area": "Stability and resources",
+   "title": "Responsiveness: startup, window opens, switching, links and sending are within budget",
+   "status": "PASS",
+   "detail": {
+    "start": {
+     "n": 10,
+     "median": 2760,
+     "p95": 3109,
+     "min": 2355,
+     "max": 3118
+    },
+    "openFirst": {
+     "n": 10,
+     "median": 96,
+     "p95": 169,
+     "min": 50,
+     "max": 191
+    },
+    "openAgain": {
+     "n": 37,
+     "median": 11,
+     "p95": 20,
+     "min": 6,
+     "max": 101
+    },
+    "sw": {
+     "n": 81,
+     "median": 64,
+     "p95": 96,
+     "min": 21,
+     "max": 221
+    },
+    "link": {
+     "n": 3,
+     "median": 823,
+     "p95": 872,
+     "min": 379,
+     "max": 877
+    },
+    "send": {
+     "n": 22,
+     "median": 736,
+     "p95": 908,
+     "min": 638,
+     "max": 3183
+    },
+    "dashboard": {
+     "n": 110,
+     "median": 654,
+     "p95": 714,
+     "min": 9,
+     "max": 761
+    }
+   },
+   "atS": 5023,
+   "seconds": 90.1
+  },
+  {
+   "id": "Q2",
+   "area": "Stability and resources",
+   "title": "Memory returns after the list windows are closed",
+   "status": "PASS",
+   "detail": {
+    "open": {
+     "pssMiB": 1048,
+     "ussMiB": 858,
+     "processes": 21,
+     "renderers": 12
+    },
+    "closed": {
+     "pssMiB": 506,
+     "ussMiB": 326,
+     "processes": 10,
+     "renderers": 4
+    }
+   },
+   "atS": 5113,
+   "seconds": 38.3
+  },
+  {
+   "id": "Z1",
+   "area": "Messaging and consistency",
+   "title": "Exact delivery: every message of the campaign exists once on the server; none is duplicated",
+   "status": "PASS",
+   "detail": {
+    "messages": 280,
+    "checked": 278
+   },
+   "atS": 5151,
+   "seconds": 1.5
+  },
+  {
+   "id": "Z2",
+   "area": "Failure and recovery",
+   "title": "Settings and results persist across a clean restart; shutdown is graceful and leaves no process",
+   "status": "PASS",
+   "detail": {
+    "quit": 5
+   },
+   "atS": 5153,
+   "seconds": 11.9
+  },
+  {
+   "id": "Z4",
+   "area": "Stability and resources",
+   "title": "No uncaught error was reported during the whole session",
+   "status": "PASS",
+   "detail": {},
+   "atS": 5165,
+   "seconds": 0
+  },
+  {
+   "id": "Z3",
+   "area": "Model behavior and privacy",
+   "title": "The application only talked to the relay and the model stub on loopback",
+   "status": "PASS",
+   "detail": {},
+   "atS": 5165,
+   "seconds": 0.1
+  }
+ ]
+}
