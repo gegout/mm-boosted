@@ -198,6 +198,32 @@ body.boosted-covered #tabBar { visibility: hidden; }
 }
 
 .boosted-entries { flex: 1; overflow-y: auto; }
+.boosted-search {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--b-line);
+
+    input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid var(--b-line); border-radius: 4px; background: var(--b-bg); color: var(--b-fg); font: inherit; }
+}
+.boosted-list__section { font-size: 11px !important; text-transform: uppercase; letter-spacing: 0.04em; color: var(--b-soft); margin: 0 !important; padding: 10px 12px 4px; }
+.boosted-entry { position: relative; }
+.boosted-entry__star {
+    position: absolute;
+    left: 4px;
+    top: 6px;
+    width: 24px;
+    height: 24px;
+    border: 0;
+    background: none;
+    color: var(--b-soft) !important;
+    font-size: 15px !important;
+    line-height: 24px;
+    padding: 0;
+    z-index: 1;
+
+    &:hover, &--on { color: #FF6A00 !important; }
+}
+.boosted-entry__open { padding-left: 32px !important; }
+.boosted-entry__why { padding-left: 32px !important; }
 .boosted-entry {
     border-bottom: 1px solid var(--b-line);
 

@@ -606,6 +606,51 @@ try {
         return {top: s.dms[0].name};
     });
 
+    await check('J3', 'Search finds any channel or person; favourites are pinned above the list without pushing others out', async () => {
+        const out = {};
+        // Channels: find one, pin it, see it in its own section, unpin it.
+        const target = ch('quiet3');
+        await saveSettings({channelCount: 3});
+        await setInput(LIST.channels, '#boosted-search', 'quiet3');
+        let r = await cdp.waitFor(LIST.channels, `!!document.querySelector('#boosted-search-results .boosted-entry[data-channel-id="${target}"]')`, {timeoutMs: 10000});
+        assert(!r.timeout, 'the channel was not found by search');
+        assert(await list('channels', `document.querySelectorAll('#boosted-search-results .boosted-entry').length`) === 1, 'the search should return exactly the matching channel');
+        assert(await click(LIST.channels, `#boosted-search-results .boosted-entry[data-channel-id="${target}"] .boosted-entry__star`), 'no star on the result');
+        await setInput(LIST.channels, '#boosted-search', '');
+        let s = await waitState((x) => x.favorites.channels.length === 1, 'the favourite', 10000);
+        assert(s.favorites.channels[0].channelId === target && s.channels.length === 3 && !ids(s.channels).includes(target), 'the favourite should be apart from the 3 listed channels: ' + JSON.stringify([ids(s.favorites.channels), ids(s.channels)]));
+        r = await cdp.waitFor(LIST.channels, `!!document.querySelector('#boosted-favorites .boosted-entry[data-channel-id="${target}"]') && document.querySelectorAll('#boosted-entries .boosted-entry').length === 3`, {timeoutMs: 10000});
+        assert(!r.timeout, 'the Channels window does not show the favourites section');
+        assert(await click(LIST.channels, `#boosted-favorites .boosted-entry[data-channel-id="${target}"] .boosted-entry__open`), 'favourite not clickable');
+        const view = await webView('channels');
+        r = await cdp.waitFor(view, `[...document.querySelectorAll('#postListContent [id^="post_"]')].some((p) => p.innerText.includes('routine note number 3'))`, {timeoutMs: 20000});
+        assert(!r.timeout, 'the favourite channel did not open');
+        await cdp.screenshot(LIST.channels, path.join(shots, 'channels-favourites.png'));
+        // Favourites survive a save of the settings form and are not part of it.
+        await saveSettings({channelCount: 12});
+        s = await state();
+        assert(s.favorites.channels.length === 1, 'saving settings dropped the favourite');
+        await click(LIST.channels, `#boosted-favorites .boosted-entry[data-channel-id="${target}"] .boosted-entry__star`);
+        s = await waitState((x) => x.favorites.channels.length === 0, 'the favourite to go', 10000);
+        // Direct messages: pin an old conversation; find a person never written to and start one.
+        await click(LIST.dms, `.boosted-entry[data-channel-id="${dmOf('frank')}"] .boosted-entry__star`);
+        s = await waitState((x) => x.favorites.dms.length === 1, 'the DM favourite', 10000);
+        const rest = (await dmOrderFromServer()).filter((id) => id !== dmOf('frank'));
+        assert(JSON.stringify(ids(s.dms)) === JSON.stringify(rest.slice(0, s.settings.dmCount)), 'the other DMs are no longer in chronological order');
+        await setInput(LIST.dms, '#boosted-search', 'u001');
+        r = await cdp.waitFor(LIST.dms, `!!document.querySelector('#boosted-search-results .boosted-entry[data-user-id]:not([data-user-id=""])')`, {timeoutMs: 10000});
+        assert(!r.timeout, 'a person without a conversation was not found');
+        assert(await click(LIST.dms, `#boosted-search-results .boosted-entry:not([data-user-id=""]) .boosted-entry__open`), 'person not clickable');
+        const dmView = await webView('dms');
+        r = await cdp.waitFor(dmView, `location.pathname.endsWith('/messages/@u001') && !!document.getElementById('post_textbox')`, {timeoutMs: 20000});
+        assert(!r.timeout, 'the new conversation did not open: ' + await cdp.value(dmView, 'location.pathname'));
+        await setInput(LIST.dms, '#boosted-search', '');
+        await click(LIST.dms, `#boosted-favorites .boosted-entry[data-channel-id="${dmOf('frank')}"] .boosted-entry__star`);
+        await waitState((x) => x.favorites.dms.length === 0, 'the DM favourite to go', 10000);
+        out.newConversation = await cdp.value(dmView, 'location.pathname');
+        return out;
+    });
+
     // -------------------------------------- K. links outside the lists
     await check('K1', 'Dashboard links reach the exact message outside N and M and leave both lists unchanged', async () => {
         await saveSettings({dmCount: 2, channelCount: 2});

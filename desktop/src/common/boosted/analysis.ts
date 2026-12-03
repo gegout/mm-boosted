@@ -53,6 +53,10 @@ const settingsSchema = Joi.object({
         actions: Joi.string().allow(null).default(null),
         importance: Joi.string().allow(null).default(null),
     }).default({topics: null, actions: null, importance: null}),
+    favorites: Joi.object({
+        dms: Joi.array().items(Joi.string().pattern(/^[a-z0-9]{26}$/)).max(200).unique().default([]),
+        channels: Joi.array().items(Joi.string().pattern(/^[a-z0-9]{26}$/)).max(200).unique().default([]),
+    }).default({dms: [], channels: []}),
     prompts: Joi.object({
         general: Joi.string().max(2000).allow('').default(''),
         topics: Joi.string().max(2000).allow('').default(''),
@@ -475,8 +479,8 @@ export function rankChannels(inputs: ConversationInput[], me: MMUser, limit: num
  * The N most recent direct and group conversations, newest first. A model can flag one as
  * important, which adds a note; it never changes the order.
  */
-export function listDirectMessages(inputs: ConversationInput[], limit: number): ListEntry[] {
-    const entries = inputs.filter((i) => isDirect(i.channel) && !i.channel.delete_at && i.channel.last_post_at > 0).map((input) => {
+export function listDirectMessages(inputs: ConversationInput[], limit: number, includeEmpty = false): ListEntry[] {
+    const entries = inputs.filter((i) => isDirect(i.channel) && !i.channel.delete_at && (includeEmpty || i.channel.last_post_at > 0)).map((input) => {
         const model: Importance | null = input.analysis?.importance ?? null;
         const important = Boolean(model && model.score >= IMPORTANT_DM_SCORE);
         const entry: ListEntry = {

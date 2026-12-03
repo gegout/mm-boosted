@@ -20,10 +20,12 @@ import {
     BOOSTED_SAVE_PROFILE,
     BOOSTED_PANEL_CLOSED,
     BOOSTED_SAVE_SETTINGS,
+    BOOSTED_SEARCH,
     BOOSTED_SET_ENDPOINT_KEY,
     BOOSTED_SET_STATUS,
     BOOSTED_SHOW_PANEL,
     BOOSTED_STATE,
+    BOOSTED_TOGGLE_FAVORITE,
     BOOSTED_TEST_ENDPOINT,
     BROWSER_HISTORY_PUSH,
     SERVER_LOGGED_IN_CHANGED,
@@ -111,11 +113,13 @@ export class BoostedWindows {
         };
         handle(BOOSTED_GET_STATE, () => this.service.getState());
         handle(BOOSTED_OPEN_WINDOW, (kind: BoostedWindowKind) => this.openWindow(kind));
-        handle(BOOSTED_OPEN_LINK, (request: {postId?: string; channelId?: string}) => this.openLink(request));
+        handle(BOOSTED_OPEN_LINK, (request: {postId?: string; channelId?: string; userId?: string}) => this.openLink(request));
         handle(BOOSTED_GET_PROFILE, () => this.service.getProfile());
         handle(BOOSTED_SAVE_PROFILE, (patch: unknown) => this.service.saveProfile(patch));
         handle(BOOSTED_SAVE_SETTINGS, (settings: unknown) => {
-            settingsStore.set(settings);
+            // Favourites are changed from the lists, not from the settings form: a form that
+            // was opened earlier must not bring back an old set.
+            settingsStore.set({...(settings as object), favorites: settingsStore.get().favorites});
             this.service.settingsChanged();
             return settingsStore.view();
         });
@@ -141,6 +145,8 @@ export class BoostedWindows {
             this.host?.getCurrentActiveTabView()?.reload();
             return true;
         });
+        handle(BOOSTED_SEARCH, (kind: unknown, query: unknown) => this.service.search(kind, query));
+        handle(BOOSTED_TOGGLE_FAVORITE, (kind: unknown, channelId: unknown) => this.service.toggleFavorite(kind, channelId));
         handle(BOOSTED_SHOW_PANEL, (kind: unknown, rect: unknown) => this.showPanel(kind, rect));
 
         MainWindow.hasCompanionWindows = () => Object.values(this.views).some((viewId) => {
@@ -334,7 +340,7 @@ export class BoostedWindows {
      * Shows a message or a conversation in the window it belongs to. The destination may lie
      * outside that window's list: the list is left as it is.
      */
-    openLink = async (request: {postId?: string; channelId?: string}): Promise<boolean> => {
+    openLink = async (request: {postId?: string; channelId?: string; userId?: string}): Promise<boolean> => {
         const target = await this.service.resolveTarget(request ?? {});
         this.service.setSelected(target.kind, target.channelId);
         return this.openWindow(target.kind, target.path);

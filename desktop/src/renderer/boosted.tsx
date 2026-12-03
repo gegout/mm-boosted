@@ -6,7 +6,7 @@
 import 'renderer/css/index.scss';
 import './boosted/boosted.scss';
 
-import React, {useEffect} from 'react';
+import React, {useEffect, useState} from 'react';
 import ReactDOM from 'react-dom';
 
 import type {BoostedState, ListEntry} from 'common/boosted/types';
@@ -22,18 +22,31 @@ type Kind = 'dms' | 'channels';
 const kind: Kind = new URLSearchParams(window.location.search).get('view') === 'dms' ? 'dms' : 'channels';
 const TITLES: Record<Kind, string> = {dms: 'Direct messages', channels: 'Channels'};
 
-function Entry({entry, selected}: {entry: ListEntry; selected: boolean}) {
+function Entry({entry, selected, onChanged}: {entry: ListEntry; selected: boolean; onChanged?: () => void}) {
     return (
         <li
             className={`boosted-entry${selected ? ' boosted-entry--selected' : ''}${entry.unread ? ' boosted-entry--unread' : ''}`}
             data-channel-id={entry.channelId}
+            data-user-id={entry.userId ?? ''}
+            data-favorite={entry.favorite ? 'true' : 'false'}
             data-unread={entry.unread}
             data-score={entry.score ?? ''}
             data-important={entry.important ? 'true' : 'false'}
         >
+            {entry.channelId && (
+                <button
+                    className={`boosted-entry__star${entry.favorite ? ' boosted-entry__star--on' : ''}`}
+                    title={entry.favorite ? 'Remove from favourites' : 'Add to favourites'}
+                    aria-label={entry.favorite ? 'Remove from favourites' : 'Add to favourites'}
+                    aria-pressed={Boolean(entry.favorite)}
+                    onClick={() => window.desktop.boosted.toggleFavorite(kind, entry.channelId).then(() => onChanged?.())}
+                >
+                    {entry.favorite ? '★' : '☆'}
+                </button>
+            )}
             <button
                 className='boosted-entry__open'
-                onClick={() => window.desktop.boosted.openLink({channelId: entry.channelId})}
+                onClick={() => window.desktop.boosted.openLink(entry.channelId ? {channelId: entry.channelId} : {userId: entry.userId})}
             >
                 <span className='boosted-entry__name'>{entry.name}</span>
                 <span className='boosted-entry__badges'>
@@ -41,7 +54,7 @@ function Entry({entry, selected}: {entry: ListEntry; selected: boolean}) {
                     {entry.mentions > 0 && <span className='boosted-badge boosted-badge--mention'>{`@${entry.mentions}`}</span>}
                     {entry.unread > 0 && <span className='boosted-badge boosted-badge--unread'>{entry.unread}</span>}
                 </span>
-                <span className='boosted-entry__time'>{timeAgo(entry.lastPostAt)}</span>
+                {entry.lastPostAt > 0 && <span className='boosted-entry__time'>{timeAgo(entry.lastPostAt)}</span>}
             </button>
             {entry.reasons.length > 0 && (
                 <div className='boosted-entry__why'>
@@ -83,6 +96,30 @@ function ListWindow() {
         document.addEventListener('drop', (event) => event.preventDefault());
     }, []);
     const entries = state ? state[kind] : [];
+    const favorites = state ? state.favorites[kind] : [];
+    const [query, setQuery] = useState('');
+    const [results, setResults] = useState<ListEntry[] | null>(null);
+    const [tick, setTick] = useState(0);
+    const runSearch = () => setTick((n) => n + 1);
+
+    // Search as the user types, a moment after the last key.
+    useEffect(() => {
+        if (!query.trim()) {
+            setResults(null);
+            return undefined;
+        }
+        let alive = true;
+        const timer = setTimeout(async () => {
+            const r = await window.desktop.boosted.search(kind, query);
+            if (alive) {
+                setResults(r.ok ? r.value ?? [] : []);
+            }
+        }, 200);
+        return () => {
+            alive = false;
+            clearTimeout(timer);
+        };
+    }, [query, tick]);
     const other: Kind = kind === 'dms' ? 'channels' : 'dms';
     return (
         <div className={`boosted boosted-list-window${config?.useNativeTitleBar ? ' boosted-list-window--native' : ''}`}>
@@ -121,19 +158,59 @@ function ListWindow() {
                         {note(state)}
                     </p>
                 )}
-                <ul
-                    className='boosted-entries'
-                    id='boosted-entries'
-                >
-                    {entries.map((entry) => (
-                        <Entry
-                            key={entry.channelId}
-                            entry={entry}
-                            selected={state?.selected[kind] === entry.channelId}
-                        />
-                    ))}
-                </ul>
-                {state && entries.length === 0 && <p className='boosted-empty'>{state.syncedAt ? 'Nothing to show yet.' : 'Loading…'}</p>}
+                <div className='boosted-search'>
+                    <input
+                        id='boosted-search'
+                        type='search'
+                        placeholder={kind === 'dms' ? 'Search people and conversations' : 'Search your channels'}
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                    />
+                </div>
+                {results ? (
+                    <ul
+                        className='boosted-entries'
+                        id='boosted-search-results'
+                    >
+                        {results.map((entry) => (
+                            <Entry
+                                key={entry.channelId || entry.userId}
+                                entry={entry}
+                                selected={Boolean(entry.channelId) && state?.selected[kind] === entry.channelId}
+                                onChanged={runSearch}
+                            />
+                        ))}
+                        {results.length === 0 && <p className='boosted-empty'>{'Nothing found.'}</p>}
+                    </ul>
+                ) : (
+                    <div className='boosted-entries'>
+                        {favorites.length > 0 && (
+                            <>
+                                <h2 className='boosted-list__section'>{'Favourites'}</h2>
+                                <ul id='boosted-favorites'>
+                                    {favorites.map((entry) => (
+                                        <Entry
+                                            key={entry.channelId}
+                                            entry={entry}
+                                            selected={state?.selected[kind] === entry.channelId}
+                                        />
+                                    ))}
+                                </ul>
+                                <h2 className='boosted-list__section'>{kind === 'dms' ? 'Most recent' : 'Most relevant'}</h2>
+                            </>
+                        )}
+                        <ul id='boosted-entries'>
+                            {entries.map((entry) => (
+                                <Entry
+                                    key={entry.channelId}
+                                    entry={entry}
+                                    selected={state?.selected[kind] === entry.channelId}
+                                />
+                            ))}
+                        </ul>
+                        {state && entries.length === 0 && <p className='boosted-empty'>{state.syncedAt ? 'Nothing to show yet.' : 'Loading…'}</p>}
+                    </div>
+                )}
             </aside>
             <div className='boosted-list-window__drag'/>
         </div>

@@ -1,9 +1,9 @@
 {
- "at": "2026-12-03T01:28:55.044Z",
- "commit": "441368c+uncommitted",
+ "at": "2026-12-03T01:46:20.961Z",
+ "commit": "64020fb+uncommitted",
  "variant": "dev",
  "mode": "unpackaged-inspect",
- "passed": 32,
+ "passed": 33,
  "failed": 0,
  "skipped": 1,
  "modelRequests": 53,
@@ -13,10 +13,10 @@
    "title": "Existing login flow works and leads to the Main window page",
    "pass": true,
    "detail": {
-    "user": "rdae0268me",
+    "user": "rd1b188bme",
     "analysis": "off"
    },
-   "seconds": 3.4
+   "seconds": 2.6
   },
   {
    "id": "B1",
@@ -24,12 +24,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "rdae0268alice",
-     "rdae0268bob",
-     "rdae0268carol",
-     "rdae0268dave",
-     "rdae0268erin",
-     "rdae0268frank"
+     "rd1b188balice",
+     "rd1b188bbob",
+     "rd1b188bcarol",
+     "rd1b188bdave",
+     "rd1b188berin",
+     "rd1b188bfrank"
     ]
    },
    "seconds": 0
@@ -74,7 +74,7 @@
      "Town Square - Mock - Electron"
     ]
    },
-   "seconds": 3.2
+   "seconds": 3.5
   },
   {
    "id": "C2",
@@ -97,7 +97,7 @@
    "title": "A closed window is created again on demand, still as the only one of its kind",
    "pass": true,
    "detail": {},
-   "seconds": 2.2
+   "seconds": 2.3
   },
   {
    "id": "C4",
@@ -114,30 +114,30 @@
     "channels": "sent",
     "dms": "sent"
    },
-   "seconds": 1.9
+   "seconds": 4
   },
   {
    "id": "D2",
    "title": "A thread opens inside the Channels window",
    "pass": true,
    "detail": {},
-   "seconds": 0.5
+   "seconds": 0.4
   },
   {
    "id": "E1",
    "title": "Status panel in Main sets availability and custom status on the server",
    "pass": true,
    "detail": {
-    "custom": "In review ae0268"
+    "custom": "In review 1b188b"
    },
-   "seconds": 1
+   "seconds": 1.2
   },
   {
    "id": "E2",
    "title": "Profile fields the server allows can be changed, and a refused value is reported",
    "pass": true,
    "detail": {
-    "nickname": "Nick ae0268",
+    "nickname": "Nick 1b188b",
     "note": "changed through the application interface call; the visible form is the web app's own profile dialog (check F2)"
    },
    "seconds": 0
@@ -187,7 +187,7 @@
    "title": "An endpoint is configured in Main, its connection tested, and a wrong URL reported",
    "pass": true,
    "detail": {
-    "endpointId": "ep-mx6vl06b"
+    "endpointId": "ep-mx6w7dar"
    },
    "seconds": 4.7
   },
@@ -209,9 +209,9 @@
     "done": 1,
     "topics": 3,
     "owners": [
-     "Owner: @rdae0268me",
-     "Owner: @rdae0268erin",
-     "Owner: @rdae0268dave"
+     "Owner: @rd1b188bme",
+     "Owner: @rd1b188berin",
+     "Owner: @rd1b188bdave"
     ],
     "due": [
      "Due: 2026-12-10",
@@ -232,13 +232,13 @@
      "status": "open",
      "sources": [
       {
-       "postId": "hq55f7nrj3ng3n71rp13q8mery",
-       "channelId": "xtn4une5p7ns3kmye56zugoqwc"
+       "postId": "939ahes16jr6tkos4mujf9p8pa",
+       "channelId": "qfkfoc7hfidt9euqgoddezf45e"
       }
      ],
-     "id": "e57ca05bc3598531",
-     "conversation": "lab ae0268",
-     "at": 1796261235971
+     "id": "ceb595fa9a29605c",
+     "conversation": "lab 1b188b",
+     "at": 1796262278514
     },
     "lab": [
      "1 unread message",
@@ -293,12 +293,12 @@
    "pass": true,
    "detail": {
     "order": [
-     "3bs6",
-     "8nub",
-     "*rtwc",
-     "ot4c",
-     "1can",
-     "gfaz"
+     "h4w8",
+     "yx8w",
+     "*qo61",
+     "7jng",
+     "xpdk",
+     "zbnt"
     ]
    },
    "seconds": 2.1
@@ -308,9 +308,18 @@
    "title": "A new message moves its DM to the top; importance never reorders",
    "pass": true,
    "detail": {
-    "top": "rdae0268erin"
+    "top": "rd1b188berin"
    },
-   "seconds": 0.4
+   "seconds": 0.5
+  },
+  {
+   "id": "J3",
+   "title": "Search finds any channel or person; favourites are pinned above the list without pushing others out",
+   "pass": true,
+   "detail": {
+    "newConversation": "/rd1b188b/messages/@u001"
+   },
+   "seconds": 1.1
   },
   {
    "id": "K1",
@@ -318,12 +327,12 @@
    "pass": true,
    "detail": {
     "channels": {
-     "path": "/rdae0268/channels/far-ae0268/jtnxqhqucfgabfayx8s5bm573c",
+     "path": "/rd1b188b/channels/far-1b188b/1jzghh9n9ig8ibwyyofad7ui8w",
      "highlighted": true,
      "inView": true
     },
     "dms": {
-     "path": "/rdae0268/messages/@rdae0268frank/wbm6froofbnfiyqut79cgh33he",
+     "path": "/rd1b188b/messages/@rd1b188bfrank/syqrrk1yjbdk8rbocete4o1ska",
      "highlighted": true,
      "inView": true
     }
@@ -335,8 +344,8 @@
    "title": "A list entry's \"Open the discussion\" link shows the message that drove its ranking",
    "pass": true,
    "detail": {
-    "channel": "release ae0268",
-    "post": "yxjh319s1ircjxd3f3h3877tya"
+    "channel": "release 1b188b",
+    "post": "uampown473b53xqpxnq9hf5uho"
    },
    "seconds": 0.2
   },
@@ -364,17 +373,17 @@
    "title": "With a slow model, messaging and navigation stay responsive",
    "pass": true,
    "detail": {
-    "openMs": 214,
-    "pendingFor": 15484
+    "openMs": 213,
+    "pendingFor": 16798
    },
-   "seconds": 15.5
+   "seconds": 16.8
   },
   {
    "id": "M2",
    "title": "With the model unavailable, all windows work on deterministic ranking and cached, dated results",
    "pass": true,
    "detail": {
-    "status": "The model could not be reached (127.0.0.1:36103: HTTP 500 (the service is temporarily unavailable; try again)). Showing the last results.\nLast updated: Dec 3, 2026, 2:28 AM (just now)",
+    "status": "The model could not be reached (127.0.0.1:44831: HTTP 500 (the service is temporarily unavailable; try again)). Showing the last results.\nLast updated: Dec 3, 2026, 2:46 AM (just now)",
     "attempts": 2
    },
    "seconds": 4.3

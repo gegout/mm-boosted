@@ -27,6 +27,9 @@ export type BoostedSettings = {
     endpoints: ModelEndpoint[];
     tasks: Record<AnalysisTask, string | null>; // task -> endpoint id
 
+    // Conversations the user pinned to the top of each list.
+    favorites: {dms: string[]; channels: string[]};
+
     // What the models are told, in the user's words. An empty entry means the default.
     prompts: Prompts;
 };
@@ -138,6 +141,8 @@ export type ListEntry = {
     important?: boolean; // DMs only: flagged by the model
     driver?: SourceRef; // the discussion behind the ranking or the flag
     fromModel: boolean;
+    favorite?: boolean;
+    userId?: string; // search result: a person the user has no conversation with yet
 };
 
 export type AnalysisStatus = {
@@ -158,6 +163,7 @@ export type BoostedState = {
     me: MMUser | null;
     dms: ListEntry[];
     channels: ListEntry[];
+    favorites: {dms: ListEntry[]; channels: ListEntry[]};
     topics: Topic[];
     actions: ActionItem[];
     analysis: AnalysisStatus;
@@ -186,7 +192,7 @@ export type UserStatus = {
 };
 export type StatusChange = {status?: Presence; custom?: {emoji?: string; text: string} | null};
 
-export type OpenLinkRequest = {postId?: string; channelId?: string};
+export type OpenLinkRequest = {postId?: string; channelId?: string; userId?: string};
 export type Result<T = undefined> = {ok: true; value?: T} | {ok: false; error: string};
 
 export const DEFAULT_SETTINGS: BoostedSettings = {
@@ -198,5 +204,6 @@ export const DEFAULT_SETTINGS: BoostedSettings = {
     analysisWindowHours: 72,
     endpoints: [],
     tasks: {topics: null, actions: null, importance: null},
+    favorites: {dms: [], channels: []},
     prompts: {general: '', topics: '', actions: '', importance: ''},
 };

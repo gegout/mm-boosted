@@ -18,6 +18,8 @@ import {
     BOOSTED_TEST_ENDPOINT,
     BOOSTED_REFRESH,
     BOOSTED_SHOW_PANEL,
+    BOOSTED_SEARCH,
+    BOOSTED_TOGGLE_FAVORITE,
     BOOSTED_GET_STATUS,
     BOOSTED_SET_STATUS,
     BOOSTED_LOGOUT,
@@ -348,6 +350,8 @@ contextBridge.exposeInMainWorld('desktop', {
         getStatus: () => ipcRenderer.invoke(BOOSTED_GET_STATUS),
         setStatus: (change) => ipcRenderer.invoke(BOOSTED_SET_STATUS, change),
         logout: () => ipcRenderer.invoke(BOOSTED_LOGOUT),
+        search: (kind, query) => ipcRenderer.invoke(BOOSTED_SEARCH, kind, query),
+        toggleFavorite: (kind, channelId) => ipcRenderer.invoke(BOOSTED_TOGGLE_FAVORITE, kind, channelId),
         showPanel: (kind, rect) => ipcRenderer.invoke(BOOSTED_SHOW_PANEL, kind, rect),
         onPanelClosed: (listener) => {
             const handler = () => listener();

@@ -284,5 +284,7 @@ export const BOOSTED_REFRESH = 'boosted-refresh';
 export const BOOSTED_GET_STATUS = 'boosted-get-status';
 export const BOOSTED_SET_STATUS = 'boosted-set-status';
 export const BOOSTED_LOGOUT = 'boosted-logout';
+export const BOOSTED_SEARCH = 'boosted-search';
+export const BOOSTED_TOGGLE_FAVORITE = 'boosted-toggle-favorite';
 export const BOOSTED_SHOW_PANEL = 'boosted-show-panel';
 export const BOOSTED_PANEL_CLOSED = 'boosted-panel-closed';

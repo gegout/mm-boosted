@@ -26,6 +26,7 @@ import type {
     AnalysisTask,
     BoostedState,
     BoostedWindowKind,
+    ListEntry,
     ConversationAnalysis,
     MMChannel,
     MMMember,
@@ -677,6 +678,7 @@ export class BoostedService extends EventEmitter {
             me: this.me,
             dms: [],
             channels: [],
+            favorites: {dms: [], channels: []},
             topics: [],
             actions: [],
             analysis: {
@@ -713,8 +715,19 @@ export class BoostedService extends EventEmitter {
             path: this.conversationPath(channel),
             name: this.conversationName(channel),
         }));
-        base.dms = listDirectMessages(inputs, settings.dmCount);
-        base.channels = rankChannels(inputs, this.me, settings.channelCount, now);
+
+        // Favourites sit in a section of their own above each list; the list then holds the
+        // N (or M) other conversations, so pinning one never pushes another out.
+        const favDms = new Set(settings.favorites.dms);
+        const favChannels = new Set(settings.favorites.channels);
+        const allDms = listDirectMessages(inputs, Infinity, true);
+        const allChannels = rankChannels(inputs, this.me, Infinity, now);
+        base.favorites = {
+            dms: allDms.filter((e) => favDms.has(e.channelId)).map((e) => ({...e, favorite: true})),
+            channels: allChannels.filter((e) => favChannels.has(e.channelId)).map((e) => ({...e, favorite: true})),
+        };
+        base.dms = allDms.filter((e) => !favDms.has(e.channelId) && e.lastPostAt > 0).slice(0, settings.dmCount);
+        base.channels = allChannels.filter((e) => !favChannels.has(e.channelId)).slice(0, settings.channelCount);
         const dashboard = buildDashboard(inputs, (postId) => this.posts.get(this.postChannel.get(postId) ?? '')?.get(postId)?.create_at ?? 0, this.me, {topics: settings.topicCount, actions: settings.actionCount});
         base.topics = dashboard.topics;
         base.actions = dashboard.actions;
@@ -726,6 +739,72 @@ export class BoostedService extends EventEmitter {
         this.emitTimer = setTimeout(() => this.emit('state', this.getState()), 100);
     };
 
+    // ---- search and favourites --------------------------------------------------
+
+    /**
+     * Finds conversations by name among everything the user has joined, whatever the size of
+     * the lists. For direct messages it also finds people on the server the user has not
+     * written to yet; opening such a result starts the conversation.
+     */
+    search = async (kind: unknown, rawQuery: unknown): Promise<ListEntry[]> => {
+        if ((kind !== 'dms' && kind !== 'channels') || typeof rawQuery !== 'string' || !this.me) {
+            return [];
+        }
+        const query = rawQuery.trim().toLowerCase().replace(/^@/, '').slice(0, 64);
+        if (!query) {
+            return [];
+        }
+        const settings = settingsStore.get();
+        const favorites = new Set(settings.favorites[kind]);
+        const inputs: ConversationInput[] = [...this.channels.values()].map((channel) => ({
+            channel,
+            member: this.members.get(channel.id),
+            posts: this.conversationPosts(channel.id),
+            analysis: this.liveAnalysis(channel.id),
+            path: this.conversationPath(channel),
+            name: this.conversationName(channel),
+        }));
+        const all = kind === 'dms' ? listDirectMessages(inputs, Infinity, true) : rankChannels(inputs, this.me, Infinity, Date.now());
+        const matches = (entry: ListEntry) => entry.name.toLowerCase().includes(query) || entry.path.toLowerCase().includes(query);
+        const found = all.filter(matches).slice(0, 30).map((e) => ({...e, favorite: favorites.has(e.channelId)}));
+        if (kind === 'dms') {
+            const known = new Set<string>();
+            for (const channel of this.channels.values()) {
+                if (channel.type === 'D') {
+                    channel.name.split('__').forEach((id) => known.add(id));
+                }
+            }
+            try {
+                const people = await this.client.api<MMUser[]>('/users/search', {method: 'POST', body: {term: query, limit: 15, allow_inactive: false}});
+                for (const user of people) {
+                    if (user.id !== this.me.id && !known.has(user.id) && !user.delete_at) {
+                        this.users.set(user.id, user);
+                        found.push({channelId: '', userId: user.id, type: 'D', name: displayName(user), path: '', lastPostAt: 0, unread: 0, mentions: 0, reasons: [`@${user.username} · no conversation yet`], fromModel: false, favorite: false});
+                    }
+                }
+            } catch {
+                // the people search is a convenience; existing conversations are still listed
+            }
+        }
+        return found;
+    };
+
+    toggleFavorite = (kind: unknown, channelId: unknown): boolean => {
+        if ((kind !== 'dms' && kind !== 'channels') || !isMattermostId(channelId)) {
+            throw new Error('Not a conversation');
+        }
+        const channel = this.channels.get(channelId);
+        if (!channel || isDirect(channel) !== (kind === 'dms')) {
+            throw new Error('Not a conversation of this window');
+        }
+        const settings = settingsStore.get();
+        const current = settings.favorites[kind];
+        const next = current.includes(channelId) ? current.filter((id) => id !== channelId) : [...current, channelId];
+        settingsStore.set({...settings, favorites: {...settings.favorites, [kind]: next}});
+        this.emitState();
+        return next.includes(channelId);
+    };
+
     // ---- links --------------------------------------------------------------
 
     /**
@@ -733,8 +812,18 @@ export class BoostedService extends EventEmitter {
      * come from our own state or are checked by the server: the user can only be sent to
      * something their account may read.
      */
-    resolveTarget = async (request: {postId?: string; channelId?: string}): Promise<{kind: Exclude<BoostedWindowKind, 'main'>; channelId: string; path: string}> => {
+    resolveTarget = async (request: {postId?: string; channelId?: string; userId?: string}): Promise<{kind: Exclude<BoostedWindowKind, 'main'>; channelId: string; path: string}> => {
         let channelId = request.channelId;
+        if (request.userId && !request.postId && !channelId) {
+            // A person from the search: the server creates the conversation, or returns the existing one.
+            if (!isMattermostId(request.userId) || !this.me) {
+                throw new Error('Not a user id');
+            }
+            const created = await this.client.api<MMChannel>('/channels/direct', {method: 'POST', body: [this.me.id, request.userId]});
+            this.channels.set(created.id, created);
+            channelId = created.id;
+            this.scheduleSync(0);
+        }
         if (request.postId) {
             if (!isMattermostId(request.postId)) {
                 throw new Error('Not a message id');
