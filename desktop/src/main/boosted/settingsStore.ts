@@ -123,7 +123,17 @@ export class SettingsStore {
             log.info('added model endpoints from the key file', {count: endpoints.length - settings.endpoints.length});
         }
         for (const provider of found) {
-            if (this.get().endpoints.some((e) => e.id === provider.id) && this.getKey(provider.id) !== vars[provider.keyVar]) {
+            // Only while the endpoint still points at that provider: one the user redirected
+            // elsewhere must not be handed the provider's key.
+            const expected = (provider.urlVar && vars[provider.urlVar]) || provider.url;
+            const same = (a: string, b: string) => {
+                try {
+                    return new URL(a).host === new URL(b).host;
+                } catch {
+                    return false;
+                }
+            };
+            if (this.get().endpoints.some((e) => e.id === provider.id && same(e.url, expected)) && this.getKey(provider.id) !== vars[provider.keyVar]) {
                 this.setKey(provider.id, vars[provider.keyVar]);
             }
         }
