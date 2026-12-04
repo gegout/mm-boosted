@@ -5,7 +5,8 @@ fails on two measurements:
 
 - **Soak memory growth 6.1%** against a budget of 5% (721 → 765 MiB). Over four soaks on the last
   two builds the figure was 3.9%, 8.5%, 2.5% and 6.1%, so the budget does not hold reliably. Whether
-  this is a leak or content that fills up and then stops is not yet decided; see
+  part of it is the test (a page that fills up), but a longer soak shows memory still rising after
+  145 minutes, led by the main process; see
   [Soak memory growth](#soak-memory-growth).
 - **Idle CPU while minimised 1.35%** under the headless test compositor. On the real GNOME session
   the same build measures 0.24% (see [Real desktop](#real-desktop-gnome)); the excess is specific
@@ -14,8 +15,9 @@ fails on two measurements:
 The packaged build's higher CPU in the first minutes after launch (1.39% in minutes 2–10, 0.24%
 settled) was accepted by the user as settling time; it is no longer counted against the verdict.
 
-**Intervention needed:** a decision on the growth budget once the longer soak has shown whether
-memory levels off (results in [Soak memory growth](#soak-memory-growth)).
+**Intervention needed:** none to continue. The cause of the main process's memory growth has to be
+found and fixed (see [Soak memory growth](#soak-memory-growth)); until then the growth budget cannot
+be said to hold.
 
 **Initial verdict (separate): FAIL** — 28 PASS, 10 FAIL, 1 BLOCKED on commit `d9da653`.
 
@@ -309,8 +311,32 @@ Where the growth of the final campaign is (44 MiB):
   Not explained. It is the part that could be a slow leak.
 - The rest is spread over the two other conversation pages.
 
-A longer soak (two more rounds of 25 minutes of activity and 10 minutes idle) is the next step, to
-see whether the total levels off. Result: pending.
+### Longer soak (`campaign-final2-long.json`)
+
+The standard soak followed by two more rounds of 25 minutes of activity and 10 minutes idle, in one
+session (829 cycles, no failed cycle). The extra rounds take no part in the case's verdict.
+
+| Checkpoint | Total | Main process | Renderers | GPU | Idle CPU |
+|---|---|---|---|---|---|
+| First idle | 736 MiB | 123 MiB | 454 MiB | 95 MiB | 0.55% |
+| Minimised (labwc) | 737 MiB | 133 MiB | 444 MiB | 97 MiB | 1.26% |
+| Last idle of the standard soak (75 min) | 745 MiB | 140 MiB | 447 MiB | 93 MiB | 0.61% |
+| After one more round (110 min) | 767 MiB | 147 MiB | 462 MiB | 94 MiB | 0.57% |
+| After two more rounds (145 min) | 790 MiB | 152 MiB | 481 MiB | 94 MiB | 0.56% |
+
+- The standard soak grew 1.2% in this run, inside the budget. That it passed here and failed in the
+  full campaign confirms the figure depends on how full the checkpoint pages are at the first
+  checkpoint.
+- **Memory does not level off.** It rises by about 22 MiB per extra round, 7.3% from the first
+  checkpoint to the last after 145 minutes.
+- **The main process grows at every checkpoint** (123 → 152 MiB, about 6 MiB per half hour of
+  activity), with a flat JavaScript heap. This is a confirmed slow growth in native memory and its
+  cause is not known. It is the open issue behind the verdict.
+- The conversation pages grow too in the extra rounds (447 → 481 MiB) while showing the same number
+  of elements; their JavaScript heaps rise by a few MiB each. This is inside the upstream web app
+  and may be its store of received messages; not investigated.
+- The load is heavy compared with normal use: a conversation switch and two incoming messages every
+  few seconds for 105 of the 145 minutes. How fast memory grows in ordinary use was not measured.
 
 ## Caveats
 
