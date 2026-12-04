@@ -63,7 +63,7 @@ export class Session {
 
     async start() {
         this.t0 = Date.now();
-        this.app = await launch({variant: this.variant, runDir: this.runDir, slot: this.slot, mode: this.mode, extraArgs: [this.proxy.arg]});
+        this.app = await launch({variant: this.variant, runDir: this.runDir, slot: this.slot, mode: this.mode, extraArgs: [this.proxy.arg], ...(process.env.BENCH_DISPLAY === 'desktop' ? {display: 'desktop'} : {})});
         this.cdp = await this.app.connect();
         this.node = this.app.inspectPort ? await this.app.inspector() : null;
         this.viewOf = {};

@@ -45,6 +45,9 @@ import {MattermostWebContentsView} from './MattermostWebContentsView';
 
 const log = new Logger('WebContentsManager');
 
+// Several spellings: the web app has named these differently from one server version to another.
+const HIDE_PRODUCT_MENU_CSS = '#switchProductMenuButton, #switchProductMenu, [class*="productMenuButton"], [class*="historyButtons"], #product_switch_menu, [class*="ProductMenu"], [class*="ProductBranding"], [class*="HistoryButtons"], #global-header button[aria-label="Back"], #global-header button[aria-label="Forward"] { display: none !important; }';
+
 export class WebContentsManager {
     private webContentsViews: Map<string, MattermostWebContentsView>;
     private webContentsIdToView: Map<number, MattermostWebContentsView>;
@@ -117,6 +120,14 @@ export class WebContentsManager {
             this.focusedWebContentsView = undefined;
         });
         IdleFreezer.track(webContentsView.getWebContentsView().webContents, webContentsView.getWebContentsView());
+
+        // The web app's product menu (the grid button with the Mattermost name and edition at the
+        // top left, and the panel it opens) and the back and forward arrows next to it are not
+        // shown in any window.
+        const contents = webContentsView.getWebContentsView().webContents;
+        contents.on('dom-ready', () => {
+            contents.insertCSS(HIDE_PRODUCT_MENU_CSS)?.catch(() => {});
+        });
         if (!deferLoad) {
             webContentsView.load(view.getLoadingURL());
         }

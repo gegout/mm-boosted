@@ -1,0 +1,121 @@
+{
+ "session": "ubuntu:GNOME wayland",
+ "foreground": {
+  "seconds": 240,
+  "totalCpuPct": 2.02,
+  "rows": [
+   [
+    "renderer",
+    1
+   ],
+   [
+    "main",
+    0.32
+   ],
+   [
+    "renderer",
+    0.31
+   ],
+   [
+    "utility:network.Network",
+    0.12
+   ],
+   [
+    "renderer",
+    0.12
+   ],
+   [
+    "gpu-process",
+    0.09
+   ],
+   [
+    "renderer",
+    0.02
+   ],
+   [
+    "renderer",
+    0.02
+   ],
+   [
+    "renderer",
+    0.02
+   ]
+  ],
+  "windows": [
+   [
+    "Channels - Electron",
+    false,
+    true
+   ],
+   [
+    "Direct messages - El",
+    false,
+    true
+   ],
+   [
+    "Town Square - Mock -",
+    false,
+    true
+   ]
+  ]
+ },
+ "minimized": {
+  "seconds": 480,
+  "totalCpuPct": 4.46,
+  "rows": [
+   [
+    "renderer",
+    1.75
+   ],
+   [
+    "renderer",
+    1.14
+   ],
+   [
+    "renderer",
+    0.69
+   ],
+   [
+    "main",
+    0.47
+   ],
+   [
+    "utility:network.Network",
+    0.19
+   ],
+   [
+    "renderer",
+    0.08
+   ],
+   [
+    "gpu-process",
+    0.07
+   ],
+   [
+    "renderer",
+    0.04
+   ],
+   [
+    "renderer",
+    0.04
+   ]
+  ],
+  "windows": [
+   [
+    "Channels - Electron",
+    true,
+    false
+   ],
+   [
+    "Direct messages - El",
+    true,
+    false
+   ],
+   [
+    "Town Square - Mock -",
+    false,
+    true
+   ]
+  ]
+ }
+}
