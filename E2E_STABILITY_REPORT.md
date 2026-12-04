@@ -22,7 +22,7 @@ If it is not, the fix has to be made in Chromium/Electron or as a workaround tha
 | | |
 |---|---|
 | Initial commit | `d9da653` |
-| Final product commit | `a26aa99` (last change to application code) |
+| Final product commit | `a26aa99` for the verdict below; `476a433` adds the follow-up at the end |
 | Final harness commit | `97ed163` (the fifth campaign ran on it) |
 | Application | Electron 45.2.1, production bundle (`npm run build-prod`), GPU on |
 | Server | `mm-mock` at `http://10.106.248.197:8065`, reached through a loopback relay (port 18065) |
@@ -202,6 +202,43 @@ going-to-sleep cost is accepted as part of settling (then the check should measu
 is to be reduced, for example by dropping the garbage collection before freezing — which was added
 to keep memory growth under 5% and would have to be re-verified with a full soak.
 
+## Follow-up: helper pages on demand (`476a433`)
+
+Made after the verdict above, at the user's request, to reduce memory. Every window kept two helper
+pages alive, each with a renderer process of its own: the loading screen and the view that shows a
+link's address. They now exist only while needed (the loading screen until 30 s after it has gone,
+the address view until a minute after the last link).
+
+Verified with a full campaign and a second 75-minute soak on this build, plus
+`bench/e2e/helperviews.mjs` (no helper renderer 45 s after the windows open; the address view
+appears for a link and is gone 65 s later). Unit tests: 1786 pass.
+
+| Measure | Before (`a26aa99`) | After, full campaign | After, second soak |
+|---|---|---|---|
+| Cases | 41 pass, 1 fail (K1) | 41 pass, 1 fail (K1) | soak only |
+| Renderer processes, three windows idle | 12 | 6 | 6 |
+| Memory, first idle checkpoint | 803 MiB | 695 MiB | 728 MiB |
+| Memory, last idle checkpoint | 834 MiB | 754 MiB | 746 MiB |
+| Soak memory growth (budget 5%) | 3.9% | **8.5%** | 2.5% |
+| Idle CPU foreground, start / end | 0.64% / 0.66% | 0.49% / 0.52% | 0.54% / 0.49% |
+| Idle CPU minimised (budget 1%) | 1.72% | 1.30% | 1.13% |
+| Soak cycles, failed | 342, 0 | 329, 0 | 377, 0 |
+| Startup median / p95 | 2393 / 2686 ms | 2645 / 3489 ms | — |
+| Switch conversation, median / p95 | 243 / 348 ms | 383 / 596 ms | — |
+
+What this shows and does not show:
+
+- Memory with three windows is about 80–110 MiB lower (10–13%).
+- The growth budget failed in one of the two runs on this build. The two runs end at the same level
+  (754 and 746 MiB) and differ at the first checkpoint (695 and 728 MiB); the difference is in the
+  three Mattermost conversation pages, which this change does not touch. So the growth figure
+  varies between runs by more than the budget allows for, and a single run of it — including the
+  3.9% above — is weaker evidence than it looked.
+- The full campaign on this build ran in the daytime while the machine was in use (load average
+  about 6); the earlier ones ran overnight. Its slower timings are within budget, but whether the
+  change itself costs any latency is not separated from that load.
+- The verdict is unchanged: BLOCKED, for the same two idle-CPU items.
+
 ## Caveats
 
 - **Two compositors.** The initial campaign ran under headless Weston, which cannot restore a
@@ -244,4 +281,5 @@ BENCH_COMPOSITOR=labwc node e2e/packaged.mjs --series 12 --starts 1 --idle 240
 ```
 
 Results: `bench/results/campaign-initial*.json` (initial), `campaign-verify-*.json` (verification
-runs one to four), `campaign-final.json` (final).
+runs; `campaign-verify-a26aa99.json` is the fifth and final one, also kept as `campaign-final.json`),
+`campaign-optA.json` and `campaign-optA-soak2.json` (follow-up).
