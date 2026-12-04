@@ -496,10 +496,15 @@ try {
         }
         assert([...s.topics, ...s.actions].every((x) => x.sources.length > 0 && x.sources.every((src) => known.has(src.postId))), 'an item has no source or an unknown source');
         // The same is true of what is rendered.
-        const dom = await shell(`JSON.stringify({open: document.querySelectorAll('#boosted-actions .boosted-action').length, done: document.querySelectorAll('#boosted-actions-done .boosted-action').length, topics: document.querySelectorAll('#boosted-topics .boosted-topic').length, links: [...document.querySelectorAll('.boosted-item')].every((i) => i.querySelector('.boosted-source')), owner: [...document.querySelectorAll('.boosted-owner')].map((e) => e.innerText), due: [...document.querySelectorAll('.boosted-due')].map((e) => e.innerText), updated: document.getElementById('boosted-last-update').innerText})`);
+        // The same is true of what is rendered: four rubrics, five entries each at most.
+        const dom = await shell(`JSON.stringify({mine: document.querySelectorAll('#boosted-actions .boosted-action').length, waiting: document.querySelectorAll('#boosted-waiting .boosted-action').length, topics: document.querySelectorAll('#boosted-topics .boosted-topic').length, bars: document.querySelectorAll('#boosted-by-topic .boosted-bar').length, count: document.querySelector('.boosted-count').innerText, links: [...document.querySelectorAll('.boosted-item')].every((i) => i.querySelector('.boosted-source')), owner: [...document.querySelectorAll('.boosted-owner')].map((e) => e.innerText), due: [...document.querySelectorAll('.boosted-due')].map((e) => e.innerText), updated: document.getElementById('boosted-last-update').innerText, statusHidden: document.getElementById('boosted-analysis-status').hidden})`);
         const d = JSON.parse(dom);
-        assert(d.open === s.actions.filter((a) => a.status === 'open').length && d.done >= 1 && d.topics === s.topics.length && d.links, 'the page does not show what the service holds: ' + dom);
-        assert(/Last updated: .*\d/.test(d.updated), 'no last-update time: ' + d.updated);
+        const openActions = s.actions.filter((a) => a.status === 'open');
+        const waiting = openActions.filter((a) => a.owner && a.owner !== fx.me);
+        const mine = openActions.filter((a) => !a.owner || a.owner === fx.me);
+        assert(d.mine === Math.min(5, mine.length) && d.waiting === Math.min(5, waiting.length) && d.topics === Math.min(5, s.topics.length) && d.bars <= 5 && Number(d.count) === mine.length && d.links, 'the page does not show what the service holds: ' + dom);
+        assert(mine.every((a) => a.author && a.quote), 'an action of the user has no author or quote');
+        assert(/Last updated · .*\d/.test(d.updated), 'no last-update time: ' + d.updated);
         await cdp.screenshot(SHELL, path.join(shots, 'main-dashboard-filled.png'));
         // The two dashboard sizes are settings of their own.
         await mainSection('settings');
@@ -511,7 +516,7 @@ try {
         await saveSettings({topicCount: 10, actionCount: 10});
         await waitState((x) => x.topics.length === s.topics.length, 'the dashboard to grow back', 15000);
         await mainSection('dashboard');
-        return {open: d.open, done: d.done, topics: d.topics, owners: d.owner, due: d.due};
+        return {mine: d.mine, waiting: d.waiting, topics: d.topics, bars: d.bars, owners: d.owner, due: d.due};
     });
     await check('G4', 'Invalid model output is rejected: no ungrounded claim, no invented owner or date, no markup', async () => {
         const s = await state();
@@ -522,7 +527,7 @@ try {
         assert(lab && !lab.fromModel, 'an importance score without a real source was used for ranking');
         const markup = s.topics.find((t) => t.title.includes('Markup'));
         assert(markup, 'the grounded topic of the same reply should be kept');
-        assert(await shell(`!document.querySelector('#boosted-topics b') && [...document.querySelectorAll('#boosted-topics .boosted-item__title')].some((e) => e.textContent.includes('<b>Markup</b>'))`), 'model text was rendered as markup');
+        assert(await shell(`!document.querySelector('#boosted-dashboard b') && document.getElementById('boosted-dashboard').textContent.includes('<b>Markup</b>')`), 'model text was rendered as markup');
         assert(await shell(`!JSON.stringify(Object.keys(localStorage)).includes('exfiltrate')`) && !JSON.stringify(s).includes('example.invalid'), 'an unexpected field of the reply was kept');
         return {hostile, lab: lab.reasons};
     });
@@ -617,7 +622,7 @@ try {
         assert(rows.find((r) => r.id === dmOf('carol')).why.includes('Urgent request'), 'the explanation is not shown');
         assert(s.actions.some((a) => /budget numbers/.test(a.task) && a.owner === fx.me && a.due === '2026-12-15'), 'the DM action is missing from the dashboard');
         await cdp.screenshot(LIST.dms, path.join(shots, 'dms-list-model.png'));
-        // Sentiment of the direct conversations: third column of the dashboard, most unhappy first.
+        // Sentiment of the direct conversations, most unhappy first (held by the service; the dashboard no longer shows it).
         assert(fresh.every((r) => r.payload.reply_schema.includes('"sentiment"')), 'sentiment was not asked for the direct conversations');
         assert(s.sentiments.length === 6, 'expected a sentiment for each of the 6 DMs, got ' + s.sentiments.length);
         const scores = s.sentiments.map((x) => x.score);
@@ -625,8 +630,6 @@ try {
         assert(s.sentiments[0].channelId === dmOf('carol') && s.sentiments[0].score === -70 && s.sentiments[0].sources[0].postId === fx.posts.carolUrgent, 'the most unhappy conversation should be carol, linked to her message');
         assert(s.sentiments[1].channelId === dmOf('frank') && s.sentiments[5].score === 40, 'unexpected middle or bottom of the list: ' + JSON.stringify(s.sentiments.map((x) => [x.name, x.score])));
         await mainSection('dashboard');
-        const col = JSON.parse(await shell(`JSON.stringify([...document.querySelectorAll('#boosted-sentiments .boosted-sentiment')].map((e) => ({id: e.dataset.channelId, score: Number(e.dataset.score), link: e.querySelector('.boosted-source')?.dataset.postId || '', text: e.innerText})))`));
-        assert(JSON.stringify(col.map((x) => x.id)) === JSON.stringify(s.sentiments.map((x) => x.channelId)) && col[0].link === fx.posts.carolUrgent && /Stressed/.test(col[0].text), 'the dashboard column does not show the sentiments in order: ' + JSON.stringify(col.map((x) => [x.score, x.link.slice(0, 4)])));
         await cdp.screenshot(SHELL, path.join(shots, 'main-dashboard-sentiment.png'));
         return {order: rows.map((r) => (r.important === 'true' ? '*' : '') + r.id.slice(0, 4))};
     });
@@ -794,9 +797,9 @@ try {
         assert(s.topics.length === good.topics.length && s.actions.length === good.actions.length, 'cached dashboard results were dropped');
         assert(s.analysis.lastSuccessAt === good.analysis.lastSuccessAt && s.analysis.lastError, 'last-update time or error missing');
         await mainSection('dashboard');
-        const label = await shell(`JSON.stringify({status: document.getElementById('boosted-analysis-status').innerText, state: document.getElementById('boosted-analysis-status').dataset.state})`);
+        const label = await shell(`JSON.stringify({status: document.getElementById('boosted-analysis-status').innerText + ' ' + document.getElementById('boosted-last-update').innerText, state: document.getElementById('boosted-analysis-status').dataset.state})`);
         const l = JSON.parse(label);
-        assert(l.state === 'error' && /could not be reached/.test(l.status) && /Last updated: .*\d/.test(l.status), 'the dashboard does not label cached results: ' + label);
+        assert(l.state === 'error' && /could not be reached/.test(l.status) && /Last updated · .*\d/.test(l.status), 'the dashboard does not label cached results: ' + label);
         assert(/Model unavailable/.test(await list('channels', `document.getElementById('boosted-list-note').innerText`)), 'the Channels window does not say it ranks without the model');
         // Still usable: open a conversation and a link.
         assert(await click(LIST.dms, `.boosted-entry[data-channel-id="${dmOf('dave')}"] .boosted-entry__open`), 'entry missing');

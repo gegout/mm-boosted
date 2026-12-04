@@ -11,6 +11,7 @@ import Joi from 'joi';
 import {
     buildDashboard,
     buildBatchRequest,
+    cleanText,
     conversationDigest,
     displayName,
     isDirect,
@@ -864,8 +865,27 @@ export class BoostedService extends EventEmitter {
         base.channels = allChannels.filter((e) => !favChannels.has(e.channelId)).slice(0, settings.channelCount);
         const dashboard = buildDashboard(inputs, (postId) => this.posts.get(this.postChannel.get(postId) ?? '')?.get(postId)?.create_at ?? 0, this.me, {topics: settings.topicCount, actions: settings.actionCount});
         base.sentiments = listSentiments(inputs);
-        base.topics = dashboard.topics;
-        base.actions = dashboard.actions;
+        const isDirectChannel = (channelId: string) => {
+            const channel = this.channels.get(channelId);
+            return Boolean(channel && isDirect(channel));
+        };
+        base.topics = dashboard.topics.map((topic) => ({...topic, direct: isDirectChannel(topic.channelId)}));
+        base.actions = dashboard.actions.map((action) => {
+            // The latest source message the service holds stands for the action on the dashboard.
+            const post = action.sources.
+                map((source) => this.posts.get(source.channelId)?.get(source.postId)).
+                filter((p): p is MMPost => Boolean(p)).
+                sort((a, b) => b.create_at - a.create_at)[0];
+            const channelId = post?.channel_id ?? action.sources[0]?.channelId;
+            return {
+                ...action,
+                channelId,
+                direct: channelId ? isDirectChannel(channelId) : false,
+                thread: Boolean(post?.root_id),
+                author: post ? displayName(this.users.get(post.user_id)) : undefined,
+                quote: post ? cleanText(post.message.replace(/\s+/g, ' '), 140) : undefined,
+            };
+        });
         return base;
     };
 

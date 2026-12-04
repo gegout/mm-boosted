@@ -4,8 +4,8 @@
 fails on two measurements:
 
 - **Soak memory growth 6.1%** against a budget of 5% (721 → 765 MiB). Over four soaks on the last
-  two builds the figure was 3.9%, 8.5%, 2.5% and 6.1%, so the budget does not hold reliably. Whether
-  part of it is the test (a page that fills up), but a longer soak shows memory still rising after
+  two builds the figure was 3.9%, 8.5%, 2.5% and 6.1%, so the budget does not hold reliably.
+  Part of it is the test (a page that fills up), but a longer soak shows memory still rising after
   145 minutes, led by the main process; see
   [Soak memory growth](#soak-memory-growth).
 - **Idle CPU while minimised 1.35%** under the headless test compositor. On the real GNOME session

@@ -106,6 +106,7 @@ export type Topic = {
     conversation: string;
     sources: SourceRef[];
     at: number; // time of the latest source message
+    direct?: boolean; // raised in a direct or group conversation
 };
 
 export type ActionItem = {
@@ -117,6 +118,14 @@ export type ActionItem = {
     conversation: string;
     sources: SourceRef[];
     at: number;
+
+    // What the dashboard shows of the message behind the action: where it is, who wrote it and
+    // its first words. Filled by the service from the latest source message it holds.
+    channelId?: string;
+    direct?: boolean;
+    thread?: boolean; // the message is a reply in a thread
+    author?: string;
+    quote?: string;
 };
 
 export type Importance = {
