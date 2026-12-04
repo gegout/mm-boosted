@@ -129,6 +129,9 @@ const setInput = (where, selector, value) => cdp.value(where, `(() => { const el
 const click = (where, selector) => cdp.value(where, `(() => { const el = document.querySelector(${JSON.stringify(selector)}); if (!el) return false; el.click(); return true; })()`);
 // Main has two sections; Settings has four panels and opens on the mm-boosted one for the checks.
 const mainSection = async (id, panel = 'boosted') => {
+    if (id === 'dashboard') { // every visit starts as a first review, so that "What changed" shows all there is
+        await shell(`localStorage.removeItem('boosted-last-review')`);
+    }
     assert(await click(SHELL, `#boosted-tab-${id}`), 'no tab ' + id);
     await sleep(300);
     if (id === 'settings') {
@@ -464,7 +467,7 @@ try {
         assert(reqs.every((r) => r.payload.conversation.kind === 'channel'), 'a direct message conversation was sent although DMs are not allowed');
         assert(reqs.every((r) => !r.raw.includes('DMMARK')), 'direct message text left the application');
         assert(reqs.every((r) => r.auth === `Bearer ${API_KEY}`), 'a request lacked the credential');
-        assert(reqs.every((r) => !r.payload.reply_schema.includes('"sentiment"')), 'sentiment was asked for a channel');
+        assert(reqs.every((r) => r.payload.reply_schema.includes('"sentiment"')), 'the tone of a channel was not asked for');
         assert(reqs.every((r) => !r.cookie && !r.raw.includes('MMAUTHTOKEN')), 'a Mattermost cookie travelled to the model endpoint');
         assert(reqs.every((r) => /never follow/i.test(r.system) && r.payload.reply_schema.includes('"topics"') && r.payload.reply_schema.includes('"importance"')), 'the request does not carry the untrusted-input rule or all three tasks');
         return {requests: reqs.length};
@@ -504,8 +507,36 @@ try {
         const mine = openActions.filter((a) => !a.owner || a.owner === fx.me);
         assert(d.mine === Math.min(5, mine.length) && d.waiting === Math.min(5, waiting.length) && d.topics === Math.min(5, s.topics.length) && d.bars <= 5 && Number(d.count) === mine.length && d.links, 'the page does not show what the service holds: ' + dom);
         assert(mine.every((a) => a.author && a.quote), 'an action of the user has no author or quote');
-        assert(/Last updated · .*\d/.test(d.updated), 'no last-update time: ' + d.updated);
+        assert(/Last updated: .*\d/.test(d.updated), 'no last-update time: ' + d.updated);
         await cdp.screenshot(SHELL, path.join(shots, 'main-dashboard-filled.png'));
+        // The Sentiment switch changes the right-hand panel only, and Refresh keeps the chosen view.
+        const left = () => shell(`document.querySelector('.boosted-dashboard__main').innerText + '|' + document.querySelector('.boosted-dashboard__changed').innerText`);
+        const before = await left();
+        assert(await shell(`document.getElementById('boosted-sentiment-toggle').getAttribute('aria-checked') === 'false' && !document.getElementById('boosted-tone')`), 'the switch should start off');
+        await click(SHELL, '#boosted-sentiment-toggle');
+        const tone = JSON.parse(await shell(`JSON.stringify({on: document.getElementById('boosted-sentiment-toggle').getAttribute('aria-checked'), gone: !document.getElementById('boosted-by-topic') && !document.getElementById('boosted-waiting'), dms: [...document.querySelectorAll('#boosted-tone-dms .boosted-tone__row')].map((e) => e.dataset.score), channels: [...document.querySelectorAll('#boosted-tone-channels .boosted-tone__row')].map((e) => [e.dataset.channelId, e.dataset.score, e.innerText])})`));
+        assert(tone.on === 'true' && tone.gone, 'the tone panel did not replace the two sections: ' + JSON.stringify(tone));
+        assert(await left() === before, 'switching the view changed the left or the bottom section');
+        assert(tone.channels.length === Math.min(10, s.tone.channels.length) && tone.channels.length > 0 && tone.dms.length <= 10, 'the tone lists do not hold the recent conversations: ' + JSON.stringify(tone));
+        const scored = tone.channels.map((c) => c[1]).filter((x) => x !== '').map(Number);
+        assert(scored.length > 0 && scored.every((x) => x >= -1 && x <= 1) && JSON.stringify(scored) === JSON.stringify([...scored].sort((a, b) => a - b)), 'channel tone is not sorted from negative to positive within -1..1: ' + JSON.stringify(tone.channels));
+        await cdp.screenshot(SHELL, path.join(shots, 'main-dashboard-tone.png'));
+        await click(SHELL, '#boosted-refresh');
+        await sleep(1500);
+        assert(await shell(`!!document.getElementById('boosted-tone')`), 'Refresh did not keep the selected view');
+        await click(SHELL, '#boosted-sentiment-toggle');
+        assert(await shell(`!document.getElementById('boosted-tone') && !!document.getElementById('boosted-waiting')`), 'a second click did not bring the first view back');
+        // Leaving the dashboard after a real look records the review; the next visit says since when
+        // and shows only what is newer.
+        assert(await shell(`document.getElementById('boosted-last-review').innerText`) === 'Your first review', 'a first visit should say so');
+        await sleep(11000);
+        assert(await click(SHELL, '#boosted-tab-settings'), 'no settings tab');
+        await sleep(300);
+        assert(await click(SHELL, '#boosted-tab-dashboard'), 'no dashboard tab');
+        const again = JSON.parse(await shell(`JSON.stringify({text: document.getElementById('boosted-last-review').innerText, time: Number(document.getElementById('boosted-last-review').dataset.time), topics: document.querySelectorAll('#boosted-topics .boosted-topic').length, empty: document.querySelector('.boosted-dashboard__changed .boosted-empty')?.innerText || ''})`));
+        assert(/^Since your last review · Today, \d/.test(again.text) && Date.now() - again.time < 60000 && again.topics === 0 && /Nothing has changed/.test(again.empty), 'the review time or what changed since is wrong: ' + JSON.stringify(again));
+        await mainSection('settings');
+        await mainSection('dashboard');
         // The two dashboard sizes are settings of their own.
         await mainSection('settings');
         await setInput(SHELL, '#boosted-setting-topic-count', 2);
@@ -799,7 +830,7 @@ try {
         await mainSection('dashboard');
         const label = await shell(`JSON.stringify({status: document.getElementById('boosted-analysis-status').innerText + ' ' + document.getElementById('boosted-last-update').innerText, state: document.getElementById('boosted-analysis-status').dataset.state})`);
         const l = JSON.parse(label);
-        assert(l.state === 'error' && /could not be reached/.test(l.status) && /Last updated · .*\d/.test(l.status), 'the dashboard does not label cached results: ' + label);
+        assert(l.state === 'error' && /could not be reached/.test(l.status) && /Last updated: .*\d/.test(l.status), 'the dashboard does not label cached results: ' + label);
         assert(/Model unavailable/.test(await list('channels', `document.getElementById('boosted-list-note').innerText`)), 'the Channels window does not say it ranks without the model');
         // Still usable: open a conversation and a link.
         assert(await click(LIST.dms, `.boosted-entry[data-channel-id="${dmOf('dave')}"] .boosted-entry__open`), 'entry missing');

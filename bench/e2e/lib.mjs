@@ -338,6 +338,9 @@ export class Session {
     }
 
     async mainSection(id, panel = 'boosted') {
+        if (id === 'dashboard') { // every visit starts as a first review
+            await this.shell(`localStorage.removeItem('boosted-last-review')`);
+        }
         assert(await this.click(SHELL, `#boosted-tab-${id}`), 'no tab ' + id);
         await sleep(300);
         if (id === 'settings') {

@@ -3,7 +3,7 @@
 
 import React, {useCallback, useEffect, useLayoutEffect, useRef, useState} from 'react';
 
-import type {ActionItem, BoostedState, Presence, SourceRef, UserStatus} from 'common/boosted/types';
+import type {BoostedState, Presence, SourceRef, ToneEntry, UserStatus} from 'common/boosted/types';
 
 import {clock, timeAgo, unwrap, useBoostedState} from './api';
 import BoostedSettingsPanel from './BoostedSettingsPanel';
@@ -13,84 +13,76 @@ import './boosted.scss';
 type Section = 'dashboard' | 'settings';
 
 const MAX_ITEMS = 5; // every rubric of the dashboard shows five entries at most
+const REVIEW_KEY = 'boosted-last-review';
+const SENTIMENT_KEY = 'boosted-dashboard-sentiment';
+const REVIEW_AFTER_MS = 10 * 1000; // a look shorter than this is not a review
 
-function openSource(source: SourceRef | undefined) {
-    if (source) {
-        window.desktop.boosted.openLink({postId: source.postId});
+const openPost = (postId: string) => window.desktop.boosted.openLink({postId});
+const openConversation = (channelId: string) => window.desktop.boosted.openLink({channelId});
+const where = (name: string, direct?: boolean) => (direct ? name : `#${name}`);
+const lowerFirst = (text: string) => ((/^[A-Z][a-z]/).test(text) ? text[0].toLowerCase() + text.slice(1) : text);
+const Out = () => <span aria-hidden='true'>{' ↗'}</span>;
+
+/** The link to the message behind an entry. */
+function SourceLink({source, children, className = ''}: {source: SourceRef | undefined; children: React.ReactNode; className?: string}) {
+    if (!source) {
+        return null;
     }
-}
-
-/** A link to the message behind an entry, and smaller ones to the other messages. */
-function SourceLinks({sources, label}: {sources: SourceRef[]; label: string}) {
     return (
-        <span className='boosted-sources'>
-            {sources.slice(1, 4).map((source, index) => (
-                <button
-                    key={source.postId}
-                    className='boosted-go boosted-go--more boosted-source'
-                    data-post-id={source.postId}
-                    title='Another message about this'
-                    onClick={() => openSource(source)}
-                >
-                    {`+${index + 1}`}
-                </button>
-            ))}
-            {sources[0] && (
-                <button
-                    className='boosted-go boosted-source'
-                    data-post-id={sources[0].postId}
-                    onClick={() => openSource(sources[0])}
-                >
-                    {label}
-                    <span aria-hidden='true'>{' →'}</span>
-                </button>
-            )}
-        </span>
+        <button
+            className={`boosted-go boosted-source ${className}`}
+            data-post-id={source.postId}
+            onClick={() => openPost(source.postId)}
+        >
+            {children}
+        </button>
     );
 }
 
-const where = (name: string, direct?: boolean) => (direct ? name : `#${name}`);
-
-function ActionIcon({action}: {action: ActionItem}) {
-    let shape: React.ReactNode;
-    if (action.due) {
-        shape = (
-            <>
-                <rect
-                    x='4'
-                    y='6'
-                    width='24'
-                    height='21'
-                    rx='2'
-                />
-                <path d='M4 12h24M10 3v6M22 3v6'/>
-            </>
-        );
-    } else if (action.direct) {
-        shape = <path d='M5 6h22v16H14l-6 5v-5H5z'/>;
-    } else {
-        shape = (
-            <>
-                <circle
-                    cx='11'
-                    cy='11'
-                    r='4.5'
-                />
-                <circle
-                    cx='22'
-                    cy='12'
-                    r='3.5'
-                />
-                <path d='M3 27c0-5 3.5-8 8-8s8 3 8 8M21 19.5c4 0 7 2.5 7 7.5'/>
-            </>
-        );
+function ConversationLink({channelId, children}: {channelId: string | undefined; children: React.ReactNode}) {
+    if (!channelId) {
+        return <span>{children}</span>;
     }
     return (
+        <button
+            className='boosted-go boosted-conversation'
+            data-channel-id={channelId}
+            onClick={() => openConversation(channelId)}
+        >
+            {children}
+            <Out/>
+        </button>
+    );
+}
+
+type IconKind = 'calendar' | 'code' | 'people' | 'support' | 'check' | 'message';
+const ICON_WORDS: Array<[IconKind, RegExp]> = [
+    ['check', /\b(test|tests|testing|qa|sign.?off|verify|checklist|results?)\b/i],
+    ['support', /\b(support|customer|help|on.?call|incident|coverage|rota|roster)\b/i],
+    ['code', /\b(code|migration|migrate|deploy|rollback|merge|pull request|pr|bug|build|api|patch)\b/i],
+    ['calendar', /\b(release|schedule|date|deadline|window|meeting|friday|monday|tuesday|wednesday|thursday|plan|planning)\b/i],
+];
+
+/** A small drawing for an entry, chosen from its words: it helps the eye, it carries no fact. */
+function iconFor(text: string, fallback: IconKind): IconKind {
+    return ICON_WORDS.find(([, words]) => words.test(text))?.[0] ?? fallback;
+}
+
+function Icon({kind, size = 44}: {kind: IconKind; size?: number}) {
+    const shapes: Record<IconKind, React.ReactNode> = {
+        calendar: <path d='M6 6h20a2 2 0 0 1 2 2v17a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM4 12h24M10 3v6M22 3v6'/>,
+        code: <path d='M6 7h20v14H6zM2 25h28M14 11l-3 3 3 3M18 11l3 3-3 3'/>,
+        people: <path d='M11 15.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM22 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zM3 27c0-5 3.5-8 8-8s8 3 8 8M21 19.5c4 0 7 2.5 7 7.5'/>,
+        support: <path d='M7 17v-3a9 9 0 0 1 18 0v3M7 15H5.5A1.5 1.5 0 0 0 4 16.5v4A1.5 1.5 0 0 0 5.5 22H7zM25 15h1.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5H25zM25 22c0 3-3 5-7 5M18 27h-3'/>,
+        check: <path d='M8 6h16a2 2 0 0 1 2 2v18a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM12 6V4h8v2M11 18l3.5 3.5L21 14'/>,
+        message: <path d='M5 6h22v16H14l-6 5v-5H5z'/>,
+    };
+    return (
         <svg
-            className='boosted-request__icon'
+            className='boosted-icon'
             viewBox='0 0 32 32'
-            width='44'
-            height='44'
+            width={size}
+            height={size}
             fill='none'
             stroke='currentColor'
             strokeWidth='1.6'
@@ -98,17 +90,120 @@ function ActionIcon({action}: {action: ActionItem}) {
             strokeLinejoin='round'
             aria-hidden='true'
         >
-            {shape}
+            {shapes[kind]}
         </svg>
+    );
+}
+
+function stored(key: string): string | null {
+    try {
+        return window.localStorage.getItem(key);
+    } catch {
+        return null;
+    }
+}
+
+function store(key: string, value: string) {
+    try {
+        window.localStorage.setItem(key, value);
+    } catch {
+        // without storage the choice lasts as long as the page
+    }
+}
+
+/**
+ * When the dashboard was last reviewed: the last time it was left after having been on screen
+ * for a moment. The value is fixed while the dashboard is shown, so that what changed since
+ * stays in place while it is being read.
+ */
+function useLastReview(): number | null {
+    const [review] = useState(() => Number(stored(REVIEW_KEY)) || null);
+    useEffect(() => {
+        let shownAt = document.visibilityState === 'visible' ? Date.now() : 0;
+        const leave = () => {
+            if (shownAt && Date.now() - shownAt >= REVIEW_AFTER_MS) {
+                store(REVIEW_KEY, String(Date.now()));
+            }
+            shownAt = 0;
+        };
+        const changed = () => {
+            if (document.visibilityState === 'visible') {
+                shownAt = Date.now();
+            } else {
+                leave();
+            }
+        };
+        document.addEventListener('visibilitychange', changed);
+        window.addEventListener('pagehide', leave);
+        return () => {
+            document.removeEventListener('visibilitychange', changed);
+            window.removeEventListener('pagehide', leave);
+            leave();
+        };
+    }, []);
+    return review;
+}
+
+function reviewTime(time: number): string {
+    const date = new Date(time);
+    const clockTime = date.toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'});
+    const today = new Date();
+    const yesterday = new Date(today.getTime() - (24 * 60 * 60 * 1000));
+    if (date.toDateString() === today.toDateString()) {
+        return `Today, ${clockTime}`;
+    }
+    if (date.toDateString() === yesterday.toDateString()) {
+        return `Yesterday, ${clockTime}`;
+    }
+    return `${date.toLocaleDateString(undefined, {day: 'numeric', month: 'short'})}, ${clockTime}`;
+}
+
+function toneScore(score: number | null): string {
+    if (score === null) {
+        return '–';
+    }
+    if (score === 0) {
+        return '0.0';
+    }
+    return `${score > 0 ? '+' : '−'}${Math.abs(score).toFixed(1)}`;
+}
+
+function ToneList({id, title, entries, direct}: {id: string; title: string; entries: ToneEntry[]; direct: boolean}) {
+    return (
+        <div className='boosted-tone__list'>
+            <h3>{title}</h3>
+            {entries.length === 0 && <p className='boosted-empty'>{'No recent conversation.'}</p>}
+            <ul id={id}>
+                {entries.map((entry) => (
+                    <li
+                        key={entry.channelId}
+                        className='boosted-tone__row'
+                        data-channel-id={entry.channelId}
+                        data-score={entry.score ?? ''}
+                        title={entry.score === null ? 'Not read by a model yet' : [entry.label, entry.reason].filter(Boolean).join(' — ')}
+                    >
+                        <ConversationLink channelId={entry.channelId}>{where(entry.name, direct)}</ConversationLink>
+                        <span className='boosted-tone__score'>{toneScore(entry.score)}</span>
+                    </li>
+                ))}
+            </ul>
+        </div>
     );
 }
 
 function Dashboard({state}: {state: BoostedState}) {
     const {analysis} = state;
     const me = state.me?.username;
+    const review = useLastReview();
+    const [sentiment, setSentiment] = useState(() => stored(SENTIMENT_KEY) === '1');
+    const toggleSentiment = () => {
+        store(SENTIMENT_KEY, sentiment ? '0' : '1');
+        setSentiment(!sentiment);
+    };
     const openActions = state.actions.filter((a) => a.status === 'open');
     const waiting = openActions.filter((a) => a.owner && a.owner !== me);
     const mine = openActions.filter((a) => !a.owner || a.owner === me);
+    const changed = state.topics.filter((t) => !review || t.at > review);
 
     // Open requests by topic: the open requests in the conversations a topic was raised in.
     const byTopic = state.topics.map((topic) => {
@@ -129,6 +224,7 @@ function Dashboard({state}: {state: BoostedState}) {
     } else if (analysis.state === 'error') {
         status = `The model could not be reached (${analysis.lastError}). Showing the last results.`;
     }
+    const updated = `Last updated: ${analysis.lastSuccessAt ? `${clock(analysis.lastSuccessAt)} (${timeAgo(analysis.lastSuccessAt)})` : 'never'}`;
     return (
         <div
             className='boosted-section boosted-dashboard'
@@ -137,22 +233,43 @@ function Dashboard({state}: {state: BoostedState}) {
             <div className='boosted-dashboard__head'>
                 <div>
                     <h1>{'Attention dashboard'}</h1>
-                    <p
-                        className='boosted-dashboard__since'
-                        id='boosted-last-update'
-                        title={`Last updated: ${clock(analysis.lastSuccessAt)}`}
-                    >
-                        {`Last updated · ${analysis.lastSuccessAt ? `${clock(analysis.lastSuccessAt)} (${timeAgo(analysis.lastSuccessAt)})` : 'never'}`}
+                    <p className='boosted-dashboard__since'>
+                        <span
+                            id='boosted-last-review'
+                            data-time={review ?? ''}
+                        >
+                            {review ? `Since your last review · ${reviewTime(review)}` : 'Your first review'}
+                        </span>
+                        <span
+                            className='boosted-dashboard__updated'
+                            id='boosted-last-update'
+                        >
+                            {updated}
+                        </span>
                     </p>
                 </div>
-                <button
-                    id='boosted-refresh'
-                    className='boosted-button boosted-button--large'
-                    onClick={() => window.desktop.boosted.refresh()}
-                >
-                    <span aria-hidden='true'>{'↻ '}</span>
-                    {'Refresh'}
-                </button>
+                <div className='boosted-dashboard__controls'>
+                    <button
+                        id='boosted-sentiment-toggle'
+                        className={`boosted-switch${sentiment ? ' boosted-switch--on' : ''}`}
+                        role='switch'
+                        aria-checked={sentiment}
+                        onClick={toggleSentiment}
+                    >
+                        <span className='boosted-switch__track'>
+                            <span className='boosted-switch__knob'/>
+                        </span>
+                        {'Sentiment'}
+                    </button>
+                    <button
+                        id='boosted-refresh'
+                        className='boosted-button boosted-button--large'
+                        onClick={() => window.desktop.boosted.refresh()}
+                    >
+                        <span aria-hidden='true'>{'↻ '}</span>
+                        {'Refresh'}
+                    </button>
+                </div>
             </div>
             <div
                 className={`boosted-status boosted-status--${analysis.blocked ? 'error' : analysis.state}`}
@@ -167,7 +284,7 @@ function Dashboard({state}: {state: BoostedState}) {
                 <section className='boosted-dashboard__main'>
                     <h2>
                         {'Needs my reply'}
-                        <span className='boosted-count'>{mine.length}</span>
+                        <span className='boosted-count'>{Math.min(mine.length, MAX_ITEMS)}</span>
                     </h2>
                     {mine.length === 0 && <p className='boosted-empty'>{'Nothing is waiting for your reply.'}</p>}
                     <ul id='boosted-actions'>
@@ -177,98 +294,135 @@ function Dashboard({state}: {state: BoostedState}) {
                                 className={`boosted-item boosted-action boosted-request${index === 0 ? ' boosted-request--first' : ''}`}
                                 data-action-id={action.id}
                             >
-                                <ActionIcon action={action}/>
+                                <Icon kind={action.due ? 'calendar' : iconFor(`${action.task} ${action.conversation}`, action.direct ? 'message' : 'people')}/>
                                 <div className='boosted-request__text'>
                                     <div className='boosted-item__title'>{action.task}</div>
                                     {action.quote && <div className='boosted-request__quote'>{`“${action.quote}”`}</div>}
                                     <div className='boosted-item__meta'>
-                                        {[
-                                            action.author,
-                                            action.direct ? 'Direct message' : where(action.conversation),
-                                            action.at ? timeAgo(action.at) : null,
-                                        ].filter(Boolean).join(' · ')}
+                                        {action.author && <span>{`${action.author} · `}</span>}
+                                        <ConversationLink channelId={action.channelId}>{action.direct ? 'DM' : where(action.conversation)}</ConversationLink>
+                                        {action.at > 0 && <span>{` · ${timeAgo(action.at)}`}</span>}
                                         {action.due && <span className='boosted-due'>{` · Due: ${action.due}`}</span>}
                                     </div>
                                 </div>
-                                <SourceLinks
-                                    sources={action.sources}
-                                    label={action.thread ? 'Open thread' : 'Open message'}
-                                />
+                                <SourceLink
+                                    source={action.sources[0]}
+                                    className='boosted-go--open'
+                                >
+                                    {action.thread ? 'Open thread' : 'Open message'}
+                                    <span aria-hidden='true'>{' →'}</span>
+                                </SourceLink>
                             </li>
                         ))}
                     </ul>
                 </section>
-                <aside className='boosted-dashboard__side'>
-                    <section>
-                        <h2>{'Open requests by topic'}</h2>
-                        {byTopic.length === 0 && <p className='boosted-empty'>{'No open request.'}</p>}
-                        <ul
-                            id='boosted-by-topic'
-                            className='boosted-bars'
-                        >
-                            {byTopic.map(({topic, count}, index) => (
-                                <li
-                                    key={topic.id}
-                                    className='boosted-bar'
-                                    data-topic-id={topic.id}
-                                >
-                                    <span className='boosted-bar__name'>{topic.title}</span>
-                                    <span className='boosted-bar__track'>
-                                        <span
-                                            className={`boosted-bar__fill${index === 0 ? ' boosted-bar__fill--top' : ''}`}
-                                            style={{width: `${Math.round((count / most) * 100)}%`}}
-                                        />
-                                    </span>
-                                    <span className='boosted-bar__count'>{count}</span>
-                                </li>
-                            ))}
-                        </ul>
-                        {byTopic.length > 0 && <small>{'Includes requests waiting on others.'}</small>}
-                    </section>
-                    <section className='boosted-dashboard__waiting'>
-                        <h2>{'Waiting on others'}</h2>
-                        {waiting.length === 0 && <p className='boosted-empty'>{'Nothing is waiting on somebody else.'}</p>}
-                        <ul id='boosted-waiting'>
-                            {waiting.slice(0, MAX_ITEMS).map((action) => (
-                                <li
-                                    key={action.id}
-                                    className='boosted-item boosted-action boosted-waiting'
-                                    data-action-id={action.id}
-                                >
-                                    <div className='boosted-waiting__task'>
-                                        <span className='boosted-owner'>{`@${action.owner}`}</span>
-                                        {`: ${action.task}`}
-                                        {action.due && <span className='boosted-due'>{` · Due: ${action.due}`}</span>}
-                                    </div>
-                                    <SourceLinks
-                                        sources={action.sources}
-                                        label={where(action.conversation, action.direct)}
-                                    />
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-                </aside>
+                {sentiment ? (
+                    <aside
+                        className='boosted-dashboard__side boosted-tone'
+                        id='boosted-tone'
+                    >
+                        <h2>{'Conversation tone'}</h2>
+                        <p className='boosted-tone__note'>{'10 most recent conversations per list'}</p>
+                        <div className='boosted-tone__lists'>
+                            <ToneList
+                                id='boosted-tone-dms'
+                                title='Direct messages'
+                                entries={state.tone.dms}
+                                direct={true}
+                            />
+                            <ToneList
+                                id='boosted-tone-channels'
+                                title='Channels'
+                                entries={state.tone.channels}
+                                direct={false}
+                            />
+                        </div>
+                        <p className='boosted-tone__legend'>{'−1 negative · 0 neutral · +1 positive'}</p>
+                    </aside>
+                ) : (
+                    <aside className='boosted-dashboard__side'>
+                        <section>
+                            <h2>{'Open requests by topic'}</h2>
+                            {byTopic.length === 0 && <p className='boosted-empty'>{'No open request.'}</p>}
+                            <ul
+                                id='boosted-by-topic'
+                                className='boosted-bars'
+                            >
+                                {byTopic.map(({topic, count}, index) => (
+                                    <li
+                                        key={topic.id}
+                                        className='boosted-bar'
+                                        data-topic-id={topic.id}
+                                    >
+                                        <span className='boosted-bar__name'>
+                                            <span title={topic.title}>{topic.title}</span>
+                                            <ConversationLink channelId={topic.channelId}>{where(topic.conversation, topic.direct)}</ConversationLink>
+                                        </span>
+                                        <span className='boosted-bar__track'>
+                                            <span
+                                                className={`boosted-bar__fill${index === 0 ? ' boosted-bar__fill--top' : ''}`}
+                                                style={{width: `${Math.round((count / most) * 100)}%`}}
+                                            />
+                                        </span>
+                                        <span className='boosted-bar__count'>{count}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                        <section className='boosted-dashboard__waiting'>
+                            <h2>{'Waiting on others'}</h2>
+                            {waiting.length === 0 && <p className='boosted-empty'>{'Nothing is waiting on somebody else.'}</p>}
+                            <ul id='boosted-waiting'>
+                                {waiting.slice(0, MAX_ITEMS).map((action) => (
+                                    <li
+                                        key={action.id}
+                                        className='boosted-item boosted-action boosted-waiting'
+                                        data-action-id={action.id}
+                                    >
+                                        <div className='boosted-waiting__task'>
+                                            <span
+                                                className='boosted-owner'
+                                                title={`@${action.owner}`}
+                                            >
+                                                {action.ownerName || `@${action.owner}`}
+                                            </span>
+                                            {` to ${lowerFirst(action.task)}`}
+                                            {action.due && <span className='boosted-due'>{` · Due: ${action.due}`}</span>}
+                                        </div>
+                                        <SourceLink source={action.sources[0]}>
+                                            {where(action.conversation, action.direct)}
+                                            <Out/>
+                                        </SourceLink>
+                                    </li>
+                                ))}
+                            </ul>
+                        </section>
+                    </aside>
+                )}
             </div>
             <section className='boosted-dashboard__changed'>
                 <h2>{'What changed'}</h2>
-                {state.topics.length === 0 && <p className='boosted-empty'>{'No topics yet.'}</p>}
+                {changed.length === 0 && <p className='boosted-empty'>{state.topics.length ? 'Nothing has changed since your last review.' : 'No topics yet.'}</p>}
                 <ul
                     id='boosted-topics'
                     className='boosted-changes'
                 >
-                    {state.topics.slice(0, MAX_ITEMS).map((topic) => (
+                    {changed.slice(0, MAX_ITEMS).map((topic) => (
                         <li
                             key={topic.id}
                             className='boosted-item boosted-topic'
                             data-topic-id={topic.id}
                         >
-                            <div className='boosted-item__title'>{topic.title}</div>
-                            {topic.summary && <div className='boosted-item__text'>{topic.summary}</div>}
-                            <SourceLinks
-                                sources={topic.sources}
-                                label={where(topic.conversation, topic.direct)}
+                            <Icon
+                                kind={iconFor(`${topic.title} ${topic.conversation}`, topic.direct ? 'message' : 'people')}
+                                size={30}
                             />
+                            <span className='boosted-item__title'>{topic.title}</span>
+                            <span className='boosted-item__text'>{topic.summary}</span>
+                            <SourceLink source={topic.sources[0]}>
+                                {where(topic.conversation, topic.direct)}
+                                <Out/>
+                            </SourceLink>
                         </li>
                     ))}
                 </ul>

@@ -20,6 +20,7 @@ import type {
     MMUser,
     Prompts,
     SentimentEntry,
+    ToneEntry,
     SourceRef,
     Topic,
 } from './types';
@@ -730,6 +731,26 @@ export function listSentiments(inputs: ConversationInput[], limit = 20): Sentime
     return entries.slice(0, limit);
 }
 
+export const TONE_LIST_SIZE = 10;
+
+/**
+ * The dashboard's "Conversation tone": the most recently active direct conversations and the
+ * most recently active channels, each list sorted from the most negative to the most positive.
+ * A conversation no model has read keeps its place among the recent ones and sorts last.
+ */
+export function listTone(inputs: ConversationInput[], size = TONE_LIST_SIZE): {dms: ToneEntry[]; channels: ToneEntry[]} {
+    const pick = (direct: boolean) => inputs.
+        filter((i) => isDirect(i.channel) === direct && !i.channel.delete_at && i.channel.last_post_at > 0).
+        sort((a, b) => (b.channel.last_post_at - a.channel.last_post_at) || a.channel.id.localeCompare(b.channel.id)).
+        slice(0, size).
+        map((i): ToneEntry => {
+            const sentiment = i.analysis?.sentiment;
+            return {channelId: i.channel.id, name: i.name, score: sentiment ? Math.round(sentiment.score / 10) / 10 : null, label: sentiment?.label ?? '', reason: sentiment?.reason ?? ''};
+        }).
+        sort((a, b) => ((a.score ?? 2) - (b.score ?? 2)) || a.name.localeCompare(b.name) || a.channelId.localeCompare(b.channelId));
+    return {dms: pick(true), channels: pick(false)};
+}
+
 /** Which tasks an endpoint may run on a conversation, given what the user allowed it to see. */
 export function tasksByEndpoint(settings: BoostedSettings, conversationType: string): Map<string, AnalysisTask[]> {
     const out = new Map<string, AnalysisTask[]>();
@@ -744,9 +765,6 @@ export function tasksByEndpoint(settings: BoostedSettings, conversationType: str
         }
         if (direct ? !endpoint.allowDMs : !endpoint.allowChannels) {
             continue;
-        }
-        if (task === 'sentiment' && !direct) {
-            continue; // sentiment is read for direct conversations only
         }
         out.set(endpoint.id, [...(out.get(endpoint.id) ?? []), task]);
     }

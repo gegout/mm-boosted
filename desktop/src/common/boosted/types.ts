@@ -41,7 +41,7 @@ export const DEFAULT_PROMPTS: Prompts = {
     general: 'You analyse one chat conversation on behalf of one user.',
     topics: 'The main subjects discussed, at most 5.',
     actions: 'Things someone has to do. Report the same action once, even when several messages mention it, and list all the refs. Mark an action "done" only when a message says it was completed.',
-    sentiment: 'Direct conversations only. The mood of the other person towards the user in their recent messages: -100 very unhappy, 0 neutral, 100 very happy. Give a label of one to three words and the reason.',
+    sentiment: 'The tone of the recent messages: -100 very negative, 0 neutral, 100 very positive. In a direct conversation, the mood of the other person towards the user; in a channel, the tone of the discussion. Give a label of one to three words and the reason.',
     importance: 'How much this conversation needs the user\'s attention now. Direct mentions of the user, explicit requests to the user, deadlines and threads the user takes part in weigh most.',
 };
 
@@ -124,6 +124,7 @@ export type ActionItem = {
     channelId?: string;
     direct?: boolean;
     thread?: boolean; // the message is a reply in a thread
+    ownerName?: string; // the owner as people are named elsewhere
     author?: string;
     quote?: string;
 };
@@ -141,8 +142,12 @@ export type Sentiment = {
     sources: SourceRef[];
 };
 
-// One direct conversation on the dashboard's sentiment column.
+// One direct conversation with the mood the model read in it.
 export type SentimentEntry = Sentiment & {channelId: string; name: string};
+
+// One row of the dashboard's "Conversation tone": a recently active conversation and its
+// score from -1 (negative) to 1 (positive), or null when no model has read it.
+export type ToneEntry = {channelId: string; name: string; score: number | null; label: string; reason: string};
 
 export type ConversationAnalysis = {
     topics: Array<Omit<Topic, 'id' | 'conversation' | 'channelId' | 'at'>>;
@@ -192,6 +197,7 @@ export type BoostedState = {
     topics: Topic[];
     actions: ActionItem[];
     sentiments: SentimentEntry[]; // most unhappy first
+    tone: {dms: ToneEntry[]; channels: ToneEntry[]}; // the most recently active of each kind, most negative first
     analysis: AnalysisStatus;
     selected: {dms: string | null; channels: string | null};
     syncedAt: number | null;

@@ -12,7 +12,7 @@ const TASK_LABELS: Record<AnalysisTask, string> = {
     topics: 'Topic extraction',
     actions: 'Action extraction',
     importance: 'Importance scoring',
-    sentiment: 'Sentiment of direct messages',
+    sentiment: 'Conversation tone (sentiment)',
 };
 
 const PROMPT_LABELS: Record<keyof Prompts, string> = {

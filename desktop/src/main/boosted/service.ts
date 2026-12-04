@@ -17,6 +17,7 @@ import {
     isDirect,
     listDirectMessages,
     listSentiments,
+    listTone,
     parseBatchReply,
     MAX_BATCH_MESSAGES,
     MAX_MESSAGES_PER_REQUEST,
@@ -816,6 +817,7 @@ export class BoostedService extends EventEmitter {
             topics: [],
             actions: [],
             sentiments: [],
+            tone: {dms: [], channels: []},
             analysis: {
                 enabled: settings.analysisEnabled,
                 state: 'off',
@@ -865,6 +867,8 @@ export class BoostedService extends EventEmitter {
         base.channels = allChannels.filter((e) => !favChannels.has(e.channelId)).slice(0, settings.channelCount);
         const dashboard = buildDashboard(inputs, (postId) => this.posts.get(this.postChannel.get(postId) ?? '')?.get(postId)?.create_at ?? 0, this.me, {topics: settings.topicCount, actions: settings.actionCount});
         base.sentiments = listSentiments(inputs);
+        base.tone = listTone(inputs);
+        const byUsername = new Map([...this.users.values()].map((u) => [u.username, u]));
         const isDirectChannel = (channelId: string) => {
             const channel = this.channels.get(channelId);
             return Boolean(channel && isDirect(channel));
@@ -882,6 +886,7 @@ export class BoostedService extends EventEmitter {
                 channelId,
                 direct: channelId ? isDirectChannel(channelId) : false,
                 thread: Boolean(post?.root_id),
+                ownerName: action.owner ? displayName(byUsername.get(action.owner) ?? ({username: action.owner} as MMUser)) : undefined,
                 author: post ? displayName(this.users.get(post.user_id)) : undefined,
                 quote: post ? cleanText(post.message.replace(/\s+/g, ' '), 140) : undefined,
             };

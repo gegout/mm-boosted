@@ -11,6 +11,7 @@ import {
     groupTopics,
     listDirectMessages,
     listSentiments,
+    listTone,
     parseBatchReply,
     parseModelReply,
     promptVersion,
@@ -55,10 +56,10 @@ describe('common/boosted/analysis', () => {
             tasks: {topics: 'a', actions: 'a', importance: 'b'},
         });
         it('groups tasks per endpoint for a channel', () => {
-            expect([...tasksByEndpoint(settings, 'O')]).toEqual([['a', ['topics', 'actions']], ['b', ['importance']]]);
+            expect([...tasksByEndpoint(settings, 'O')]).toEqual([['a', ['topics', 'actions']], ['b', ['importance', 'sentiment']]]);
         });
         it('never sends a direct message to an endpoint that is not allowed to see it', () => {
-            // Sentiment, new in these settings, follows the importance model and applies to direct conversations only.
+            // Sentiment, new in these settings, follows the importance model.
             expect([...tasksByEndpoint(settings, 'D')]).toEqual([['b', ['importance', 'sentiment']]]);
             expect([...tasksByEndpoint(settings, 'G')]).toEqual([['b', ['importance', 'sentiment']]]);
         });
@@ -231,6 +232,12 @@ describe('common/boosted/analysis', () => {
             expect(() => parseModelReply('{"sentiment":{"score":500,"refs":["m1"]}}', request, ['sentiment'], 'd1')).toThrow();
             const mood = (id, score, type = 'D') => input(channel(id, {type}), [], undefined, {topics: [], actions: [], importance: null, sentiment: {score, label: '', reason: '', sources: [{postId: 'p', channelId: id}]}});
             expect(listSentiments([mood('happy', 70), mood('angry', -90), mood('flat', 0), mood('pub', -100, 'O')]).map((e) => e.channelId)).toEqual(['angry', 'flat', 'happy']);
+        });
+        it('lists the tone of the most recent conversations of each kind, most negative first', () => {
+            const convo = (id, type, lastPostAt, score) => input(channel(id, {type, last_post_at: lastPostAt}), [], undefined, score === undefined ? undefined : {topics: [], actions: [], importance: null, sentiment: {score, label: 'l', reason: 'r', sources: [{postId: 'p', channelId: id}]}});
+            const tone = listTone([convo('d1', 'D', 5, 40), convo('d2', 'D', 4, -76), convo('d3', 'D', 3), convo('old', 'D', 1, -100), convo('c1', 'O', 9, 40), convo('c2', 'P', 8, -30), convo('quiet', 'O', 0, -90)], 3);
+            expect(tone.dms.map((e) => [e.channelId, e.score])).toEqual([['d2', -0.8], ['d1', 0.4], ['d3', null]]);
+            expect(tone.channels.map((e) => [e.channelId, e.score])).toEqual([['c2', -0.3], ['c1', 0.4]]);
         });
     });
 
