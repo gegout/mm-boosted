@@ -1,0 +1,438 @@
+{
+ "label": "mainleak",
+ "n": 60,
+ "blocks": [
+  {
+   "name": "r1 idle, no harness calls (120 s)",
+   "count": 1,
+   "errors": 0,
+   "seconds": 135,
+   "mainPssKB": [
+    117290,
+    117085
+   ],
+   "perOpKB": -205,
+   "anonKB": [
+    71116,
+    71004
+   ],
+   "heapMiB": [
+    14,
+    14
+   ],
+   "wc": [
+    6,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    730,
+    681
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r1 harness state polls",
+   "count": 600,
+   "errors": 0,
+   "seconds": 17,
+   "mainPssKB": [
+    117097,
+    119282
+   ],
+   "perOpKB": 3.6,
+   "anonKB": [
+    71016,
+    73160
+   ],
+   "heapMiB": [
+    14,
+    14
+   ],
+   "wc": [
+    6,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    681,
+    696
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r1 close and reopen a list window",
+   "count": 60,
+   "errors": 0,
+   "seconds": 91,
+   "mainPssKB": [
+    119286,
+    120478
+   ],
+   "perOpKB": 19.9,
+   "anonKB": [
+    73164,
+    75396
+   ],
+   "heapMiB": [
+    14,
+    15
+   ],
+   "wc": [
+    6,
+    8
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    696,
+    947
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r1 switch conversation",
+   "count": 120,
+   "errors": 60,
+   "seconds": 80,
+   "mainPssKB": [
+    120514,
+    127892
+   ],
+   "perOpKB": 61.5,
+   "anonKB": [
+    75480,
+    81956
+   ],
+   "heapMiB": [
+    16,
+    18
+   ],
+   "wc": [
+    8,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    873,
+    856
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r1 incoming message",
+   "count": 120,
+   "errors": 0,
+   "seconds": 106,
+   "mainPssKB": [
+    128020,
+    142270
+   ],
+   "perOpKB": 118.8,
+   "anonKB": [
+    82084,
+    97772
+   ],
+   "heapMiB": [
+    18,
+    19
+   ],
+   "wc": [
+    6,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    836,
+    956
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r1 dashboard link",
+   "count": 60,
+   "errors": 0,
+   "seconds": 124,
+   "mainPssKB": [
+    142746,
+    141867
+   ],
+   "perOpKB": -14.6,
+   "anonKB": [
+    98248,
+    97416
+   ],
+   "heapMiB": [
+    19,
+    21
+   ],
+   "wc": [
+    6,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    953,
+    806
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r2 idle, no harness calls (120 s)",
+   "count": 1,
+   "errors": 0,
+   "seconds": 135,
+   "mainPssKB": [
+    141883,
+    141876
+   ],
+   "perOpKB": -7,
+   "anonKB": [
+    97432,
+    97436
+   ],
+   "heapMiB": [
+    21,
+    21
+   ],
+   "wc": [
+    6,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    798,
+    792
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r2 harness state polls",
+   "count": 600,
+   "errors": 0,
+   "seconds": 17,
+   "mainPssKB": [
+    142072,
+    142042
+   ],
+   "perOpKB": 0,
+   "anonKB": [
+    97632,
+    97596
+   ],
+   "heapMiB": [
+    16,
+    16
+   ],
+   "wc": [
+    6,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    792,
+    798
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r2 close and reopen a list window",
+   "count": 60,
+   "errors": 0,
+   "seconds": 90,
+   "mainPssKB": [
+    142102,
+    122299
+   ],
+   "perOpKB": -330,
+   "anonKB": [
+    97656,
+    78560
+   ],
+   "heapMiB": [
+    16,
+    14
+   ],
+   "wc": [
+    6,
+    8
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    798,
+    969
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r2 switch conversation",
+   "count": 120,
+   "errors": 60,
+   "seconds": 81,
+   "mainPssKB": [
+    122056,
+    128649
+   ],
+   "perOpKB": 54.9,
+   "anonKB": [
+    78336,
+    84124
+   ],
+   "heapMiB": [
+    14,
+    16
+   ],
+   "wc": [
+    8,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    894,
+    847
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r2 incoming message",
+   "count": 120,
+   "errors": 0,
+   "seconds": 106,
+   "mainPssKB": [
+    129317,
+    145762
+   ],
+   "perOpKB": 137,
+   "anonKB": [
+    84792,
+    101308
+   ],
+   "heapMiB": [
+    16,
+    21
+   ],
+   "wc": [
+    6,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    858,
+    998
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r2 dashboard link",
+   "count": 60,
+   "errors": 0,
+   "seconds": 124,
+   "mainPssKB": [
+    145610,
+    145619
+   ],
+   "perOpKB": 0.2,
+   "anonKB": [
+    101156,
+    101184
+   ],
+   "heapMiB": [
+    21,
+    22
+   ],
+   "wc": [
+    6,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    996,
+    800
+   ],
+   "appListeners": []
+  }
+ ]
+}

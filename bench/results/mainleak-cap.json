@@ -1,0 +1,114 @@
+{
+ "label": "mainleak-cap",
+ "n": 60,
+ "blocks": [
+  {
+   "name": "r1 incoming message",
+   "count": 120,
+   "errors": 0,
+   "seconds": 106,
+   "mainPssKB": [
+    117039,
+    140528
+   ],
+   "perOpKB": 195.7,
+   "anonKB": [
+    71156,
+    96276
+   ],
+   "heapMiB": [
+    14,
+    20
+   ],
+   "wc": [
+    6,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    734,
+    882
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r2 incoming message",
+   "count": 120,
+   "errors": 0,
+   "seconds": 106,
+   "mainPssKB": [
+    140523,
+    144408
+   ],
+   "perOpKB": 32.4,
+   "anonKB": [
+    96280,
+    100160
+   ],
+   "heapMiB": [
+    20,
+    17
+   ],
+   "wc": [
+    6,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    874,
+    1006
+   ],
+   "appListeners": []
+  },
+  {
+   "name": "r3 incoming message",
+   "count": 120,
+   "errors": 0,
+   "seconds": 105,
+   "mainPssKB": [
+    144296,
+    146505
+   ],
+   "perOpKB": 18.4,
+   "anonKB": [
+    100048,
+    102256
+   ],
+   "heapMiB": [
+    17,
+    16
+   ],
+   "wc": [
+    6,
+    6
+   ],
+   "wins": [
+    3,
+    3
+   ],
+   "handles": [
+    1,
+    1
+   ],
+   "totalMiB": [
+    1005,
+    1024
+   ],
+   "appListeners": []
+  }
+ ]
+}

@@ -26,6 +26,7 @@ import {Mention} from './Mention';
 import {NewVersionNotification, UpgradeNotification} from './Upgrade';
 
 const log = new Logger('Notifications');
+const MAX_ACTIVE_MENTIONS = 30;
 
 const MACOS_DND_TIMEOUT = 1000;
 
@@ -48,6 +49,27 @@ class NotificationManager {
             delete this.allActiveNotifications;
         });
     }
+
+    // mm-boosted: a notification is kept until the desktop reports it closed, and a desktop
+    // that keeps a list of notifications may never do so. Each one holds native memory (about
+    // 120 KB measured), so a busy day would add up without end. The oldest are closed once
+    // more than MAX_ACTIVE_MENTIONS are held.
+    private dropOldMentions = () => {
+        const active = this.allActiveNotifications;
+        if (!active) {
+            return;
+        }
+        const mentions = [...active.entries()].filter(([, n]) => n instanceof Mention);
+        for (const [key, old] of mentions.slice(0, Math.max(0, mentions.length - MAX_ACTIVE_MENTIONS))) {
+            active.delete(key);
+            try {
+                old.removeAllListeners();
+                old.close();
+            } catch (error) {
+                log.debug('could not close an old notification', {error});
+            }
+        }
+    };
 
     public async displayMention(title: string, body: string, channelId: string, teamId: string, url: string, silent: boolean, webcontents: Electron.WebContents, soundName: string) {
         log.debug('displayMention', {silent, soundName});
@@ -100,6 +122,7 @@ class NotificationManager {
 
         const mention = new Mention(options, channelId, teamId);
         this.allActiveNotifications?.set(mention.uId, mention);
+        this.dropOldMentions();
 
         mention.on('click', () => {
             log.debug('notification click', server.id, mention.uId);
