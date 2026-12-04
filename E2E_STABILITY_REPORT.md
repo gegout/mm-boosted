@@ -1,19 +1,21 @@
 # End-to-end stability report: three-window desktop application
 
-**Final verdict: BLOCKED.** 41 of 42 cases pass on the final build. Two idle-CPU measurements are
-over the 1% budget; everything else holds. First, idle CPU with all three windows minimised measures
-1.13–1.72% of one core.
-The excess is the GPU process, and it is caused by how the test compositor treats minimised windows
-(evidence in [The open item](#the-open-item-idle-cpu-while-minimised)). Whether it also happens on
-the real desktop cannot be decided from a headless test. Second, the packaged build averages 1.39%
-in the eight minutes that start two minutes after a fresh launch, then settles at 0.24%
-(see [Packaged build](#packaged-build)); that one needs a decision rather than a measurement.
+**Final verdict: BLOCKED.** 41 of 42 cases pass on the final build (`8dd2b1d`). The soak case (K1)
+fails on two measurements:
 
-**Intervention needed:** permission to run one 15-minute measurement on the real GNOME session
-(a test instance with a disposable profile against `mm-mock`, three windows minimised by hand or by
-the shell). If the minimised idle there is below 1%, the verdict becomes PASS with no code change.
-If it is not, the fix has to be made in Chromium/Electron or as a workaround that needs a decision
-(see the options below).
+- **Soak memory growth 6.1%** against a budget of 5% (721 → 765 MiB). Over four soaks on the last
+  two builds the figure was 3.9%, 8.5%, 2.5% and 6.1%, so the budget does not hold reliably. Whether
+  this is a leak or content that fills up and then stops is not yet decided; see
+  [Soak memory growth](#soak-memory-growth).
+- **Idle CPU while minimised 1.35%** under the headless test compositor. On the real GNOME session
+  the same build measures 0.24% (see [Real desktop](#real-desktop-gnome)); the excess is specific
+  to the test compositor. The harness case still fails and is reported as failing.
+
+The packaged build's higher CPU in the first minutes after launch (1.39% in minutes 2–10, 0.24%
+settled) was accepted by the user as settling time; it is no longer counted against the verdict.
+
+**Intervention needed:** a decision on the growth budget once the longer soak has shown whether
+memory levels off (results in [Soak memory growth](#soak-memory-growth)).
 
 **Initial verdict (separate): FAIL** — 28 PASS, 10 FAIL, 1 BLOCKED on commit `d9da653`.
 
@@ -238,6 +240,77 @@ What this shows and does not show:
   about 6); the earlier ones ran overnight. Its slower timings are within budget, but whether the
   change itself costs any latency is not separated from that load.
 - The verdict is unchanged: BLOCKED, for the same two idle-CPU items.
+
+## Real desktop (GNOME)
+
+Measured with the user's permission on the real session (GNOME Shell 50.1, Wayland): a test
+instance with a disposable profile against `mm-mock`, three windows, `bench/e2e/desktopidle.mjs`.
+
+| Idle CPU, percent of one core | Before `8dd2b1d` | With `8dd2b1d` |
+|---|---|---|
+| Foreground | 2.0–2.3% | 0.25% |
+| Minimised | 4.5–8.6% | 0.24% |
+| GPU process, minimised | 0.02–0.07% | 0.02% |
+
+- **A defect the headless runs could not show.** While somebody is active on the machine, the
+  desktop sends every view a "user is active" update each minute. Each update counted as the view
+  being used, so the views never went to sleep. A headless session has no system idle time, so the
+  update was never sent there. Fix: sleeping views are not woken for it, and the background service
+  reports the activity to the server instead (`user_update_active_status`).
+- **The compositor question is answered.** The GPU process stays at 0.02% when minimised on GNOME;
+  the frame-timer cost described above belongs to labwc.
+- Not verified: a compositor-initiated minimise (Super+H) — the measurement minimised the windows
+  the way the title-bar button does; and that the account stays "online" over a long period with
+  the views asleep (the server accepts the message; the long-run effect was not observed).
+
+## Header buttons (`71f6181`)
+
+At the user's request the web app's product menu (grid button, "Mattermost / TEAM EDITION", its
+dropdown) and the back and forward arrows are hidden in every window. Checked with
+`bench/e2e/headerprobe.mjs` in all three windows.
+
+## Final campaign (`8dd2b1d`)
+
+`campaign-final2.json`: 41 pass, 1 fail (K1), 87 minutes, 330 soak cycles with no failed cycle.
+
+| Measure | Result | Budget |
+|---|---|---|
+| Idle CPU foreground, start / end of soak | 0.56% / 0.56% | < 1% |
+| Idle CPU minimised (labwc) | **1.35%** | < 1% |
+| Soak memory growth | **6.1%** (721 → 765 MiB) | ≤ 5% |
+| Startup median / p95 | 2752 / 3077 ms | median ≤ 3000 ms |
+| Open list window first time, p95 | 94 ms | 1500 ms |
+| Raise an open window, p95 | 70 ms | 400 ms |
+| Switch conversation, p95 | 585 ms | 2500 ms |
+| Dashboard link, p95 | 726 ms | 4000 ms |
+| Send, p95 | 918 ms | 3000 ms |
+| Incoming message to list reorder, p95 | 786 ms | 3000 ms |
+
+## Soak memory growth
+
+| Soak | Build | First idle | Last idle | Growth |
+|---|---|---|---|---|
+| Fifth verification run | `a26aa99` | 803 MiB | 834 MiB | 3.9% |
+| Helper pages on demand, full campaign | `476a433` | 695 MiB | 754 MiB | 8.5% |
+| Helper pages on demand, second soak | `476a433` | 728 MiB | 746 MiB | 2.5% |
+| Final campaign | `8dd2b1d` | 721 MiB | 765 MiB | 6.1% |
+
+Where the growth of the final campaign is (44 MiB):
+
+- **The channel page used for the checkpoints, about 15 MiB.** It shows 1291 elements at the first
+  checkpoint and 2213 at the last, because the soak itself posts into that channel and the web app
+  then shows more messages. The element count is the same at the minimised checkpoint and the last
+  one in every run (about 2200), which suggests it fills up and stops. In the one soak that passed
+  with margin (2.5%), the checkpoint pages were already that full at the first checkpoint. So the
+  two checkpoints are not fully equivalent, and that is a weakness of the test, not yet shown to be
+  a product defect.
+- **The main process, about 13 MiB, in every one of the four soaks** (123 → 137, 123 → 139,
+  130 → 143, 130 → 145 MiB). Its JavaScript heap is flat (17–19 MiB), so this is native memory.
+  Not explained. It is the part that could be a slow leak.
+- The rest is spread over the two other conversation pages.
+
+A longer soak (two more rounds of 25 minutes of activity and 10 minutes idle) is the next step, to
+see whether the total levels off. Result: pending.
 
 ## Caveats
 

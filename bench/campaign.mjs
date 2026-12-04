@@ -1144,6 +1144,13 @@ try {
             await mixed('mixed2', 25);
             await ensureWindows();
             await quiet('idle2', 10);
+            // Diagnosis only (SOAK_EXTRA=n): n more rounds of 25 min mixed and 10 min idle after the
+            // soak proper, to see whether memory levels off. They take no part in the verdict.
+            for (let i = 0; i < Number(process.env.SOAK_EXTRA || 0); i++) {
+                await mixed(`mixed${3 + i}`, 25);
+                await ensureWindows();
+                await quiet(`idle${3 + i}`, 10);
+            }
             assert(S.app.pid === pid && appAlive(), 'the soak did not stay in one application session');
             // Every message the other accounts sent must be on the server and reachable in the app.
             const sample = expected.filter((m) => m.kind === 'incoming').slice(-12);
@@ -1179,7 +1186,7 @@ try {
             }
             assert(problems.length === 0, problems.join('; '));
             return {idle1: soak.idle1.cpuPct, minimized: soak.minimized.cpuPct, idle2: soak.idle2.cpuPct, pss: [soak.idle1.pssMiB, soak.idle2.pssMiB], cycles: soak.cycles};
-        }, {timeoutS: (PHASES.P4 - PHASES.P3) * SCALE + 900});
+        }, {timeoutS: (PHASES.P4 - PHASES.P3) * SCALE + 900 + (Number(process.env.SOAK_EXTRA || 0) * 2400)});
     }
 
     // =============================================================== P5: repeat measurements
