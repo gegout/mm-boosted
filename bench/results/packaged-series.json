@@ -1,0 +1,504 @@
+{
+ "mode": "packaged",
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "startMs": [
+  2494
+ ],
+ "start": {
+  "n": 1,
+  "median": 2494,
+  "p95": 2494,
+  "min": 2494,
+  "max": 2494
+ },
+ "openMs": {
+  "dms": 39,
+  "channels": 89
+ },
+ "series": [
+  {
+   "minute": 1,
+   "total": 28,
+   "rows": [
+    [
+     "renderer",
+     9.95
+    ],
+    [
+     "renderer",
+     7.5
+    ],
+    [
+     "main",
+     3.02
+    ],
+    [
+     "gpu-process",
+     2.82
+    ],
+    [
+     "utility:network.Network",
+     1.25
+    ],
+    [
+     "renderer",
+     0.88
+    ],
+    [
+     "renderer",
+     0.78
+    ],
+    [
+     "renderer",
+     0.77
+    ],
+    [
+     "renderer",
+     0.3
+    ],
+    [
+     "renderer",
+     0.28
+    ],
+    [
+     "renderer",
+     0.15
+    ],
+    [
+     "renderer",
+     0.13
+    ],
+    [
+     "renderer",
+     0.1
+    ],
+    [
+     "renderer",
+     0.07
+    ]
+   ]
+  },
+  {
+   "minute": 2,
+   "total": 1.39,
+   "rows": [
+    [
+     "renderer",
+     0.35
+    ],
+    [
+     "main",
+     0.27
+    ],
+    [
+     "renderer",
+     0.23
+    ],
+    [
+     "renderer",
+     0.17
+    ],
+    [
+     "gpu-process",
+     0.12
+    ],
+    [
+     "utility:network.Network",
+     0.05
+    ],
+    [
+     "renderer",
+     0.05
+    ],
+    [
+     "renderer",
+     0.05
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ]
+   ]
+  },
+  {
+   "minute": 3,
+   "total": 5.59,
+   "rows": [
+    [
+     "renderer",
+     2.2
+    ],
+    [
+     "renderer",
+     1.53
+    ],
+    [
+     "renderer",
+     1.35
+    ],
+    [
+     "main",
+     0.23
+    ],
+    [
+     "gpu-process",
+     0.07
+    ],
+    [
+     "renderer",
+     0.05
+    ],
+    [
+     "utility:network.Network",
+     0.03
+    ],
+    [
+     "renderer",
+     0.03
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ]
+   ]
+  },
+  {
+   "minute": 4,
+   "total": 1.84,
+   "rows": [
+    [
+     "renderer",
+     0.88
+    ],
+    [
+     "renderer",
+     0.32
+    ],
+    [
+     "renderer",
+     0.3
+    ],
+    [
+     "main",
+     0.18
+    ],
+    [
+     "renderer",
+     0.07
+    ],
+    [
+     "renderer",
+     0.05
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "gpu-process",
+     0.02
+    ]
+   ]
+  },
+  {
+   "minute": 5,
+   "total": 0.21,
+   "rows": [
+    [
+     "main",
+     0.17
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "gpu-process",
+     0.02
+    ]
+   ]
+  },
+  {
+   "minute": 6,
+   "total": 1.12,
+   "rows": [
+    [
+     "renderer",
+     0.73
+    ],
+    [
+     "main",
+     0.22
+    ],
+    [
+     "utility:network.Network",
+     0.03
+    ],
+    [
+     "renderer",
+     0.03
+    ],
+    [
+     "gpu-process",
+     0.03
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ]
+   ]
+  },
+  {
+   "minute": 7,
+   "total": 1.44,
+   "rows": [
+    [
+     "renderer",
+     1.23
+    ],
+    [
+     "main",
+     0.15
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "gpu-process",
+     0.02
+    ]
+   ]
+  },
+  {
+   "minute": 8,
+   "total": 0.23,
+   "rows": [
+    [
+     "main",
+     0.15
+    ],
+    [
+     "utility:network.Network",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ]
+   ]
+  },
+  {
+   "minute": 9,
+   "total": 0.26,
+   "rows": [
+    [
+     "main",
+     0.15
+    ],
+    [
+     "gpu-process",
+     0.03
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ]
+   ]
+  },
+  {
+   "minute": 10,
+   "total": 0.24,
+   "rows": [
+    [
+     "main",
+     0.17
+    ],
+    [
+     "gpu-process",
+     0.03
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ]
+   ]
+  },
+  {
+   "minute": 11,
+   "total": 0.33,
+   "rows": [
+    [
+     "main",
+     0.2
+    ],
+    [
+     "utility:network.Network",
+     0.03
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "gpu-process",
+     0.02
+    ]
+   ]
+  },
+  {
+   "minute": 12,
+   "total": 0.19,
+   "rows": [
+    [
+     "main",
+     0.15
+    ],
+    [
+     "renderer",
+     0.02
+    ],
+    [
+     "gpu-process",
+     0.02
+    ]
+   ]
+  }
+ ],
+ "idle": {
+  "seconds": 240,
+  "cpuPct": 0.24,
+  "pssMiB": 763,
+  "ussMiB": 569,
+  "peakPssMiB": 764,
+  "processes": 18,
+  "renderers": 12,
+  "byRole": {
+   "main": {
+    "n": 1,
+    "pssMiB": 120
+   },
+   "utility:network.Network": {
+    "n": 1,
+    "pssMiB": 25
+   },
+   "zygote": {
+    "n": 3,
+    "pssMiB": 20
+   },
+   "renderer": {
+    "n": 12,
+    "pssMiB": 509
+   },
+   "gpu-process": {
+    "n": 1,
+    "pssMiB": 89
+   }
+  }
+ },
+ "idleCpuByProcess": [
+  [
+   "main",
+   0.15
+  ],
+  [
+   "gpu-process",
+   0.02
+  ]
+ ],
+ "pass": true
+}

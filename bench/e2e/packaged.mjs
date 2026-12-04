@@ -10,6 +10,7 @@ import {startProxy} from './proxy.mjs';
 import {startStub} from '../redesign/stub.mjs';
 import {Session, sleep, stats} from './lib.mjs';
 import {BUDGETS} from './budgets.mjs';
+import {sampleTree, CLK_TCK} from '../lib/proc.mjs';
 const arg = (n, d) => (process.argv.includes('--' + n) ? Number(process.argv[process.argv.indexOf('--' + n) + 1]) : d);
 const server = FIXTURES.light.servers[0];
 const u = new URL(server.url);
@@ -37,8 +38,23 @@ try {
     out.startMs = starts;
     out.start = stats(starts);
     out.openMs = {dms: await S.openFrom('main', 'dms'), channels: await S.openFrom('main', 'channels')};
-    await sleep(120000);
+    if (process.argv.includes('--series')) { // CPU of the whole tree, minute by minute, from the moment the windows are open
+        out.series = [];
+        let a = sampleTree(S.app.pid, S.app.marker, {memory: false});
+        for (let i = 0; i < arg('series', 14); i++) {
+            const t0 = Date.now();
+            await sleep(60000);
+            const b = sampleTree(S.app.pid, S.app.marker, {memory: false});
+            const before = new Map(a.procs.map((p) => [p.pid, p.cpuTicks]));
+            const rows = b.procs.map((p) => [p.role, Math.round((((p.cpuTicks - (before.get(p.pid) ?? p.cpuTicks)) / CLK_TCK) / ((Date.now() - t0) / 1000)) * 10000) / 100]).filter((r) => r[1] >= 0.02).sort((x, y) => y[1] - x[1]);
+            out.series.push({minute: i + 1, total: Math.round(rows.reduce((n, r) => n + r[1], 0) * 100) / 100, rows});
+            a = b;
+        }
+    } else {
+        await sleep(arg('settle', 120) * 1000);
+    }
     out.idle = await S.measure(arg('idle', 480));
+    out.idleCpuByProcess = sampleTree(S.app.pid, S.app.marker, {memory: false}).procs.map((p) => [p.role, S.lastCpuByPid?.[p.pid] ?? null]).filter((r) => r[1] >= 0.02).sort((a, b) => b[1] - a[1]);
     out.pass = out.start.median <= BUDGETS.startMedianMs && out.idle.cpuPct < BUDGETS.idleCpuPct;
 } catch (e) {
     out.error = String(e.stack).slice(0, 600);
@@ -48,6 +64,6 @@ try {
     await stub.close();
     try { cleanup(server.container); } catch { /* best effort */ }
 }
-fs.writeFileSync(path.join(RESULTS, 'packaged-final.json'), JSON.stringify(out, null, 1));
+fs.writeFileSync(path.join(RESULTS, process.argv.includes('--series') ? 'packaged-series.json' : 'packaged-final.json'), JSON.stringify(out, null, 1));
 console.log(JSON.stringify(out, null, 1));
 process.exit(0);

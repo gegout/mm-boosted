@@ -1,0 +1,247 @@
+# End-to-end stability report: three-window desktop application
+
+**Final verdict: BLOCKED.** 41 of 42 cases pass on the final build. Two idle-CPU measurements are
+over the 1% budget; everything else holds. First, idle CPU with all three windows minimised measures
+1.13–1.72% of one core.
+The excess is the GPU process, and it is caused by how the test compositor treats minimised windows
+(evidence in [The open item](#the-open-item-idle-cpu-while-minimised)). Whether it also happens on
+the real desktop cannot be decided from a headless test. Second, the packaged build averages 1.39%
+in the eight minutes that start two minutes after a fresh launch, then settles at 0.24%
+(see [Packaged build](#packaged-build)); that one needs a decision rather than a measurement.
+
+**Intervention needed:** permission to run one 15-minute measurement on the real GNOME session
+(a test instance with a disposable profile against `mm-mock`, three windows minimised by hand or by
+the shell). If the minimised idle there is below 1%, the verdict becomes PASS with no code change.
+If it is not, the fix has to be made in Chromium/Electron or as a workaround that needs a decision
+(see the options below).
+
+**Initial verdict (separate): FAIL** — 28 PASS, 10 FAIL, 1 BLOCKED on commit `d9da653`.
+
+## Builds, fixture, time
+
+| | |
+|---|---|
+| Initial commit | `d9da653` |
+| Final product commit | `a26aa99` (last change to application code) |
+| Final harness commit | `97ed163` (the fifth campaign ran on it) |
+| Application | Electron 45.2.1, production bundle (`npm run build-prod`), GPU on |
+| Server | `mm-mock` at `http://10.106.248.197:8065`, reached through a loopback relay (port 18065) |
+| Accounts | `tester` on the desktop; `alice`, `bob`, `carol` plus generated users as correspondents |
+| Fixture | 10 direct conversations, 10+ channels (quiet request, busy chatter, muted, archived, left, threads, attachments, hostile text), rebuilt for each run and removed afterwards |
+| Profile | disposable and signed out at the start of every run; login through the normal login page |
+| Initial campaign | 2026-12-03 03:29:27 – 06:29:27 UTC, exactly 180 minutes, no product change inside it |
+| Repair and verification | 2026-12-03 06:29 UTC – 2026-12-04 00:00 UTC, about 17.5 hours, five full verification campaigns |
+| Messages checked for exact delivery | 945 in the final campaign, none lost or duplicated |
+
+The default profile and `chat.canonical.com` were never used. No credential, cookie, token or raw
+message text is in the committed results.
+
+The campaign drives the production bundle unpackaged, because the packaged build disables the
+inspector that the harness needs to identify native windows. The packaged build is checked
+separately (see [Packaged build](#packaged-build)).
+
+## Budgets
+
+Fixed in `bench/e2e/budgets.mjs` before any product change, and not changed since.
+
+| Budget | Limit | Initial (`d9da653`) | Final (`a26aa99`) | Holds |
+|---|---|---|---|---|
+| Quiet idle CPU, foreground (start / end of soak) | < 1% of one core | 2.02% / 2.91% | 0.64% / 0.66% | yes |
+| Quiet idle CPU, minimised | < 1% of one core | 3.59% ¹ | 1.72% (1.13–1.22% in earlier runs) | **no** |
+| Soak memory growth, first to last idle checkpoint | ≤ 5% | 13.9% (808 → 920 MiB) | 3.9% (803 → 834 MiB) | yes |
+| Startup, median | ≤ 3000 ms | 2314 ms | 2393 ms | yes |
+| Open a list window first time, p95 | ≤ 1500 ms | 93 ms | 104 ms | yes |
+| Raise an open window, p95 | ≤ 400 ms | 47 ms | 53 ms | yes |
+| Switch conversation, p95 | ≤ 2500 ms | 347 ms | 348 ms | yes |
+| Dashboard link to exact message, p95 | ≤ 4000 ms | 638 ms | 596 ms | yes |
+| Send to server, p95 | ≤ 3000 ms | 3126 ms | 780 ms | yes |
+| Incoming message to list reorder, p95 | ≤ 3000 ms | 723 ms | 745 ms | yes |
+
+¹ Measured under Weston, which could not really minimise or restore a window; the final figures are
+under labwc, which can. The two minimised figures are therefore not a like-for-like comparison.
+
+Final soak: 342 mixed cycles (684 messages sent), no failed cycle, renderer count unchanged, 1 of
+the sends needed a retry.
+
+## Coverage matrix
+
+| Case | Area | What it checks | Initial | Final |
+|---|---|---|---|---|
+| L1 | Login | wrong password refused, nothing private shown | PASS | PASS |
+| L2 | Login | login as `tester`, identity and first sync | PASS | PASS |
+| L3 | Login | session expiry returns to login and clears content | FAIL | PASS |
+| L4 | Login | login again, sign out clears every window | PASS | PASS |
+| S1 | Login | list windows share the session | PASS | PASS |
+| W1 | Windows | six navigation paths, one native window per view | PASS | PASS |
+| W2 | Windows | same view opened twice at once gives one window | PASS | PASS |
+| W3 | Windows | opened window takes focus | BLOCKED | PASS |
+| W4 | Windows | minimise/restore, close/reopen orders, Main closed first | FAIL | PASS |
+| W5 | Windows | list window closed while loading: no stray window, no error | (added) | PASS |
+| W6 | Windows | conversation never covers the list | (added) | PASS |
+| M1 | Messaging | channel post, DM, thread reply arrive once | PASS | PASS |
+| M2 | Messaging | incoming message shown and marked unread | PASS | PASS |
+| X1 | Messaging | Unicode, multiline, long, attachment, burst | PASS | PASS |
+| X2 | Messaging | draft survives activity and rapid switching | PASS | PASS |
+| Z1 | Messaging | every campaign message exists exactly once | PASS | PASS |
+| C1 | Configuration | profile field and status edited from Main | PASS | PASS |
+| C2 | Configuration | N and M apply at once; invalid input refused | PASS | PASS |
+| D1 | Recent DMs | ordering by latest message | PASS | PASS |
+| D2 | Recent DMs | N / N+1 boundary, unread transitions | FAIL ² | PASS |
+| R1 | Channels | direct request outranks chatter; reasons and links | FAIL | PASS |
+| R2 | Channels | M / M+1 boundary; handled request drops | PASS | PASS |
+| R3 | Channels | muted below unmuted; archived and left disappear | FAIL | PASS |
+| A1 | Model | each task to its model; DM privacy setting respected | PASS | PASS |
+| A2 | Dashboard | topics, duplicate and completed actions, links | FAIL | PASS |
+| A3 | Dashboard | edited and deleted evidence | PASS | PASS |
+| A4 | Dashboard | links reach the exact message | PASS | PASS |
+| A5 | Model | windows do not multiply analysis | PASS | PASS |
+| A6 | Model | malformed, rate-limited, fabricated, injected answers | PASS | PASS |
+| Z3 | Model | traffic only to the relay and the model stub | PASS | PASS |
+| E1 | Concurrency | settings changed under traffic, view closed during analysis, access revoked | FAIL | PASS |
+| F1 | Recovery | server unreachable for 25 s | PASS | PASS |
+| F2 | Recovery | acknowledgements delayed 4 s | PASS | PASS |
+| F3 | Recovery | model endpoint outage, analysis resumes | FAIL | PASS |
+| F4 | Recovery | mock server restart | PASS | PASS |
+| F5 | Recovery | crashed conversation renderer | PASS | PASS |
+| F6 | Recovery | abrupt termination | PASS | PASS |
+| Z2 | Recovery | clean restart, graceful shutdown | PASS | PASS |
+| K1 | Resources | 75-minute soak (10 idle, 20 mixed, 10 minimised, 25 mixed, 10 idle) | FAIL | **FAIL** (minimised idle CPU only) |
+| Q1 | Resources | responsiveness budgets | FAIL ² | PASS |
+| Q2 | Resources | memory returns when list windows close | PASS | PASS |
+| Z4 | Resources | no uncaught error in the whole session | (added) | PASS |
+
+² Harness defects, not product defects: D2 was a race in the harness; the Q1 send figure came from
+the harness pressing Enter before the web app accepts it (see Caveats).
+
+## Confirmed issues and their fixes
+
+| Issue (initial campaign) | Fix | Commit | Verified by |
+|---|---|---|---|
+| Channel without recent posts had no link | every ranked channel gets a link | `934b064` | R1 |
+| Muted channel ranked like an unmuted one | muted channels rank only by what is addressed to the user | `934b064` | R3 |
+| Same topic raised in two places listed twice | topics merge across places | `934b064` | A2 |
+| Link pushed to a window during reopen was lost | navigation deferred until the view is ready | `c787312` | E1 |
+| Analysis did not resume after a model outage | endpoint back-off no longer blocks the job | `c787312` | F3 |
+| Revoked session left content on screen | 401 or removed cookie takes the sign-out path | `c787312` | L3, W4 |
+| `saveSettings(null)` silently reset the settings | invalid settings refused | `c787312` | C2 |
+| Closing a list window within 4 s of opening raised an error dialog | timer cancelled with the window | `c787312` | W5, Z4 |
+| Idle CPU 2–3% in the foreground | views frozen after 60 s without activity, polling reduced, unchanged state not broadcast | `c787312` | K1 foreground 0.64% / 0.66% |
+| Conversation covered the list after loading | list window layout | `db25df4` | W6 |
+| Woken views stayed hidden, so conversations missed new messages (found in the first verification run, caused by the freezer) | a woken view is shown again; garbage collected before freezing | `bea8f47` | K1: 342 cycles, none failed |
+| Freeze → pointer-leave event → wake loop, idle CPU 8–11% (second verification run, caused by the freezer) | pointer events caused by the freeze itself are ignored | `a9c115b` | K1 foreground idle |
+| Memory growth 13.9% over the soak | garbage collected before freezing; the remaining step is the web app's cache of conversations already shown, which levels off | `bea8f47` | K1 growth 3.9% |
+
+`a26aa99` adds a trace of what wakes a sleeping view (`MM_BOOSTED_FREEZE_TRACE=1`) and changes no
+behaviour. Unit tests: 1780 pass.
+
+## The open item: idle CPU while minimised
+
+Final soak, minimised checkpoint, 8 minutes: 1.72% in total, of which the GPU process 1.08%, the
+main process 0.21%, two conversation views 0.19% and 0.18%. In the foreground the same GPU process
+uses 0.02%.
+
+What was established:
+
+- A Wayland protocol trace of the application (`WAYLAND_DEBUG=1`) shows that when labwc minimises a
+  window, the application commits one last frame and asks for a frame callback and presentation
+  feedback. labwc answers neither for as long as the window stays minimised, and it does not send
+  the `suspended` window state. The application sends nothing further to the compositor.
+- During that time the GPU process's frame timer keeps running at about 120 ticks a second, waiting
+  for the frame that is never acknowledged. This happens with view freezing switched off as well, so
+  the freezer is not the cause.
+- On Wayland a compositor-side minimise is not reported to the application, so the application
+  cannot tell that it is minimised unless the compositor sends `suspended`.
+
+What was not established: whether GNOME behaves like labwc here. GNOME's compositor is known to send
+`suspended` to hidden windows, and Chromium stops drawing when it receives it, but this was not
+measured, because the instructions for this session rule out a nested GNOME shell and require asking
+before launching anything on the real desktop.
+
+Options if the real desktop shows the same excess:
+
+1. Accept it as a compositor-specific cost (about 0.5–1% of one core while minimised).
+2. An application-side workaround: detect that frames are no longer presented and stop the window's
+   drawing. It would have to guess at a state the platform does not report, and it risks leaving a
+   window blank after restore — the kind of defect the first verification run found with the freezer.
+3. Report it upstream to Chromium/Electron (frame timer keeps running while a frame callback is
+   outstanding).
+
+## Packaged build
+
+Rebuilt from the final commit (`npm run package:linux`; the x64 package was produced, the arm64
+cross-build stopped because this machine has no arm64 compiler). Checked with
+`bench/e2e/packaged.mjs` under labwc, foreground only, because the packaged build has no inspector
+and the harness cannot minimise its windows.
+
+| Measure | Budget | Packaged build |
+|---|---|---|
+| Startup, median of 5 | ≤ 3000 ms | 2237 ms and 2289 ms (two runs) |
+| Open list windows | ≤ 1500 ms | 44 ms and 86 ms |
+| Idle CPU, 8 minutes starting 2 minutes after launch | < 1% | **1.39%** (both runs) |
+| Idle CPU, starting 12–14 minutes after launch | < 1% | 0.23% and 0.24% (two runs) |
+| Memory, three windows | — | 763 MiB PSS |
+
+The check as written **fails on idle CPU**, and the minute-by-minute series
+(`bench/results/packaged-series.json`) shows why. The views freeze 60 s after the windows open. Over
+the following five minutes the three conversation renderers do about 6 s of CPU work in bursts
+(garbage collection before freezing, then Chromium discarding memory of the frozen pages):
+
+| Minute after windows open | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| CPU, % of one core | 28 | 1.39 | 5.59 | 1.84 | 0.21 | 1.12 | 1.44 | 0.23 | 0.26 | 0.24 | 0.33 | 0.19 |
+
+From minute 8 the application stays at 0.2–0.3%, almost all of it the main process. So the packaged
+build's steady idle is well inside the budget, but a window that starts two minutes after a fresh
+launch catches the cost of going to sleep and averages above 1%. The soak's idle checkpoints, taken
+the same way later in a session, include the same kind of bursts and average 0.64–0.66%. The
+unpackaged bundle was not measured minute by minute after a fresh launch, so whether it behaves
+identically there is not established.
+
+This is reported as it was measured and not counted as passed. It needs a decision: either the
+going-to-sleep cost is accepted as part of settling (then the check should measure after it), or it
+is to be reduced, for example by dropping the garbage collection before freezing — which was added
+to keep memory growth under 5% and would have to be re-verified with a full soak.
+
+## Caveats
+
+- **Two compositors.** The initial campaign ran under headless Weston, which cannot restore a
+  minimised window or give keyboard focus. The "empty message list after restore" seen there was
+  Weston, not the product. Verification ran under headless labwc, which does both; W3 became testable.
+- **Warm-up and garbage collection in the soak.** The final soak opens every soak conversation once
+  before the first checkpoint, and collects the harness's own polling garbage before each memory
+  checkpoint (3000 state polls leave 28–53 MiB of collectable garbage in the main page). Without
+  these two harness changes the third verification run measured 6.9% growth; with them 3.9%. The
+  product was the same in both.
+- **Send timing.** The upstream web app ignores Enter for a short time after a conversation opens.
+  The harness now waits 1 s after opening before typing, as a person would. Send p95 went from
+  3168 ms to 780 ms from that change alone.
+- **Fourth verification run is invalid.** Five application instances left over from killed probe
+  runs shared the compositor and the binaries. Its results are kept as
+  `campaign-verify-aadbfcf-polluted.json` and not used. The harness now removes leftovers first.
+- **Minimised idle varies between runs** (1.13%, 1.22%, 1.72%); all are over budget.
+
+## Reproduction
+
+```sh
+cd ~/projects/mm-boosted/desktop && npm run build-prod
+cd ../bench
+
+# Full campaign (about 90 minutes including the 75-minute soak)
+BENCH_COMPOSITOR=labwc node campaign.mjs --label final
+
+# Soak only
+BENCH_COMPOSITOR=labwc node campaign.mjs --label soak --only P4
+
+# Idle CPU by process: foreground, minimised, restored
+BENCH_COMPOSITOR=labwc node e2e/idlecpu.mjs --no-profile
+
+# Minimised idle with the Wayland protocol trace (application log in $BENCH_HOME/runs/e2e-soakprobe/app.log)
+WAYLAND_DEBUG=1 BENCH_COMPOSITOR=labwc node e2e/soakprobe.mjs --idle 5 --cycles 1 --after 60 --settle 100 --minimize
+
+# Packaged build: headline figures, then CPU minute by minute after launch
+cd ../desktop && npm run package:linux && cd ../bench && BENCH_COMPOSITOR=labwc node e2e/packaged.mjs
+BENCH_COMPOSITOR=labwc node e2e/packaged.mjs --series 12 --starts 1 --idle 240
+```
+
+Results: `bench/results/campaign-initial*.json` (initial), `campaign-verify-*.json` (verification
+runs one to four), `campaign-final.json` (final).

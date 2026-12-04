@@ -1,0 +1,86 @@
+{
+ "mode": "packaged",
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "startMs": [
+  2531,
+  2310,
+  2289,
+  2152,
+  2152
+ ],
+ "start": {
+  "n": 5,
+  "median": 2289,
+  "p95": 2487,
+  "min": 2152,
+  "max": 2531
+ },
+ "openMs": {
+  "dms": 44,
+  "channels": 86
+ },
+ "idle": {
+  "seconds": 480,
+  "cpuPct": 1.39,
+  "pssMiB": 763,
+  "ussMiB": 570,
+  "peakPssMiB": 838,
+  "processes": 18,
+  "renderers": 12,
+  "byRole": {
+   "main": {
+    "n": 1,
+    "pssMiB": 119
+   },
+   "utility:network.Network": {
+    "n": 1,
+    "pssMiB": 25
+   },
+   "zygote": {
+    "n": 3,
+    "pssMiB": 20
+   },
+   "renderer": {
+    "n": 12,
+    "pssMiB": 511
+   },
+   "gpu-process": {
+    "n": 1,
+    "pssMiB": 87
+   }
+  }
+ },
+ "idleCpuByProcess": [
+  [
+   "renderer",
+   0.49
+  ],
+  [
+   "renderer",
+   0.34
+  ],
+  [
+   "renderer",
+   0.27
+  ],
+  [
+   "main",
+   0.19
+  ],
+  [
+   "gpu-process",
+   0.03
+  ]
+ ],
+ "pass": false
+}
