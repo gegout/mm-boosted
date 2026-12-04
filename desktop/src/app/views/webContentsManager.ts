@@ -111,6 +111,14 @@ export class WebContentsManager {
         });
     };
 
+    sendToAwakeViews = (channel: string, ...args: unknown[]) => {
+        this.webContentsViews.forEach((view) => {
+            if (!view.isDestroyed()) {
+                view.sendToRendererIfAwake(channel, ...args);
+            }
+        });
+    };
+
     createView = (view: MattermostView, parentWindow: BaseWindow, deferLoad = false): MattermostWebContentsView => {
         const webContentsView = new MattermostWebContentsView(view, {webPreferences: {spellcheck: Config.useSpellChecker}}, parentWindow.browserWindow);
         webContentsView.getWebContentsView().webContents.on('focus', () => {

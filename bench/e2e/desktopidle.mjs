@@ -46,7 +46,7 @@ try {
     await S.openFrom('main', 'dms');
     await S.openFrom('main', 'channels');
     await sleep(arg('settle', 600) * 1000); // past the views going to sleep
-    await interval('foreground', 240);
+    await interval('foreground', arg('foreground', 240));
     for (const k of ['main', 'dms', 'channels']) {
         await S.setWindowState(k, 'minimized'); // as the title bar button does
     }

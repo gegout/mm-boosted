@@ -2,42 +2,14 @@
  "session": "ubuntu:GNOME wayland",
  "foreground": {
   "seconds": 240,
-  "totalCpuPct": 2.02,
+  "totalCpuPct": 0.25,
   "rows": [
    [
-    "renderer",
-    1
-   ],
-   [
     "main",
-    0.32
-   ],
-   [
-    "renderer",
-    0.31
-   ],
-   [
-    "utility:network.Network",
-    0.12
-   ],
-   [
-    "renderer",
-    0.12
+    0.18
    ],
    [
     "gpu-process",
-    0.09
-   ],
-   [
-    "renderer",
-    0.02
-   ],
-   [
-    "renderer",
-    0.02
-   ],
-   [
-    "renderer",
     0.02
    ]
   ],
@@ -61,43 +33,15 @@
  },
  "minimized": {
   "seconds": 480,
-  "totalCpuPct": 4.46,
+  "totalCpuPct": 0.24,
   "rows": [
    [
-    "renderer",
-    1.75
-   ],
-   [
-    "renderer",
-    1.14
-   ],
-   [
-    "renderer",
-    0.69
-   ],
-   [
     "main",
-    0.47
-   ],
-   [
-    "utility:network.Network",
-    0.19
-   ],
-   [
-    "renderer",
-    0.08
+    0.16
    ],
    [
     "gpu-process",
-    0.07
-   ],
-   [
-    "renderer",
-    0.04
-   ],
-   [
-    "renderer",
-    0.04
+    0.02
    ]
   ],
   "windows": [
@@ -113,8 +57,8 @@
    ],
    [
     "Town Square - Mock -",
-    false,
-    true
+    true,
+    false
    ]
   ]
  }

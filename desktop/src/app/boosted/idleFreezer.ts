@@ -25,6 +25,7 @@ type Entry = {
     changedAt: number; // when the view was last frozen, woken or shown again
     attached: boolean;
     changing: boolean;
+    lastWhy?: string;
     requests: Map<string, number>; // request id -> start time
 };
 
@@ -110,6 +111,10 @@ export class IdleFreezer {
     isFrozen = (contents: WebContents) => Boolean(this.entries.get(contents.id)?.frozen);
 
     private touch = (entry: Entry, why = '') => {
+        if (process.env.MM_BOOSTED_FREEZE_TRACE && !entry.frozen && why !== entry.lastWhy) {
+            trace('kept awake', {id: entry.contents.id, why}); // each change of reason, not every event
+        }
+        entry.lastWhy = why;
         entry.lastActive = Date.now();
         if (entry.frozen) {
             trace('wake', {id: entry.contents.id, why});

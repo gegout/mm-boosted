@@ -98,6 +98,9 @@ export class BoostedWindows {
     // because importing it here would be circular.
     private host?: PanelHost;
 
+    /** Whether the person is at the machine, for the server (see BoostedService.reportUserActivity). */
+    reportUserActivity = (active: boolean, manual: boolean) => this.service.reportUserActivity(active, manual);
+
     init = (host?: PanelHost) => {
         this.host = host;
         const handle = <A extends unknown[], T>(channel: string, fn: (...args: A) => Promise<T> | T) => {

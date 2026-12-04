@@ -118,6 +118,7 @@ export class BoostedService extends EventEmitter {
     private emitTimer?: NodeJS.Timeout;
     private saveTimer?: NodeJS.Timeout;
     private socket?: WebSocket;
+    private socketSeq = 1; // 1 is the authentication challenge
     private socketAlive = false;
     private lastEditSweep = 0;
     private lastSyncStart = 0;
@@ -496,6 +497,25 @@ export class BoostedService extends EventEmitter {
             socket.addEventListener('error', () => socket.close());
         } catch {
             this.socket = undefined;
+        }
+    };
+
+    /**
+     * Tells the server whether the person is at the machine, as the web app does when the
+     * desktop application reports it. The views cannot do it while they sleep, and without it
+     * the server would show somebody working in another application as away.
+     */
+    reportUserActivity = (active: boolean, manual: boolean) => {
+        const socket = this.socket;
+        if (!socket || !this.socketAlive || socket.readyState !== WebSocket.OPEN) {
+            return false;
+        }
+        try {
+            this.socketSeq += 1;
+            socket.send(JSON.stringify({seq: this.socketSeq, action: 'user_update_active_status', data: {user_is_active: active, manual}}));
+            return true;
+        } catch {
+            return false;
         }
     };
 

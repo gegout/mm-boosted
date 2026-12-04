@@ -370,6 +370,13 @@ export class MattermostWebContentsView extends EventEmitter {
      * WebContents hooks
      */
 
+    /** For news that is no reason to wake a sleeping view, and does not count as it being used. */
+    sendToRendererIfAwake = (channel: string, ...args: any[]) => {
+        if (this.webContents && !IdleFreezer.isFrozen(this.webContents)) {
+            this.webContents.send(channel, ...args);
+        }
+    };
+
     sendToRenderer = (channel: string, ...args: any[]) => {
         IdleFreezer.wake(this.webContents);
         this.webContents?.send(channel, ...args);

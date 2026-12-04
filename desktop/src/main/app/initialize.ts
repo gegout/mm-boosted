@@ -531,5 +531,10 @@ function onUserActivityStatus(status: {
     isSystemEvent: boolean;
 }) {
     log.debug('UserActivityMonitor.on(status)', {status});
-    WebContentsManager.sendToAllViews(USER_ACTIVITY_UPDATE, status.userIsActive, status.idleTime, status.isSystemEvent);
+
+    // Somebody working elsewhere on the machine is no reason to wake the views (this comes every
+    // minute for as long as the person is active, so they would never sleep). Views that are
+    // awake hear it as before; the background service tells the server in any case.
+    WebContentsManager.sendToAwakeViews(USER_ACTIVITY_UPDATE, status.userIsActive, status.idleTime, status.isSystemEvent);
+    BoostedWindows.reportUserActivity(status.userIsActive, status.isSystemEvent);
 }
