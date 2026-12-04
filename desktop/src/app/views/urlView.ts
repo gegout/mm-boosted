@@ -15,21 +15,52 @@ const log = new Logger('URLView');
 const URL_VIEW_DURATION = 10 * SECOND;
 const URL_VIEW_HEIGHT = 20;
 
+// The page that shows a link's address has a renderer process of its own (about 16 MiB per window),
+// so it exists only from the first link the pointer rests on until a while after the last one.
+const RELEASE_AFTER_MS = 60 * SECOND;
+
 export class URLView {
     private parent: BrowserWindow;
-    private urlView: WebContentsView;
+    private urlView?: WebContentsView;
+    private releaseTimeout?: NodeJS.Timeout;
+    private themeRegistrations: Array<(webContents: WebContents) => void> = [];
     private urlViewCancel?: () => void;
 
     constructor(parent: BrowserWindow) {
         this.parent = parent;
-
-        this.urlView = new WebContentsView({webPreferences: {preload: getLocalPreload('internalAPI.js')}});
-        this.urlView.setBackgroundColor('#00000000');
-        this.urlView.webContents.loadURL('mattermost-desktop://renderer/urlView.html');
-
-        parent.contentView.addChildView(this.urlView);
-        performanceMonitor.registerView(`URLView-${parent.webContents.id}`, this.urlView.webContents);
     }
+
+    private ensureView = () => {
+        clearTimeout(this.releaseTimeout);
+        delete this.releaseTimeout;
+        if (this.urlView && !this.urlView.webContents?.isDestroyed?.()) {
+            return this.urlView;
+        }
+        const view = new WebContentsView({webPreferences: {preload: getLocalPreload('internalAPI.js')}});
+        this.urlView = view;
+        view.setBackgroundColor('#00000000');
+        view.setVisible(false);
+        performanceMonitor.registerView(`URLView-${this.parent.webContents.id}`, view.webContents);
+        this.themeRegistrations.forEach((register) => register(view.webContents));
+        view.webContents.loadURL('mattermost-desktop://renderer/urlView.html');
+        this.parent.contentView.addChildView(view);
+        return view;
+    };
+
+    private release = () => {
+        clearTimeout(this.releaseTimeout);
+        delete this.releaseTimeout;
+        const view = this.urlView;
+        delete this.urlView;
+        if (!view?.webContents || view.webContents.isDestroyed?.()) {
+            return;
+        }
+        if (!this.parent.isDestroyed?.()) {
+            this.parent.contentView.removeChildView?.(view);
+        }
+        performanceMonitor.unregisterView(view.webContents.id);
+        view.webContents.close();
+    };
 
     show = (url: URL | string) => {
         log.silly('showURLView');
@@ -41,19 +72,32 @@ export class URLView {
         if (url && url !== '') {
             const urlString = typeof url === 'string' ? url : url.toString();
 
-            if (this.urlView && !this.isViewInFront(this.urlView)) {
-                this.parent.contentView.addChildView(this.urlView);
+            const view = this.ensureView();
+            if (!this.isViewInFront(view)) {
+                this.parent.contentView.addChildView(view);
             }
 
-            this.urlView.webContents.send(SET_URL_FOR_URL_VIEW, urlString);
-            this.urlView.setVisible(true);
+            if (view.webContents.isLoading?.()) {
+                // A view made for this link: its page asks for the width once it has the address
+                view.webContents.once('did-finish-load', () => {
+                    if (this.urlView === view && this.urlViewCancel === cancel && !view.webContents.isDestroyed()) {
+                        view.webContents.send(SET_URL_FOR_URL_VIEW, urlString);
+                        view.setVisible(true);
+                    }
+                });
+            } else {
+                view.webContents.send(SET_URL_FOR_URL_VIEW, urlString);
+                view.setVisible(true);
+            }
 
             const boundaries = this.parent.getContentBounds();
 
             const hideView = () => {
                 delete this.urlViewCancel;
 
-                this.urlView?.setVisible(false);
+                view.setVisible(false);
+                clearTimeout(this.releaseTimeout);
+                this.releaseTimeout = setTimeout(this.release, RELEASE_AFTER_MS);
             };
 
             const adjustWidth = (event: IpcMainEvent, width: number) => {
@@ -71,7 +115,7 @@ export class URLView {
                 };
 
                 log.silly('showURLView.setBounds', boundaries, bounds);
-                this.urlView.setBounds(bounds);
+                view.setBounds(bounds);
             };
 
             ipcMain.on(UPDATE_URL_VIEW_WIDTH, adjustWidth);
@@ -79,21 +123,25 @@ export class URLView {
             const timeout = setTimeout(hideView,
                 URL_VIEW_DURATION);
 
-            this.urlViewCancel = () => {
+            const cancel = () => {
                 clearTimeout(timeout);
                 ipcMain.removeListener(UPDATE_URL_VIEW_WIDTH, adjustWidth);
                 hideView();
             };
+            this.urlViewCancel = cancel;
         }
     };
 
     destroy = () => {
-        performanceMonitor.unregisterView(this.urlView.webContents.id);
-        this.urlView.webContents.close();
+        this.urlViewCancel?.();
+        this.release();
     };
 
     registerThemeManager = (register: (webContents: WebContents) => void) => {
-        register(this.urlView.webContents);
+        this.themeRegistrations.push(register);
+        if (this.urlView) {
+            register(this.urlView.webContents);
+        }
     };
 
     private isViewInFront = (view: WebContentsView) => {

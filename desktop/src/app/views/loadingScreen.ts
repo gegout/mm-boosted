@@ -17,10 +17,17 @@ enum LoadingScreenState {
 // The renderer's fade-out sequence takes about 3 seconds at most
 const FADE_FALLBACK_TIMEOUT_MS = 5000;
 
+// The loading screen is only on screen while a server view loads. Its page has a renderer process of
+// its own (about 20 MiB per window), so the view exists only while it is needed and for a short
+// time afterwards, in case it is needed again at once.
+const RELEASE_AFTER_MS = 30000;
+
 const log = new Logger('LoadingScreen');
 
 export class LoadingScreen {
-    private view: WebContentsView;
+    private view?: WebContentsView;
+    private releaseTimeout?: NodeJS.Timeout;
+    private themeRegistrations: Array<(webContents: WebContents) => void> = [];
     private state: LoadingScreenState;
     private parent: BrowserWindow;
     private fadeFallbackTimeout?: NodeJS.Timeout;
@@ -28,19 +35,6 @@ export class LoadingScreen {
     constructor(parent: BrowserWindow) {
         this.state = LoadingScreenState.HIDDEN;
         this.parent = parent;
-
-        this.view = new WebContentsView({
-            webPreferences: {
-                preload: getLocalPreload('internalAPI.js'),
-
-                // For some reason this is required to make the background transparent
-                // for the loading screen, even though the docs say it's the default.
-                // See: https://www.electronjs.org/docs/latest/api/structures/web-preferences
-                transparent: true,
-            }},
-        );
-        performanceMonitor.registerView(`LoadingScreen-${parent.webContents.id}`, this.view.webContents);
-        this.view.webContents.loadURL('mattermost-desktop://renderer/loadingScreen.html');
 
         parent.contentView.on('bounds-changed', this.setBounds);
         ipcMain.on(LOADING_SCREEN_ANIMATION_FINISHED, this.handleAnimationFinished);
@@ -52,38 +46,41 @@ export class LoadingScreen {
 
     show = (condition?: () => boolean) => {
         this.clearFadeFallback();
+        clearTimeout(this.releaseTimeout);
+        delete this.releaseTimeout;
         this.state = LoadingScreenState.VISIBLE;
+        const view = this.ensureView();
 
-        if (this.view.webContents.isLoading()) {
-            this.view.webContents.once('did-finish-load', () => {
-                if (this.view.webContents.isDestroyed() || this.parent.isDestroyed()) {
+        if (view.webContents.isLoading()) {
+            view.webContents.once('did-finish-load', () => {
+                if (this.view !== view || view.webContents.isDestroyed() || this.parent.isDestroyed()) {
                     return;
                 }
                 if (this.state !== LoadingScreenState.VISIBLE) {
                     return;
                 }
 
-                this.view.webContents.send(TOGGLE_LOADING_SCREEN_VISIBILITY, true);
+                view.webContents.send(TOGGLE_LOADING_SCREEN_VISIBILITY, true);
 
                 log.debug('show: did-finish-load fired, adding loading screen view');
 
                 // Electron does a weird thing where even if the index is undefined, it will not add the view on top properly
                 if (condition?.()) {
-                    this.parent.contentView.addChildView(this.view, 1);
+                    this.parent.contentView.addChildView(view, 1);
                 } else {
-                    this.parent.contentView.addChildView(this.view);
+                    this.parent.contentView.addChildView(view);
                 }
             });
         } else {
-            if (this.view.webContents.isDestroyed() || this.parent.isDestroyed()) {
+            if (view.webContents.isDestroyed() || this.parent.isDestroyed()) {
                 return;
             }
-            this.view.webContents.send(TOGGLE_LOADING_SCREEN_VISIBILITY, true);
+            view.webContents.send(TOGGLE_LOADING_SCREEN_VISIBILITY, true);
             log.debug('show: not loading, adding loading screen view');
             if (condition?.()) {
-                this.parent.contentView.addChildView(this.view, 1);
+                this.parent.contentView.addChildView(view, 1);
             } else {
-                this.parent.contentView.addChildView(this.view);
+                this.parent.contentView.addChildView(view);
             }
         }
 
@@ -94,7 +91,7 @@ export class LoadingScreen {
         if (this.state === LoadingScreenState.VISIBLE) {
             log.debug('fade: fading loading screen');
             this.state = LoadingScreenState.FADING;
-            const webContents = this.view.webContents;
+            const webContents = this.view?.webContents;
             if (webContents && !webContents.isDestroyed()) {
                 webContents.send(TOGGLE_LOADING_SCREEN_VISIBILITY, false);
             }
@@ -111,12 +108,47 @@ export class LoadingScreen {
     destroy = () => {
         this.clearFadeFallback();
         ipcMain.off(LOADING_SCREEN_ANIMATION_FINISHED, this.handleAnimationFinished);
-        performanceMonitor.unregisterView(this.view.webContents.id);
-        this.view.webContents.close();
+        this.release();
     };
 
     registerThemeManager = (register: (webContents: WebContents) => void) => {
-        register(this.view.webContents);
+        this.themeRegistrations.push(register);
+        if (this.view) {
+            register(this.view.webContents);
+        }
+    };
+
+    private ensureView = () => {
+        if (this.view && !this.view.webContents?.isDestroyed?.()) {
+            return this.view;
+        }
+        const view = new WebContentsView({
+            webPreferences: {
+                preload: getLocalPreload('internalAPI.js'),
+
+                // For some reason this is required to make the background transparent
+                // for the loading screen, even though the docs say it's the default.
+                // See: https://www.electronjs.org/docs/latest/api/structures/web-preferences
+                transparent: true,
+            }},
+        );
+        this.view = view;
+        performanceMonitor.registerView(`LoadingScreen-${this.parent.webContents.id}`, view.webContents);
+        this.themeRegistrations.forEach((register) => register(view.webContents));
+        view.webContents.loadURL('mattermost-desktop://renderer/loadingScreen.html');
+        return view;
+    };
+
+    private release = () => {
+        clearTimeout(this.releaseTimeout);
+        delete this.releaseTimeout;
+        const view = this.view;
+        delete this.view;
+        if (!view?.webContents || view.webContents.isDestroyed?.()) {
+            return;
+        }
+        performanceMonitor.unregisterView(view.webContents.id);
+        view.webContents.close();
     };
 
     private handleAnimationFinished = () => {
@@ -125,7 +157,11 @@ export class LoadingScreen {
 
         if (this.state !== LoadingScreenState.HIDDEN) {
             this.state = LoadingScreenState.HIDDEN;
-            this.parent.contentView.removeChildView(this.view);
+            if (this.view) {
+                this.parent.contentView.removeChildView(this.view);
+            }
+            clearTimeout(this.releaseTimeout);
+            this.releaseTimeout = setTimeout(this.release, RELEASE_AFTER_MS);
         }
 
         if (process.env.NODE_ENV === 'test') {
@@ -140,6 +176,6 @@ export class LoadingScreen {
     };
 
     private setBounds = () => {
-        this.view.setBounds(getWindowBoundaries(this.parent));
+        this.view?.setBounds(getWindowBoundaries(this.parent));
     };
 }

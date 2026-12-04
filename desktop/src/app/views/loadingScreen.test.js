@@ -67,6 +67,7 @@ describe('main/views/loadingScreen', () => {
             isDestroyed: jest.fn(() => false),
         };
         const loadingScreen = new LoadingScreen(mainWindow);
+        loadingScreen.ensureView();
 
         beforeEach(() => {
             mainWindow.contentView.children = [];
@@ -122,6 +123,7 @@ describe('main/views/loadingScreen', () => {
         beforeEach(() => {
             jest.clearAllMocks();
             loadingScreen = new LoadingScreen(mainWindow);
+            loadingScreen.ensureView();
             loadingScreen.view.webContents.isLoading.mockReturnValue(false);
             loadingScreen.show();
             loadingScreen.view.webContents.send.mockClear();
@@ -177,6 +179,7 @@ describe('main/views/loadingScreen', () => {
 
         beforeEach(() => {
             loadingScreen = new LoadingScreen(mainWindow);
+            loadingScreen.ensureView();
             loadingScreen.view.webContents.isLoading.mockReturnValue(false);
             loadingScreen.show();
         });
@@ -217,7 +220,7 @@ describe('main/views/loadingScreen', () => {
         it('should cancel the fallback when the renderer reports the end of the fade', () => {
             loadingScreen.fade();
             loadingScreen.handleAnimationFinished();
-            expect(jest.getTimerCount()).toBe(0);
+            expect(jest.getTimerCount()).toBe(1); // only the timer that releases the view is left
 
             jest.advanceTimersByTime(5000);
 
@@ -232,6 +235,60 @@ describe('main/views/loadingScreen', () => {
             jest.advanceTimersByTime(5000);
 
             expect(mainWindow.contentView.removeChildView).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('release', () => {
+        const mainWindow = {
+            contentView: {
+                addChildView: jest.fn(),
+                removeChildView: jest.fn(),
+                on: jest.fn(),
+            },
+            webContents: {id: 1},
+            isDestroyed: jest.fn(() => false),
+            focus: jest.fn(),
+        };
+
+        it('should not have a view before the loading screen is first shown', () => {
+            const loadingScreen = new LoadingScreen(mainWindow);
+            expect(loadingScreen.view).toBeUndefined();
+        });
+
+        it('should close the view a while after the loading screen has gone, and make a new one when shown again', () => {
+            const loadingScreen = new LoadingScreen(mainWindow);
+            const register = jest.fn();
+            loadingScreen.registerThemeManager(register);
+            loadingScreen.show();
+            const first = loadingScreen.view;
+            expect(register).toHaveBeenCalledWith(first.webContents);
+            first.webContents.isLoading.mockReturnValue(false);
+            loadingScreen.show();
+            loadingScreen.fade();
+            loadingScreen.handleAnimationFinished();
+            expect(first.webContents.close).not.toHaveBeenCalled();
+            jest.advanceTimersByTime(30000);
+            expect(first.webContents.close).toHaveBeenCalled();
+            expect(loadingScreen.view).toBeUndefined();
+
+            loadingScreen.show();
+            expect(loadingScreen.view).not.toBe(first);
+            expect(register).toHaveBeenCalledWith(loadingScreen.view.webContents);
+        });
+
+        it('should keep the view when the loading screen is shown again before it is released', () => {
+            const loadingScreen = new LoadingScreen(mainWindow);
+            loadingScreen.show();
+            const first = loadingScreen.view;
+            first.webContents.isLoading.mockReturnValue(false);
+            loadingScreen.show();
+            loadingScreen.fade();
+            loadingScreen.handleAnimationFinished();
+            jest.advanceTimersByTime(10000);
+            loadingScreen.show();
+            jest.advanceTimersByTime(60000);
+            expect(first.webContents.close).not.toHaveBeenCalled();
+            expect(loadingScreen.view).toBe(first);
         });
     });
 });
