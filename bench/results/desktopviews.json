@@ -1,0 +1,318 @@
+{
+ "display": "desktop",
+ "samples": [
+  {
+   "tag": "dms opened",
+   "t": 1796422077253,
+   "windows": [
+    "main:normal:",
+    "main:normal:"
+   ],
+   "dms": {
+    "error": "\"undefined\" is not valid JSON"
+   },
+   "channels": {
+    "error": "no Mattermost view found for the channels window"
+   },
+   "views": [
+    [
+     "window",
+     "mattermost-desktop://renderer/loadingScreen.html",
+     false,
+     false
+    ],
+    [
+     "window",
+     "server/mock/messages/@alice",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/boosted.html?view=dms",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/loadingScreen.html",
+     false,
+     false
+    ],
+    [
+     "window",
+     "server/mock/channels/town-square",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/index.html",
+     false,
+     false
+    ]
+   ]
+  },
+  {
+   "tag": "after channels +0s",
+   "t": 1796422097577,
+   "windows": [
+    "main:normal:",
+    "dms:normal:",
+    "main:normal:"
+   ],
+   "dms": {
+    "vis": "visible",
+    "focus": false,
+    "path": "/mock/messages/@alice",
+    "ready": "complete",
+    "composer": true,
+    "posts": 0,
+    "inner": [
+     840,
+     720
+    ],
+    "body": 68,
+    "root": true,
+    "loading": false
+   },
+   "channels": {
+    "error": "\"undefined\" is not valid JSON"
+   },
+   "views": [
+    [
+     "window",
+     "mattermost-desktop://renderer/loadingScreen.html",
+     true,
+     false
+    ],
+    [
+     "window",
+     "server/mock/channels/release-5bd115",
+     true,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/boosted.html?view=channels",
+     true,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/loadingScreen.html",
+     false,
+     false
+    ],
+    [
+     "window",
+     "server/mock/messages/@alice",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/boosted.html?view=dms",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/loadingScreen.html",
+     false,
+     false
+    ],
+    [
+     "window",
+     "server/mock/channels/town-square",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/index.html",
+     false,
+     false
+    ]
+   ]
+  },
+  {
+   "tag": "after channels +8s",
+   "t": 1796422102630,
+   "windows": [
+    "channels:normal:",
+    "dms:normal:",
+    "main:normal:"
+   ],
+   "dms": {
+    "vis": "visible",
+    "focus": false,
+    "path": "/mock/messages/@alice",
+    "ready": "complete",
+    "composer": true,
+    "posts": 0,
+    "inner": [
+     840,
+     720
+    ],
+    "body": 68,
+    "root": true,
+    "loading": false
+   },
+   "channels": {
+    "vis": "visible",
+    "focus": false,
+    "path": "/mock/channels/release-5bd115",
+    "ready": "complete",
+    "composer": true,
+    "posts": 0,
+    "inner": [
+     840,
+     720
+    ],
+    "body": 37,
+    "root": true,
+    "loading": false
+   },
+   "views": [
+    [
+     "window",
+     "mattermost-desktop://renderer/loadingScreen.html",
+     false,
+     false
+    ],
+    [
+     "window",
+     "server/mock/channels/release-5bd115",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/boosted.html?view=channels",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/loadingScreen.html",
+     false,
+     false
+    ],
+    [
+     "window",
+     "server/mock/messages/@alice",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/boosted.html?view=dms",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/loadingScreen.html",
+     false,
+     false
+    ],
+    [
+     "window",
+     "server/mock/channels/town-square",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/index.html",
+     false,
+     false
+    ]
+   ]
+  },
+  {
+   "tag": "after openEntry",
+   "t": 1796422132402,
+   "windows": [
+    "channels:normal:",
+    "dms:normal:",
+    "main:normal:"
+   ],
+   "dms": {
+    "vis": "visible",
+    "focus": false,
+    "path": "/mock/messages/@bob",
+    "ready": "complete",
+    "composer": true,
+    "posts": 0,
+    "inner": [
+     840,
+     720
+    ],
+    "body": 64,
+    "root": true,
+    "loading": false
+   },
+   "channels": {
+    "vis": "visible",
+    "focus": false,
+    "path": "/mock/channels/quietreq-5bd115",
+    "ready": "complete",
+    "composer": true,
+    "posts": 0,
+    "inner": [
+     840,
+     720
+    ],
+    "body": 38,
+    "root": true,
+    "loading": false
+   },
+   "views": [
+    [
+     "window",
+     "mattermost-desktop://renderer/loadingScreen.html",
+     false,
+     false
+    ],
+    [
+     "window",
+     "server/mock/channels/quietreq-5bd115",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/boosted.html?view=channels",
+     false,
+     false
+    ],
+    [
+     "window",
+     "server/mock/messages/@bob",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/boosted.html?view=dms",
+     false,
+     false
+    ],
+    [
+     "window",
+     "server/mock/channels/town-square",
+     false,
+     false
+    ],
+    [
+     "window",
+     "mattermost-desktop://renderer/index.html",
+     false,
+     false
+    ]
+   ]
+  }
+ ]
+}

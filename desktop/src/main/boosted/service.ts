@@ -110,6 +110,10 @@ const profileSchema = Joi.object({
  * conversations that changed. Windows only read its state, so opening a second or third window
  * never causes another request.
  */
+// The dashboard shows five entries a section. It is given more than that to choose from, so that
+// requests waiting on others and the counts by topic are not cut short by the user's own requests.
+const DASHBOARD_POOL = {topics: 50, actions: 100};
+
 export class BoostedService extends EventEmitter {
     private client: MMClient;
     private running = false;
@@ -865,7 +869,7 @@ export class BoostedService extends EventEmitter {
         };
         base.dms = allDms.filter((e) => !favDms.has(e.channelId) && e.lastPostAt > 0).slice(0, settings.dmCount);
         base.channels = allChannels.filter((e) => !favChannels.has(e.channelId)).slice(0, settings.channelCount);
-        const dashboard = buildDashboard(inputs, (postId) => this.posts.get(this.postChannel.get(postId) ?? '')?.get(postId)?.create_at ?? 0, this.me, {topics: settings.topicCount, actions: settings.actionCount});
+        const dashboard = buildDashboard(inputs, (postId) => this.posts.get(this.postChannel.get(postId) ?? '')?.get(postId)?.create_at ?? 0, this.me, DASHBOARD_POOL);
         base.sentiments = listSentiments(inputs);
         base.tone = listTone(inputs);
         const byUsername = new Map([...this.users.values()].map((u) => [u.username, u]));

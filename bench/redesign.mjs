@@ -34,7 +34,13 @@ function assert(cond, message) {
         throw new Error(message);
     }
 }
+const UNTIL = opt('until', '');
+let reached = false;
 async function check(id, title, fn) {
+    if (reached) {
+        return;
+    }
+    reached = id === UNTIL;
     const t0 = Date.now();
     try {
         const detail = await fn();
@@ -168,7 +174,7 @@ const dmOf = (who) => fx.dms[who].id;
 const ch = (short) => fx.channels[short].id;
 
 async function start() {
-    app = await launch({variant, runDir, slot, mode, extraArgs: process.env.MM_BOOSTED_NETLOG ? [`--log-net-log=${process.env.MM_BOOSTED_NETLOG}.${Date.now()}`] : []});
+    app = await launch({variant, runDir, slot, mode, display: process.env.BENCH_DISPLAY === 'desktop' ? 'desktop' : 'weston', extraArgs: process.env.MM_BOOSTED_NETLOG ? [`--log-net-log=${process.env.MM_BOOSTED_NETLOG}.${Date.now()}`] : []});
     cdp = await app.connect();
     node = app.inspectPort ? await app.inspector() : null;
 }
@@ -509,6 +515,14 @@ try {
         assert(mine.every((a) => a.author && a.quote), 'an action of the user has no author or quote');
         assert(/Last updated: .*\d/.test(d.updated), 'no last-update time: ' + d.updated);
         await cdp.screenshot(SHELL, path.join(shots, 'main-dashboard-filled.png'));
+        // Rendering: nothing spills out of the page or of its own box, the switch sits left of Refresh,
+        // and the text is drawn in the intended typeface.
+        const layout = () => shell(`JSON.stringify((() => { const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top), Math.round(r.right), Math.round(r.bottom)]; }; const page = document.querySelector('.boosted-content'); const spill = [...document.querySelectorAll('#boosted-dashboard *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > innerWidth + 1 || r.left < -1); }).map((e) => e.className || e.tagName).slice(0, 5); const clipped = [...document.querySelectorAll('#boosted-dashboard .boosted-item__title, #boosted-dashboard h1, #boosted-dashboard h2, #boosted-dashboard .boosted-go')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).textOverflow !== 'ellipsis').map((e) => e.innerText.slice(0, 30)).slice(0, 5); return {inner: [innerWidth, innerHeight], dpr: devicePixelRatio, hscroll: page.scrollWidth > page.clientWidth + 1, spill, clipped, toggle: box('boosted-sentiment-toggle'), refresh: box('boosted-refresh'), font: getComputedStyle(document.querySelector('#boosted-dashboard h1')).fontFamily, drawn: ['Ubuntu Sans', 'Ubuntu'].filter((f) => document.fonts.check('16px \"' + f + '\"')), orange: getComputedStyle(document.querySelector('.boosted-count')).color}; })())`);
+        const look = JSON.parse(await layout());
+        assert(!look.hscroll && look.spill.length === 0 && look.clipped.length === 0, 'something does not fit: ' + JSON.stringify(look));
+        assert(look.toggle[2] <= look.refresh[0] && Math.abs((look.toggle[1] + look.toggle[3]) - (look.refresh[1] + look.refresh[3])) <= 8, 'the switch is not beside Refresh, to its left: ' + JSON.stringify(look));
+        assert(look.orange === 'rgb(233, 84, 32)', 'the accent colour is not the orange: ' + look.orange);
+        assert(/^"?Ubuntu/.test(look.font) && look.drawn.length > 0, 'the headings are not set in the Ubuntu typeface: ' + look.font + ' ' + look.drawn);
         // The Sentiment switch changes the right-hand panel only, and Refresh keeps the chosen view.
         const left = () => shell(`document.querySelector('.boosted-dashboard__main').innerText + '|' + document.querySelector('.boosted-dashboard__changed').innerText`);
         const before = await left();
@@ -520,6 +534,8 @@ try {
         assert(tone.channels.length === Math.min(10, s.tone.channels.length) && tone.channels.length > 0 && tone.dms.length <= 10, 'the tone lists do not hold the recent conversations: ' + JSON.stringify(tone));
         const scored = tone.channels.map((c) => c[1]).filter((x) => x !== '').map(Number);
         assert(scored.length > 0 && scored.every((x) => x >= -1 && x <= 1) && JSON.stringify(scored) === JSON.stringify([...scored].sort((a, b) => a - b)), 'channel tone is not sorted from negative to positive within -1..1: ' + JSON.stringify(tone.channels));
+        const lookTone = JSON.parse(await layout());
+        assert(!lookTone.hscroll && lookTone.spill.length === 0 && lookTone.clipped.length === 0 && JSON.stringify(lookTone.toggle) === JSON.stringify(look.toggle), 'the tone view does not fit, or the switch moved: ' + JSON.stringify(lookTone));
         await cdp.screenshot(SHELL, path.join(shots, 'main-dashboard-tone.png'));
         await click(SHELL, '#boosted-refresh');
         await sleep(1500);
@@ -537,17 +553,12 @@ try {
         assert(/^Since your last review · Today, \d/.test(again.text) && Date.now() - again.time < 60000 && again.topics === 0 && /Nothing has changed/.test(again.empty), 'the review time or what changed since is wrong: ' + JSON.stringify(again));
         await mainSection('settings');
         await mainSection('dashboard');
-        // The two dashboard sizes are settings of their own.
+        // The settings describe the dashboard as it is: no size of its own, a note instead.
         await mainSection('settings');
-        await setInput(SHELL, '#boosted-setting-topic-count', 2);
-        await setInput(SHELL, '#boosted-setting-action-count', 1);
-        await click(SHELL, '#boosted-settings-save');
-        const cut = await waitState((x) => x.topics.length === 2 && x.actions.length === 1, 'the dashboard to shrink', 15000);
-        assert(cut.actions[0].status === 'open' && cut.actions[0].owner === fx.me, 'the one action kept should be an open one of the user');
-        await saveSettings({topicCount: 10, actionCount: 10});
-        await waitState((x) => x.topics.length === s.topics.length, 'the dashboard to grow back', 15000);
+        assert(await shell(`!document.getElementById('boosted-setting-topic-count') && !document.getElementById('boosted-setting-action-count') && /five most pressing/.test(document.getElementById('boosted-setting-dashboard-note').innerText)`), 'the settings still offer dashboard sizes, or do not describe the dashboard');
+        await cdp.screenshot(SHELL, path.join(shots, 'main-settings-boosted.png'));
         await mainSection('dashboard');
-        return {mine: d.mine, waiting: d.waiting, topics: d.topics, bars: d.bars, owners: d.owner, due: d.due};
+        return {mine: d.mine, waiting: d.waiting, topics: d.topics, bars: d.bars, owners: d.owner, due: d.due, look};
     });
     await check('G4', 'Invalid model output is rejected: no ungrounded claim, no invented owner or date, no markup', async () => {
         const s = await state();

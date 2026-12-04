@@ -20,7 +20,7 @@ const PROMPT_LABELS: Record<keyof Prompts, string> = {
     topics: 'Topics: what to extract',
     actions: 'Actions: what to extract',
     importance: 'Importance: how to score',
-    sentiment: 'Sentiment: how to read the mood',
+    sentiment: 'Conversation tone: how to read the mood',
 };
 
 type Note = {kind: 'ok' | 'error'; text: string};
@@ -133,8 +133,7 @@ export default function BoostedSettingsPanel({settings}: {settings: SettingsView
             {number('boosted-setting-channel-count', 'Channels shown (M)', 'The channels most relevant to you right now.', draft.channelCount, 1, 200, (channelCount) => change({channelCount}))}
 
             <h2>{'Dashboard'}</h2>
-            {number('boosted-setting-topic-count', 'Key topics shown', 'The most recent topics.', draft.topicCount, 1, 100, (topicCount) => change({topicCount}))}
-            {number('boosted-setting-action-count', 'Actions shown', 'Open actions first: yours, then by due date. Completed ones fill what is left.', draft.actionCount, 1, 100, (actionCount) => change({actionCount}))}
+            <small id='boosted-setting-dashboard-note'>{'Needs my reply, Open requests by topic, Waiting on others and What changed each show the five most pressing entries. Conversation tone, behind the Sentiment switch, covers the 10 most recently active direct conversations and the 10 most recently active channels. All of it comes from model analysis: it needs a model assigned to each task below, and Conversation tone needs one allowed to receive the kind of conversation it scores.'}</small>
 
             <h2>{'Model analysis'}</h2>
             <label className='boosted-check'>

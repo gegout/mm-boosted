@@ -17,7 +17,7 @@
     line-height: 20px;
     -webkit-app-region: no-drag;
 
-    h1, h2, h3 { margin: 0; font-weight: 600; }
+    h1, h2, h3 { margin: 0; font-weight: 600; font-family: inherit; }
     h1 { font-size: 16px; display: flex; align-items: center; gap: 8px; }
     .boosted-logo { flex: none; }
     h2 { font-size: 16px; margin: 20px 0 8px; }
@@ -106,7 +106,9 @@ body.boosted-covered #tabBar { visibility: hidden; }
     &--active { color: var(--b-orange) !important; border-bottom-color: var(--b-orange); font-weight: 600; }
 }
 
-.boosted-content { flex: 1; overflow-y: auto; padding: 8px 32px 32px; }
+// The gutter is kept whether or not there is something to scroll, so that nothing moves
+// sideways when a taller view brings the scrollbar in.
+.boosted-content { flex: 1; overflow-y: auto; scrollbar-gutter: stable; padding: 8px 32px 32px; }
 .boosted-section { max-width: 1100px; margin: 0 auto; }
 
 // ---- dashboard ----

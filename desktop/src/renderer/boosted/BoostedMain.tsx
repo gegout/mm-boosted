@@ -338,6 +338,14 @@ function Dashboard({state}: {state: BoostedState}) {
                             />
                         </div>
                         <p className='boosted-tone__legend'>{'−1 negative · 0 neutral · +1 positive'}</p>
+                        {[...state.tone.dms, ...state.tone.channels].every((e) => e.score === null) && (
+                            <p
+                                className='boosted-empty'
+                                id='boosted-tone-hint'
+                            >
+                                {'No conversation has been read for tone yet. In Settings → mm-boosted, turn model analysis on and assign a model to "Conversation tone".'}
+                            </p>
+                        )}
                     </aside>
                 ) : (
                     <aside className='boosted-dashboard__side'>

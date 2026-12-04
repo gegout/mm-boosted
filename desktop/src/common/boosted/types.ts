@@ -20,8 +20,8 @@ export type ModelEndpoint = {
 export type BoostedSettings = {
     dmCount: number; // N
     channelCount: number; // M
-    topicCount: number; // key topics on the dashboard
-    actionCount: number; // actions on the dashboard
+    topicCount: number; // no longer used: the dashboard shows five entries a section
+    actionCount: number; // no longer used
     analysisEnabled: boolean;
     analysisWindowHours: number;
     batchSize: number; // conversations sent to a model in one request
