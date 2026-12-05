@@ -1,6 +1,11 @@
 # End-to-end stability report: three-window desktop application
 
-**Final verdict: BLOCKED.** The soak case (K1) still fails on the confirming soak (build `98a1708`):
+**Final verdict: BLOCKED, with both open items deferred by the user.** On 2026-12-05 the user
+decided that the soak memory growth and the idle CPU while minimised are minor from now on and will
+be looked at later. They no longer hold up other work. The verdict is not changed to PASS: the
+original criteria ask for the budgets to hold and the soak to pass, and they do not.
+
+The soak case (K1) fails on the confirming soak (build `98a1708`):
 
 - **Soak memory growth 6.4%** against a budget of 5% (705 → 750 MiB between the equivalent idle
   checkpoints, 764 MiB after one more round). One cause was found and fixed (notifications kept by
