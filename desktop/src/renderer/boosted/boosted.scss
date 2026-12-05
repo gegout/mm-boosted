@@ -1,4 +1,5 @@
 // mm-boosted: the main page and the list windows.
+.darkMode { --b-orange-text: #f2703d; }
 .boosted {
     --b-bg: rgb(var(--center-channel-bg-rgb, 255, 255, 255));
     --b-fg: rgb(var(--center-channel-color-rgb, 63, 67, 80));
@@ -10,7 +11,10 @@
 
     color: var(--b-fg);
     background: var(--b-bg);
-    --b-orange: #e95420;
+    --b-orange: #e95420; // fills and lines
+    // Text in orange: darker on a light page, lighter on a dark one, for a contrast of 4.5:1.
+    // A dark theme sets --b-orange-text (the .darkMode class below, or the server's theme).
+    --b-orange-ink: var(--b-orange-text, #c7400f);
 
     font-family: 'Ubuntu Sans', Ubuntu, 'Open Sans', system-ui, sans-serif;
     font-size: 14px;
@@ -103,7 +107,7 @@ body.boosted-covered #tabBar { visibility: hidden; }
     white-space: nowrap;
 
     &:hover { background: var(--b-hover); }
-    &--active { color: var(--b-orange) !important; border-bottom-color: var(--b-orange); font-weight: 600; }
+    &--active { color: var(--b-orange-ink) !important; border-bottom-color: var(--b-orange); font-weight: 600; }
 }
 
 // The gutter is kept whether or not there is something to scroll, so that nothing moves
@@ -131,7 +135,7 @@ body.boosted-covered #tabBar { visibility: hidden; }
 }
 
 .boosted .boosted-button--large { display: inline-flex; align-items: center; gap: 6px; padding: 10px 16px; font-size: 16px; border-color: var(--b-soft); border-radius: 2px; }
-.boosted-count { margin-left: 16px; color: var(--b-orange); }
+.boosted-count { margin-left: 16px; color: var(--b-orange-ink); }
 .boosted-icon { flex: none; }
 
 // Grey when off, orange when on; it stays in the same place in both states.
@@ -185,7 +189,7 @@ body.boosted-covered #tabBar { visibility: hidden; }
     border: 0;
     background: none;
     padding: 0;
-    color: var(--b-orange) !important;
+    color: var(--b-orange-ink) !important;
     font-size: inherit;
     text-decoration: underline;
     text-underline-offset: 3px;

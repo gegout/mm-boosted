@@ -131,6 +131,14 @@ const setTheme = (theme: Theme) => {
     document.body.style.setProperty('--mention-color-rgb', toRgbValues(theme.mentionColor));
     document.body.style.setProperty('--center-channel-bg', theme.centerChannelBg);
     document.body.style.setProperty('--center-channel-bg-rgb', toRgbValues(theme.centerChannelBg));
+
+    // mm-boosted: orange text is lighter on a dark page (see boosted.scss).
+    const [r, g, b] = toRgbValues(theme.centerChannelBg).split(',').map(Number);
+    if (((0.2126 * r) + (0.7152 * g) + (0.0722 * b)) < 128) {
+        document.body.style.setProperty('--b-orange-text', '#f2703d');
+    } else {
+        document.body.style.removeProperty('--b-orange-text');
+    }
     document.body.style.setProperty('--center-channel-color', theme.centerChannelColor);
     document.body.style.setProperty('--center-channel-color-rgb', toRgbValues(theme.centerChannelColor));
     document.body.style.setProperty('--new-message-separator', theme.newMessageSeparator);
@@ -181,6 +189,7 @@ const resetTheme = () => {
     document.body.style.removeProperty('--mention-color-rgb');
     document.body.style.removeProperty('--center-channel-bg');
     document.body.style.removeProperty('--center-channel-bg-rgb');
+    document.body.style.removeProperty('--b-orange-text');
     document.body.style.removeProperty('--center-channel-color');
     document.body.style.removeProperty('--center-channel-color-rgb');
     document.body.style.removeProperty('--new-message-separator');

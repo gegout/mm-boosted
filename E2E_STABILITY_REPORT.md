@@ -13,16 +13,15 @@
 Foreground idle CPU held at every checkpoint (0.56–0.62%).
 
 **Not re-verified on the last build.** The dashboard was redesigned and five defects found by the UI
-suite were fixed after that soak. The last build passed the UI suite (136 of 137 on the real desktop
+suite were fixed after that soak. The last build passed the UI suite (137 of 137 on the real desktop
 session and headless), the redesign checks (34 of 34) and the unit tests (116), but the full
 42-case campaign and the soak were not run again on it, and the packaged build was not rebuilt.
 
 The packaged build's higher CPU in the first minutes after launch (1.39% in minutes 2–10, 0.24%
 settled) was accepted by the user as settling time; it is no longer counted against the verdict.
 
-**Intervention needed:** a decision on the orange text (see
-[UI suite](#ui-suite-137-checks-on-the-real-desktop-session)), and the screen unlocked for anything
-that has to be seen on the monitor itself.
+**Intervention needed:** none to continue. Anything that has to be seen on the monitor itself
+needs the screen unlocked.
 
 **Initial verdict (separate): FAIL** — 28 PASS, 10 FAIL, 1 BLOCKED on commit `d9da653`.
 
@@ -386,18 +385,19 @@ accessibility (3), restart (4). Pixel checks read screenshots (`bench/e2e/pixels
 
 | Run | Pass | Fail | Result file |
 |---|---|---|---|
-| Real GNOME session (`BENCH_DISPLAY=desktop`) | 136 | 1 | `bench/results/ui100-desktop.json` |
-| Headless Weston | 136 | 1 | `bench/results/ui100-weston.json` |
+| Real GNOME session (`BENCH_DISPLAY=desktop`) | 137 | 0 | `bench/results/ui100-desktop.json` |
+| Headless Weston | 137 | 0 | `bench/results/ui100-weston.json` |
 
 **Limit of the desktop run: the screen was locked.** GNOME presents no window while locked (the
 page got 1 frame in 2 s). The suite forces each frame by taking a screenshot of the page, so what
 was checked is what the application draws, on the real session's GPU and fonts. What the monitor
 shows, window decorations and focus were not observed.
 
-**The one failing check, left failing on purpose:** the orange `#e95420` on white has a contrast of
-3.65:1; small text is asked 4.5:1 (WCAG AA). It concerns the links, the counter and the active tab.
-The colour comes from the requested design, so it was not changed. A darker orange for text
-(for example `#c7400f`, about 5:1) would pass.
+**Orange text darkened at the user's request.** The orange `#e95420` on white has a contrast of
+3.65:1; small text is asked 4.5:1 (WCAG AA). Text in orange (links, the counter, the active tab) is
+now `#c7400f` on a light page (5.0:1) and `#f2703d` on a dark one (5.5:1 or more). Bars, the switch,
+the tab underline and the marker of the first request keep `#e95420`. The contrast check, which
+failed before (136 of 137), now passes without exception for orange.
 
 Defects the suite found, all fixed and passing on both runs:
 

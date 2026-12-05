@@ -35,7 +35,8 @@ const results = [];
 const out = {label: LABEL, display: DISPLAY, at: new Date().toISOString(), results};
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 const save = () => fs.writeFileSync(path.join(RESULTS, `${LABEL}.json`), JSON.stringify({...out, counts: results.reduce((c, r) => ({...c, [r.status]: (c[r.status] || 0) + 1}), {})}, null, 1));
-const ORANGE = [233, 84, 32];
+const ORANGE = [233, 84, 32]; // fills and lines
+const INK = [199, 64, 15]; // orange text on a light page
 const GREY = [181, 172, 166];
 
 // ---- instruments ----------------------------------------------------------------------------
@@ -142,7 +143,7 @@ const CONTRAST = `(() => {
         const ratio = (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
         const size = parseFloat(getComputedStyle(e).fontSize);
         const bold = Number(getComputedStyle(e).fontWeight) >= 700;
-        rows.push({text: e.innerText.trim().slice(0, 24), ratio: Math.round(ratio * 100) / 100, large: size >= 24 || (bold && size >= 18.66), orange: Math.abs(fg.r - 233) < 4 && Math.abs(fg.g - 84) < 4 && Math.abs(fg.b - 32) < 4, bg: [bg.r, bg.g, bg.b].map(Math.round)});
+        rows.push({text: e.innerText.trim().slice(0, 24), ratio: Math.round(ratio * 100) / 100, large: size >= 24 || (bold && size >= 18.66), bg: [bg.r, bg.g, bg.b].map(Math.round)});
     }
     return {n: rows.length, min: Math.min(...rows.map((r) => r.ratio)), belowAA: rows.filter((r) => r.ratio < (r.large ? 3 : 4.5)).slice(0, 8), below3: rows.filter((r) => r.ratio < 3).slice(0, 8), bg: rows[0]?.bg};
 })()`;
@@ -934,9 +935,9 @@ try {
     });
     await T('Colours', 'The counter and the links are in the orange of the design (pixels)', async () => {
         const f = await shot(SHELL, 'orange');
-        const px = pixels(f, [{name: 'count', rect: await rectOf('.boosted-count'), color: ORANGE}, {name: 'link', rect: await rectOf('#boosted-actions .boosted-source'), color: ORANGE}], await dpr());
+        const px = pixels(f, [{name: 'count', rect: await rectOf('.boosted-count'), color: INK}, {name: 'link', rect: await rectOf('#boosted-actions .boosted-source'), color: INK}], await dpr());
         const css = await json(`[getComputedStyle(document.querySelector('.boosted-count')).color, getComputedStyle(document.querySelector('#boosted-actions .boosted-source')).color]`);
-        assert(css.every((c) => c === 'rgb(233, 84, 32)') && px.count.share > 0.05 && px.link.share > 0.03, JSON.stringify({css, count: px.count.share, link: px.link.share}));
+        assert(css.every((c) => c === 'rgb(199, 64, 15)') && px.count.share > 0.05 && px.link.share > 0.03, JSON.stringify({css, count: px.count.share, link: px.link.share}));
     });
     await T('Colours', 'Lines separate the header, the two panels and the bottom section (pixels)', async () => {
         await js(`document.querySelector('.boosted-dashboard__changed').scrollIntoView({block: 'end'})`);
@@ -952,7 +953,7 @@ try {
     });
     await T('Colours', 'Black text and grey notes are readable on the page (contrast 4.5:1, links apart)', async () => {
         const c = await json(CONTRAST);
-        const notOrange = c.belowAA.filter((r) => !r.orange);
+        const notOrange = c.belowAA;
         assert(notOrange.length === 0, JSON.stringify(notOrange));
         return {texts: c.n, lowest: c.min};
     });
@@ -961,7 +962,7 @@ try {
         assert(c.belowAA.length === 0, `${c.belowAA.length} pieces of text below 4.5:1 (3:1 when large), lowest ${c.min}:1, for example ${JSON.stringify(c.belowAA.slice(0, 3))}`);
     });
     await T('Colours', 'On a dark theme the page is dark and its text light (pixels and contrast)', async () => {
-        await js(`document.querySelector('.boosted-main').style.cssText = '--center-channel-bg-rgb: 30, 33, 40; --center-channel-color-rgb: 221, 223, 228;'`);
+        await js(`document.querySelector('.boosted-main').style.cssText = '--center-channel-bg-rgb: 30, 33, 40; --center-channel-color-rgb: 221, 223, 228; --b-orange-text: #f2703d;'`);
         await sleep(200);
         const f = await shot(SHELL, 'dark');
         const r = await rectOf('.boosted-dashboard__main');
@@ -969,7 +970,7 @@ try {
         const c = await json(CONTRAST);
         const sw = await json(`({knob: getComputedStyle(document.querySelector('.boosted-switch__knob')).backgroundColor, h1: getComputedStyle(document.querySelector('#boosted-dashboard h1')).color})`);
         await js(`document.querySelector('.boosted-main').style.cssText = ''`);
-        const bad = c.belowAA.filter((x) => !x.orange);
+        const bad = c.belowAA;
         assert(px.page.mean.every((v) => v < 90) && bad.length === 0 && sw.h1 === 'rgb(221, 223, 228)', JSON.stringify({mean: px.page.mean, bad, sw, lowest: c.min}));
         return {mean: px.page.mean, lowest: c.min};
     });

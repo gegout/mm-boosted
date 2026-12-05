@@ -1,14 +1,14 @@
 {
  "label": "ui100-weston",
  "display": "weston",
- "at": "2026-12-05T00:33:20.375Z",
+ "at": "2026-12-05T15:11:40.975Z",
  "results": [
   {
    "id": "001",
    "group": "Header",
    "title": "The brand reads \"Canonical\" and \"mm-boosted\"",
    "status": "PASS",
-   "ms": 3
+   "ms": 4
   },
   {
    "id": "002",
@@ -33,91 +33,91 @@
    "detail": {
     "line": 1
    },
-   "ms": 1287
+   "ms": 1279
   },
   {
    "id": "005",
    "group": "Header",
    "title": "Settings becomes the active tab when chosen, and Dashboard stops being it",
    "status": "PASS",
-   "ms": 517
+   "ms": 520
   },
   {
    "id": "006",
    "group": "Header",
    "title": "\"Direct messages\" opens its window, and a second click does not open another",
    "status": "PASS",
-   "ms": 1260
+   "ms": 1243
   },
   {
    "id": "007",
    "group": "Header",
    "title": "\"Channels\" opens its window, and a second click does not open another",
    "status": "PASS",
-   "ms": 1243
+   "ms": 1244
   },
   {
    "id": "008",
    "group": "Header",
    "title": "The header fits on one line at the default size",
    "status": "PASS",
-   "ms": 5
+   "ms": 16
   },
   {
    "id": "009",
    "group": "States",
    "title": "With analysis off the dashboard says so and offers nothing invented",
    "status": "PASS",
-   "ms": 516
+   "ms": 517
   },
   {
    "id": "010",
    "group": "States",
    "title": "The counter beside \"Needs my reply\" reads 0 when there is nothing",
    "status": "PASS",
-   "ms": 3
+   "ms": 2
   },
   {
    "id": "011",
    "group": "States",
    "title": "Conversation tone without a model lists the recent conversations unscored, with a hint",
    "status": "PASS",
-   "ms": 521
+   "ms": 526
   },
   {
    "id": "012",
    "group": "States",
    "title": "Analysis on without a model: the dashboard says no model is assigned",
    "status": "PASS",
-   "ms": 1336
+   "ms": 1332
   },
   {
    "id": "013",
    "group": "States",
    "title": "A model allowed to receive nothing: the dashboard says so",
    "status": "PASS",
-   "ms": 815
+   "ms": 822
   },
   {
    "id": "014",
    "group": "States",
    "title": "The blocked status is drawn in the error colour (pixels)",
    "status": "PASS",
-   "ms": 940
+   "ms": 918
   },
   {
    "id": "015",
    "group": "States",
    "title": "A model that fails: the dashboard says it could not be reached",
    "status": "PASS",
-   "ms": 330
+   "ms": 324
   },
   {
    "id": "016",
    "group": "States",
    "title": "Once the model answers, the status line goes away and the dashboard fills",
    "status": "PASS",
-   "ms": 845
+   "ms": 843
   },
   {
    "id": "017",
@@ -145,21 +145,21 @@
    "group": "Needs my reply",
    "title": "Only the first request carries the orange bar (pixels)",
    "status": "PASS",
-   "ms": 881
+   "ms": 876
   },
   {
    "id": "021",
    "group": "Needs my reply",
    "title": "A long message is quoted in 140 characters at most, ending in an ellipsis",
    "status": "PASS",
-   "ms": 9
+   "ms": 7
   },
   {
    "id": "022",
    "group": "Needs my reply",
    "title": "A message of several lines is quoted on one line",
    "status": "PASS",
-   "ms": 8
+   "ms": 7
   },
   {
    "id": "023",
@@ -180,21 +180,21 @@
    "group": "Needs my reply",
    "title": "A request made in a thread offers \"Open thread\", one in the channel \"Open message\"",
    "status": "PASS",
-   "ms": 11
+   "ms": 14
   },
   {
    "id": "026",
    "group": "Needs my reply",
    "title": "A request nobody owns counts as needing a reply; one owned by someone else does not",
    "status": "PASS",
-   "ms": 5
+   "ms": 7
   },
   {
    "id": "027",
    "group": "Needs my reply",
    "title": "Characters of other scripts and emoji are kept in the title",
    "status": "PASS",
-   "ms": 4
+   "ms": 8
   },
   {
    "id": "028",
@@ -202,9 +202,9 @@
    "title": "\"Open message\" shows the exact message in the Channels window",
    "status": "PASS",
    "detail": {
-    "ms": 646
+    "ms": 696
    },
-   "ms": 650
+   "ms": 704
   },
   {
    "id": "029",
@@ -212,10 +212,10 @@
    "title": "The conversation link opens that channel in the Channels window",
    "status": "PASS",
    "detail": {
-    "ms": 122,
-    "conversation": "#release 739d6c ↗"
+    "ms": 167,
+    "conversation": "#release 4d9004 ↗"
    },
-   "ms": 127
+   "ms": 173
   },
   {
    "id": "030",
@@ -223,9 +223,9 @@
    "title": "With the Channels window closed, a link opens it again on the message",
    "status": "PASS",
    "detail": {
-    "ms": 2339
+    "ms": 2489
    },
-   "ms": 3582
+   "ms": 3728
   },
   {
    "id": "031",
@@ -246,21 +246,21 @@
     1,
     1
    ],
-   "ms": 1
+   "ms": 0
   },
   {
    "id": "033",
    "group": "By topic",
    "title": "Bar lengths are in proportion to the numbers",
    "status": "PASS",
-   "ms": 1
+   "ms": 0
   },
   {
    "id": "034",
    "group": "By topic",
    "title": "The first bar is orange and the others grey (pixels)",
    "status": "PASS",
-   "ms": 965
+   "ms": 945
   },
   {
    "id": "035",
@@ -270,7 +270,7 @@
    "detail": {
     "cut": 3
    },
-   "ms": 3
+   "ms": 2
   },
   {
    "id": "036",
@@ -278,16 +278,16 @@
    "title": "Each topic links to its conversation, and the link opens it",
    "status": "PASS",
    "detail": {
-    "ms": 181
+    "ms": 199
    },
-   "ms": 187
+   "ms": 206
   },
   {
    "id": "037",
    "group": "By topic",
    "title": "A topic without an open request has no bar",
    "status": "PASS",
-   "ms": 6
+   "ms": 4
   },
   {
    "id": "038",
@@ -322,7 +322,7 @@
    "group": "Waiting",
    "title": "The task starts in lower case after \"to\", except an acronym",
    "status": "PASS",
-   "ms": 12
+   "ms": 13
   },
   {
    "id": "042",
@@ -332,7 +332,7 @@
    "detail": {
     "shown": true
    },
-   "ms": 1
+   "ms": 0
   },
   {
    "id": "043",
@@ -340,9 +340,9 @@
    "title": "The link shows the message the follow-up comes from",
    "status": "PASS",
    "detail": {
-    "ms": 355
+    "ms": 334
    },
-   "ms": 366
+   "ms": 342
   },
   {
    "id": "044",
@@ -377,7 +377,7 @@
    "group": "What changed",
    "title": "A topic raised in two channels is listed once",
    "status": "PASS",
-   "ms": 0
+   "ms": 1
   },
   {
    "id": "049",
@@ -385,88 +385,88 @@
    "title": "The link shows the source message",
    "status": "PASS",
    "detail": {
-    "ms": 209
+    "ms": 230
    },
-   "ms": 215
+   "ms": 235
   },
   {
    "id": "050",
    "group": "What changed",
    "title": "Rows are separated by lines and aligned in columns",
    "status": "PASS",
-   "ms": 3
+   "ms": 4
   },
   {
    "id": "051",
    "group": "Review",
    "title": "A first visit says \"Your first review\"",
    "status": "PASS",
-   "ms": 525
+   "ms": 527
   },
   {
    "id": "052",
    "group": "Review",
    "title": "A glance of a few seconds is not a review",
    "status": "PASS",
-   "ms": 2525
+   "ms": 2524
   },
   {
    "id": "053",
    "group": "Review",
    "title": "Leaving after more than ten seconds records the review; the next visit says since when",
    "status": "PASS",
-   "detail": "Since your last review · Today, 01:34 AM",
-   "ms": 11527
+   "detail": "Since your last review · Today, 04:12 PM",
+   "ms": 11522
   },
   {
    "id": "054",
    "group": "Review",
    "title": "After a review, nothing older is listed under \"What changed\"",
    "status": "PASS",
-   "ms": 4
+   "ms": 3
   },
   {
    "id": "055",
    "group": "Review",
    "title": "A topic raised after the review appears, alone",
    "status": "PASS",
-   "ms": 698
+   "ms": 687
   },
   {
    "id": "056",
    "group": "Review",
    "title": "The review stays the same while the dashboard is being read",
    "status": "PASS",
-   "ms": 12011
+   "ms": 12009
   },
   {
    "id": "057",
    "group": "Review",
    "title": "A review made yesterday reads \"Yesterday, hh:mm\"",
    "status": "PASS",
-   "ms": 525
+   "ms": 522
   },
   {
    "id": "058",
    "group": "Review",
    "title": "An older review reads with its date",
    "status": "PASS",
-   "detail": "Since your last review · Nov 26, 01:34 AM",
-   "ms": 527
+   "detail": "Since your last review · Nov 26, 04:12 PM",
+   "ms": 522
   },
   {
    "id": "059",
    "group": "Review",
    "title": "A stored value that is not a time is treated as no review",
    "status": "PASS",
-   "ms": 525
+   "ms": 519
   },
   {
    "id": "060",
    "group": "Review",
    "title": "The time of the last update is shown under it",
    "status": "PASS",
-   "ms": 3
+   "ms": 4
   },
   {
    "id": "061",
@@ -480,7 +480,7 @@
    "group": "Switch",
    "title": "It sits immediately to the left of Refresh, on the same line",
    "status": "PASS",
-   "ms": 1
+   "ms": 2
   },
   {
    "id": "063",
@@ -494,7 +494,7 @@
    "group": "Switch",
    "title": "On, it is orange and the knob has moved to the right (pixels)",
    "status": "PASS",
-   "ms": 1127
+   "ms": 1154
   },
   {
    "id": "065",
@@ -508,14 +508,14 @@
    "group": "Switch",
    "title": "Switching changes the right-hand panel only",
    "status": "PASS",
-   "ms": 1
+   "ms": 0
   },
   {
    "id": "067",
    "group": "Switch",
    "title": "A second click in the same place brings the first view back",
    "status": "PASS",
-   "ms": 163
+   "ms": 164
   },
   {
    "id": "068",
@@ -532,7 +532,7 @@
    "group": "Switch",
    "title": "The chosen view is kept when going to Settings and back",
    "status": "PASS",
-   "ms": 680
+   "ms": 686
   },
   {
    "id": "070",
@@ -540,16 +540,16 @@
    "title": "Refresh fetches again and keeps the chosen view",
    "status": "PASS",
    "detail": {
-    "ms": 18886
+    "ms": 18908
    },
-   "ms": 1450
+   "ms": 1443
   },
   {
    "id": "071",
    "group": "Switch",
    "title": "Twenty quick clicks leave it in a consistent state",
    "status": "PASS",
-   "ms": 389
+   "ms": 448
   },
   {
    "id": "072",
@@ -566,14 +566,14 @@
    "detail": {
     "of": 48
    },
-   "ms": 9
+   "ms": 6
   },
   {
    "id": "074",
    "group": "Tone",
    "title": "They are the ten most recently active channels",
    "status": "PASS",
-   "ms": 7
+   "ms": 5
   },
   {
    "id": "075",
@@ -627,7 +627,7 @@
    "group": "Tone",
    "title": "Hovering a score says what the model read",
    "status": "PASS",
-   "ms": 0
+   "ms": 1
   },
   {
    "id": "081",
@@ -641,7 +641,7 @@
    "group": "Tone",
    "title": "A long channel name is cut and the score stays on the line",
    "status": "PASS",
-   "ms": 2
+   "ms": 1
   },
   {
    "id": "083",
@@ -649,9 +649,9 @@
    "title": "A channel name opens that channel",
    "status": "PASS",
    "detail": {
-    "ms": 207
+    "ms": 219
    },
-   "ms": 212
+   "ms": 223
   },
   {
    "id": "084",
@@ -668,21 +668,21 @@
     "+0.4",
     "+0.4"
    ],
-   "ms": 353
+   "ms": 362
   },
   {
    "id": "085",
    "group": "Tone",
    "title": "A person's name opens the direct conversation in the Direct messages window",
    "status": "PASS",
-   "ms": 275
+   "ms": 314
   },
   {
    "id": "086",
    "group": "Tone",
    "title": "A request made in a direct message is listed with a \"DM\" link that opens it",
    "status": "PASS",
-   "ms": 2332
+   "ms": 2357
   },
   {
    "id": "087",
@@ -692,7 +692,7 @@
    "detail": {
     "stacked": false
    },
-   "ms": 1946
+   "ms": 1930
   },
   {
    "id": "088",
@@ -702,7 +702,7 @@
    "detail": {
     "stacked": false
    },
-   "ms": 1838
+   "ms": 1827
   },
   {
    "id": "089",
@@ -712,7 +712,7 @@
    "detail": {
     "stacked": false
    },
-   "ms": 1809
+   "ms": 1803
   },
   {
    "id": "090",
@@ -722,7 +722,7 @@
    "detail": {
     "stacked": true
    },
-   "ms": 1780
+   "ms": 1781
   },
   {
    "id": "091",
@@ -732,7 +732,7 @@
    "detail": {
     "stacked": true
    },
-   "ms": 1776
+   "ms": 1781
   },
   {
    "id": "092",
@@ -742,7 +742,7 @@
    "detail": {
     "stacked": true
    },
-   "ms": 1744
+   "ms": 1740
   },
   {
    "id": "093",
@@ -755,7 +755,7 @@
      216
     ]
    },
-   "ms": 1832
+   "ms": 1844
   },
   {
    "id": "094",
@@ -768,7 +768,7 @@
      163
     ]
    },
-   "ms": 1804
+   "ms": 1817
   },
   {
    "id": "095",
@@ -781,7 +781,7 @@
      311
     ]
    },
-   "ms": 1787
+   "ms": 1779
   },
   {
    "id": "096",
@@ -789,9 +789,9 @@
    "title": "No piece of text lies on top of another (requests view)",
    "status": "PASS",
    "detail": {
-    "texts": 122
+    "texts": 121
    },
-   "ms": 534
+   "ms": 539
   },
   {
    "id": "097",
@@ -801,7 +801,7 @@
    "detail": {
     "texts": 139
    },
-   "ms": 536
+   "ms": 541
   },
   {
    "id": "098",
@@ -812,21 +812,21 @@
     "shown": true,
     "mine": 5
    },
-   "ms": 553
+   "ms": 554
   },
   {
    "id": "099",
    "group": "Layout",
    "title": "Zoomed to 150%: nothing spills, the switch stays beside Refresh",
    "status": "PASS",
-   "ms": 2385
+   "ms": 2404
   },
   {
    "id": "100",
    "group": "Layout",
    "title": "Zoomed to 75%: nothing spills, the switch stays beside Refresh",
    "status": "PASS",
-   "ms": 2392
+   "ms": 2395
   },
   {
    "id": "101",
@@ -838,7 +838,7 @@
     "inner": 800,
     "scrolled": 557
    },
-   "ms": 1350
+   "ms": 1384
   },
   {
    "id": "102",
@@ -849,7 +849,7 @@
     "Ubuntu Sans",
     "Ubuntu"
    ],
-   "ms": 521
+   "ms": 520
   },
   {
    "id": "103",
@@ -874,21 +874,21 @@
     "h1": 0.2144,
     "icon": 0.1178
    },
-   "ms": 1915
+   "ms": 1968
   },
   {
    "id": "105",
    "group": "Colours",
    "title": "The counter and the links are in the orange of the design (pixels)",
    "status": "PASS",
-   "ms": 835
+   "ms": 983
   },
   {
    "id": "106",
    "group": "Colours",
    "title": "Lines separate the header, the two panels and the bottom section (pixels)",
    "status": "PASS",
-   "ms": 934
+   "ms": 965
   },
   {
    "id": "107",
@@ -897,17 +897,16 @@
    "status": "PASS",
    "detail": {
     "texts": 125,
-    "lowest": 3.65
+    "lowest": 4.8
    },
-   "ms": 6
+   "ms": 11
   },
   {
    "id": "108",
    "group": "Colours",
    "title": "Orange links and the counter reach the 4.5:1 contrast asked of small text",
-   "status": "FAIL",
-   "detail": "8 pieces of text below 4.5:1 (3:1 when large), lowest 3.65:1, for example [{\"text\":\"Dashboard\",\"ratio\":3.65,\"large\":false,\"orange\":true,\"bg\":[255,255,255]},{\"text\":\"#xedge 739d6c ↗\",\"ratio\":3.65,\"large\":false,\"orange\":true,\"bg\":[255,255,255]},{\"text\":\"↗\",\"ratio\":3.65,\"large\":false,\"orange\":true,\"bg\":[255,255,255]}]",
-   "ms": 833
+   "status": "PASS",
+   "ms": 7
   },
   {
    "id": "109",
@@ -916,27 +915,27 @@
    "status": "PASS",
    "detail": {
     "mean": [
-     43,
+     44,
      45,
-     51
+     52
     ],
-    "lowest": 4.41
+    "lowest": 5.49
    },
-   "ms": 1318
+   "ms": 1341
   },
   {
    "id": "110",
    "group": "Settings",
    "title": "No size can be set for the dashboard; a note says what it shows",
    "status": "PASS",
-   "ms": 6
+   "ms": 5
   },
   {
    "id": "111",
    "group": "Settings",
    "title": "The four tasks are offered, the fourth named \"Conversation tone (sentiment)\"",
    "status": "PASS",
-   "ms": 3
+   "ms": 2
   },
   {
    "id": "112",
@@ -950,14 +949,14 @@
    "group": "Settings",
    "title": "The settings page fits at 1280 and at 700 px",
    "status": "PASS",
-   "ms": 1733
+   "ms": 1741
   },
   {
    "id": "114",
    "group": "Settings",
    "title": "A list size outside its range is brought back into it",
    "status": "PASS",
-   "ms": 12
+   "ms": 13
   },
   {
    "id": "115",
@@ -971,63 +970,63 @@
    "group": "Settings",
    "title": "With no model assigned to tone, scores go and the hint comes back",
    "status": "PASS",
-   "ms": 582
+   "ms": 590
   },
   {
    "id": "117",
    "group": "Settings",
    "title": "The other panels of Settings still open (Status)",
    "status": "PASS",
-   "ms": 873
+   "ms": 870
   },
   {
    "id": "118",
    "group": "Changes",
    "title": "A request marked done by a later message leaves \"Needs my reply\"",
    "status": "PASS",
-   "ms": 691
+   "ms": 685
   },
   {
    "id": "119",
    "group": "Changes",
    "title": "When the message behind a request is deleted, the request goes",
    "status": "PASS",
-   "ms": 903
+   "ms": 909
   },
   {
    "id": "120",
    "group": "Changes",
    "title": "When the message is edited, the quote follows",
    "status": "PASS",
-   "ms": 1177
+   "ms": 1174
   },
   {
    "id": "121",
    "group": "Changes",
    "title": "A request handed to someone else moves to \"Waiting on others\"",
    "status": "PASS",
-   "ms": 665
+   "ms": 662
   },
   {
    "id": "122",
    "group": "Changes",
    "title": "A new request arrives on the dashboard without touching Refresh",
    "status": "PASS",
-   "ms": 569
+   "ms": 561
   },
   {
    "id": "123",
    "group": "Changes",
    "title": "The orange bar has moved to the new first request (pixels)",
    "status": "PASS",
-   "ms": 939
+   "ms": 960
   },
   {
    "id": "124",
    "group": "Changes",
    "title": "Twenty quick changes of tab leave the dashboard whole",
    "status": "PASS",
-   "ms": 488
+   "ms": 532
   },
   {
    "id": "125",
@@ -1037,7 +1036,7 @@
    "detail": {
     "entries": 8
    },
-   "ms": 839
+   "ms": 834
   },
   {
    "id": "126",
@@ -1047,7 +1046,7 @@
    "detail": {
     "entries": 10
    },
-   "ms": 1009
+   "ms": 1113
   },
   {
    "id": "127",
@@ -1057,7 +1056,7 @@
    "detail": {
     "posts": 15
    },
-   "ms": 1839
+   "ms": 2010
   },
   {
    "id": "128",
@@ -1065,9 +1064,9 @@
    "title": "A message typed in the Channels window is sent once",
    "status": "PASS",
    "detail": {
-    "ms": 728
+    "ms": 744
    },
-   "ms": 862
+   "ms": 860
   },
   {
    "id": "129",
@@ -1088,7 +1087,7 @@
    "group": "Accessibility",
    "title": "Every button of the main page has a name",
    "status": "PASS",
-   "ms": 527
+   "ms": 525
   },
   {
    "id": "132",
@@ -1102,7 +1101,7 @@
     "Waiting on others",
     "What changed"
    ],
-   "ms": 329
+   "ms": 335
   },
   {
    "id": "133",
@@ -1114,7 +1113,7 @@
     "boosted-go boosted-conversation",
     "boosted-go boosted-source boosted-go--open"
    ],
-   "ms": 378
+   "ms": 391
   },
   {
    "id": "134",
@@ -1124,7 +1123,7 @@
    "detail": {
     "review": "Your first review"
    },
-   "ms": 4537
+   "ms": 4437
   },
   {
    "id": "135",
@@ -1134,14 +1133,14 @@
    "detail": {
     "modelRequestsSinceRestart": 2
    },
-   "ms": 2
+   "ms": 4
   },
   {
    "id": "136",
    "group": "Restart",
    "title": "The restarted page is drawn: title and tone scores hold dark pixels",
    "status": "PASS",
-   "ms": 860
+   "ms": 858
   },
   {
    "id": "137",
@@ -1159,7 +1158,7 @@
   ],
   "visible": "visible",
   "focus": false,
-  "framesIn2s": 135
+  "framesIn2s": 133
  },
  "content": {
   "actions": 21,
@@ -1171,7 +1170,6 @@
  },
  "shots": "/home/cgegout/.local/share/mm-boosted-bench/tmp/ui100-weston",
  "counts": {
-  "PASS": 136,
-  "FAIL": 1
+  "PASS": 137
  }
 }

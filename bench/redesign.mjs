@@ -521,7 +521,7 @@ try {
         const look = JSON.parse(await layout());
         assert(!look.hscroll && look.spill.length === 0 && look.clipped.length === 0, 'something does not fit: ' + JSON.stringify(look));
         assert(look.toggle[2] <= look.refresh[0] && Math.abs((look.toggle[1] + look.toggle[3]) - (look.refresh[1] + look.refresh[3])) <= 8, 'the switch is not beside Refresh, to its left: ' + JSON.stringify(look));
-        assert(look.orange === 'rgb(233, 84, 32)', 'the accent colour is not the orange: ' + look.orange);
+        assert(look.orange === 'rgb(199, 64, 15)', 'the accent colour is not the orange: ' + look.orange);
         assert(/^"?Ubuntu/.test(look.font) && look.drawn.length > 0, 'the headings are not set in the Ubuntu typeface: ' + look.font + ' ' + look.drawn);
         // The Sentiment switch changes the right-hand panel only, and Refresh keeps the chosen view.
         const left = () => shell(`document.querySelector('.boosted-dashboard__main').innerText + '|' + document.querySelector('.boosted-dashboard__changed').innerText`);
