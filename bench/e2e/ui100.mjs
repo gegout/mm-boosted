@@ -1112,8 +1112,45 @@ try {
         assert(info.posts > 3 && info.menu === 0 && info.composer[2] > 200 && px.list.dark > 0.005 && px.list.distinct > 30, JSON.stringify({info, dark: px.list.dark, distinct: px.list.distinct}));
         return {posts: info.posts};
     });
+    // The user's own navigation inside a window (a name clicked in a message, the channel switcher).
+    const go = (view, to) => S.cdp.value(view, `(() => { history.pushState({}, '', ${JSON.stringify(to)}); dispatchEvent(new PopStateEvent('popstate')); return true; })()`);
+    const pathOf = async (kind) => S.cdp.value(await S.webView(kind), 'location.pathname');
+    const settles = async (kind, pred, what) => {
+        for (let i = 0; i < 60; i++) {
+            const p = await pathOf(kind).catch(() => '');
+            if (pred(p)) {
+                return p;
+            }
+            await pump(await S.webView(kind));
+            await sleep(250);
+        }
+        throw new Error(`${what}; ${kind} shows ${await pathOf(kind).catch(() => '?')}`);
+    };
+    await T('Windows', 'A direct conversation reached from inside the Channels window moves to the Direct messages window', async () => {
+        await ensureWindow('dms');
+        const before = await pathOf('channels');
+        assert(/\/channels\//.test(before), 'the Channels window does not start on a channel: ' + before);
+        await go(await S.webView('channels'), `/${fx.team}/messages/@${fx.users.alice.username}`);
+        const dms = await settles('dms', (p) => p.endsWith('/messages/@' + fx.users.alice.username), 'the Direct messages window did not take the conversation');
+        const back = await settles('channels', (p) => p === before, 'the Channels window did not go back to its channel');
+        return {dms, back};
+    });
+    await T('Windows', 'A channel reached from inside the Direct messages window moves to the Channels window', async () => {
+        const before = await pathOf('dms');
+        assert(/\/messages\//.test(before), 'the Direct messages window does not show a direct conversation: ' + before);
+        await go(await S.webView('dms'), `/${fx.team}/channels/${C.a.name}`);
+        const ch = await settles('channels', (p) => p.endsWith('/channels/' + C.a.name), 'the Channels window did not take the channel');
+        const back = await settles('dms', (p) => p === before, 'the Direct messages window did not go back');
+        return {ch, back};
+    });
+    await T('Windows', 'After such a move each window still shows only its own kind', async () => {
+        await sleep(1500);
+        const [c, d] = [await pathOf('channels'), await pathOf('dms')];
+        assert(/\/channels\//.test(c) && /\/messages\//.test(d), JSON.stringify({channels: c, dms: d}));
+    });
     await T('Windows', 'A message typed in the Channels window is sent once', async () => {
-        const view = await S.webView('channels');
+        const view = (await S.openEntry('channels', C.edge.id, null, 30000)).view;
+        await viewShows('channels', channelShown(C.edge.name));
         await pump(view);
         const text = `ui100 outgoing ${fx.runId}`;
         const sent = await S.sendIn(view, C.edge.id, text);

@@ -360,7 +360,52 @@ export class BoostedWindows {
             throw new Error('The window could not be opened');
         }
         this.views[kind] = view.id;
+        this.homePath[kind] = path ?? first?.path;
+        const viewId = view.id;
+        WebContentsManager.getView(viewId)?.getWebContentsView().webContents.on('did-navigate-in-page', (_event: unknown, url: string) => this.keepInItsWindow(kind, viewId, url));
         return true;
+    };
+
+    // The last conversation of its own kind each window showed.
+    private homePath: Partial<Record<ListKind, string>> = {};
+
+    // Direct conversations belong to the Direct messages window and channels to the Channels
+    // window, however the user got there (a name clicked in a message, the channel switcher, a
+    // link). A conversation of the other kind is shown in its own window, and this one goes back
+    // to what it showed.
+    private keepInItsWindow = (kind: ListKind, viewId: string, url: string) => {
+        if (this.views[kind] !== viewId) {
+            return;
+        }
+        let pathname: string;
+        try {
+            pathname = decodeURIComponent(new URL(url).pathname);
+        } catch {
+            return;
+        }
+        const section = pathname.split('/')[2];
+        const shown: ListKind | null = section === 'messages' ? 'dms' : section === 'channels' ? 'channels' : null;
+        if (!shown) {
+            return; // a permalink, a thread, a system page: it settles on a conversation next
+        }
+        if (shown === kind) {
+            this.homePath[kind] = pathname;
+            return;
+        }
+        log.info('conversation moved to its own window', {from: kind, to: shown});
+        const back = this.homePath[kind];
+        if (back) {
+            this.navigate(kind, viewId, back);
+        }
+        const channelId = this.service.channelIdForPath(pathname);
+        if (channelId) {
+            this.service.setSelected(shown, channelId);
+        }
+        try {
+            this.openWindow(shown, pathname);
+        } catch (error) {
+            log.warn('could not open the other window', {message: (error as Error).message});
+        }
     };
 
     // Sends a window to a destination. A window that is still loading cannot navigate yet: the

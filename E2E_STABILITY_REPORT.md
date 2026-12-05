@@ -27,11 +27,20 @@ Foreground idle CPU held at every checkpoint (0.56–0.62%).
   and 3120 ms (`bench/e2e/startup.mjs`, 8 starts each): no slowdown of the application is shown,
   but the budget is not confirmed on the last build until it is measured on a quiet machine.
 
-With the screen unlocked, the UI suite passes 137 of 137 on the real desktop session with frames
-shown on screen. The redesign checks pass 34 of 34 headless and 32 of 34 on the real desktop: C2 and
-K1 fail there because focus stayed on the Channels window when the test asked for Direct messages.
-Cause not confirmed; the hypothesis is that GNOME on Wayland does not move focus without a real
-click, which the test cannot produce. To be checked by hand. The packaged build was not rebuilt.
+With the screen unlocked, the UI suite (now 140 checks) passes 140 of 140 on the real desktop
+session with frames shown on screen, and 140 of 140 headless. The redesign checks pass 34 of 34
+headless and 32 of 34 on the real desktop: C2 and K1 fail there on focus after a simulated click.
+**Checked by hand by the user (2026-12-05):** with real clicks the header buttons bring the right
+window to the front (focus log of `bench/e2e/focuswatch.mjs`); the two failures are a limit of
+simulated clicks on GNOME, not a defect.
+
+**Defect found by the user in that manual check, fixed (`windows.ts`):** a direct conversation was
+shown inside the Channels window. Nothing stopped a window from following the user's own
+navigation (a name clicked in a message, the channel switcher) to a conversation of the other kind.
+Now a conversation of the other kind opens in its own window and the first window goes back to what
+it showed. Three checks were added to the UI suite for it, in both directions. How the user reached
+the direct conversation was not recorded, so the exact path they took is not reproduced; the checks
+navigate the page the way the web app's own links do. The packaged build was not rebuilt.
 
 The packaged build's higher CPU in the first minutes after launch (1.39% in minutes 2–10, 0.24%
 settled) was accepted by the user as settling time; it is no longer counted against the verdict.

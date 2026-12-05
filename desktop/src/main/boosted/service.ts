@@ -259,6 +259,16 @@ export class BoostedService extends EventEmitter {
         this.emitState();
     };
 
+    /** The conversation a Mattermost route shows, when it is one this service knows. */
+    channelIdForPath = (pathname: string): string | null => {
+        for (const channel of this.channels.values()) {
+            if (this.conversationPath(channel) === pathname) {
+                return channel.id;
+            }
+        }
+        return null;
+    };
+
     // ---- synchronisation with the Mattermost server -------------------------
 
     private windowStart = () => Date.now() - (settingsStore.get().analysisWindowHours * HOUR);
