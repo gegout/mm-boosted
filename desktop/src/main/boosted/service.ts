@@ -152,7 +152,10 @@ export class BoostedService extends EventEmitter {
     private pauseLength = new Map<string, number>(); // endpoint id -> length of its last pause
     private resumeTimer?: NodeJS.Timeout;
     private lastSuccessAt: number | null = null;
-    private lastError: string | null = null;
+    private errors = new Map<string, string>(); // endpoint id -> its last failure, until it answers again
+    private get lastError(): string | null {
+        return [...this.errors.values()].pop() ?? null;
+    }
     private selected: {dms: string | null; channels: string | null} = {dms: null, channels: null};
 
     // Counters for tests and diagnostics: how many requests left for a model.
@@ -212,7 +215,7 @@ export class BoostedService extends EventEmitter {
         this.failed.clear();
         this.pausedUntil.clear();
         this.pauseLength.clear();
-        this.lastError = null;
+        this.errors.clear();
         this.syncedAt = null;
         this.selected = {dms: null, channels: null};
         this.emitState();
@@ -230,6 +233,13 @@ export class BoostedService extends EventEmitter {
         this.syncTimer = setTimeout(() => this.sync(), delay);
     };
 
+    // The user asked for fresh results: a model that was paused after a failure is asked now.
+    refresh = () => {
+        this.pausedUntil.clear();
+        this.failed.clear();
+        this.scheduleSync(0);
+    };
+
     settingsChanged = () => {
         // The analysis window may have grown: fetch again from its start.
         this.syncedTo.clear();
@@ -237,6 +247,7 @@ export class BoostedService extends EventEmitter {
         this.failed.clear();
         this.pausedUntil.clear();
         this.pauseLength.clear();
+        this.errors.clear();
         this.emitState();
         this.scheduleSync(0);
     };
@@ -599,6 +610,18 @@ export class BoostedService extends EventEmitter {
         return `/${team}/channels/${channel.name}`;
     };
 
+    // Plans again when the next pause ends. Called on every failure and on every plan that had
+    // to leave a paused model out, so that each paused model is asked again, not only the first.
+    private resumeAfterPause = () => {
+        clearTimeout(this.resumeTimer);
+        const now = Date.now();
+        const ends = [...this.pausedUntil.values()].filter((t) => t > now);
+        if (!ends.length) {
+            return;
+        }
+        this.resumeTimer = setTimeout(() => this.running && this.planAnalysis(), Math.max(1000, (Math.min(...ends) - now) + 500));
+    };
+
     private planAnalysis = () => {
         const settings = settingsStore.get();
         if (!settings.analysisEnabled || !this.me) {
@@ -612,12 +635,14 @@ export class BoostedService extends EventEmitter {
             slice(0, MAX_ANALYSED_CONVERSATIONS);
         const jobs: Array<Job & {size: number}> = [];
         const now = Date.now();
+        let waiting = false; // a paused model still has work to do
         for (const {channel, posts} of candidates) {
             const digest = conversationDigest(posts);
             const cached = this.analyses.get(channel.id);
             for (const [endpointId, tasks] of tasksByEndpoint(settings, channel.type)) {
                 const endpoint = settings.endpoints.find((e) => e.id === endpointId)!;
                 if ((this.pausedUntil.get(endpointId) ?? 0) > now) {
+                    waiting = true;
                     continue;
                 }
                 const by = `${endpoint.id}:${endpoint.model}`;
@@ -650,6 +675,9 @@ export class BoostedService extends EventEmitter {
             batch.size += job.size;
         }
         this.queue = batches;
+        if (waiting) {
+            this.resumeAfterPause();
+        }
         this.pump();
     };
 
@@ -729,7 +757,7 @@ export class BoostedService extends EventEmitter {
             }
             if (results.size) {
                 this.lastSuccessAt = Date.now();
-                this.lastError = null;
+                this.errors.delete(batch.endpoint.id); // another model's failure stays reported
                 this.pauseLength.delete(batch.endpoint.id);
                 this.saveCacheSoon();
             }
@@ -741,11 +769,9 @@ export class BoostedService extends EventEmitter {
             this.pauseLength.set(batch.endpoint.id, pause);
             this.pausedUntil.set(batch.endpoint.id, Date.now() + pause);
             this.queue = this.queue.filter((queued) => queued.endpoint.id !== batch.endpoint.id);
-            this.lastError = (error as Error).message;
+            this.errors.set(batch.endpoint.id, (error as Error).message);
             log.warn('analysis request failed', {endpoint: batch.endpoint.id, reason: this.lastError});
-            clearTimeout(this.resumeTimer);
-            const next = Math.min(...this.pausedUntil.values());
-            this.resumeTimer = setTimeout(() => this.running && this.planAnalysis(), Math.max(1000, (next - Date.now()) + 500));
+            this.resumeAfterPause();
         }
     };
 
@@ -755,11 +781,15 @@ export class BoostedService extends EventEmitter {
         if (!cached) {
             return undefined;
         }
+        // A task that no model may run on this conversation any more (model unassigned, or
+        // permission withdrawn) shows nothing: what an earlier model said is not kept on screen.
+        const channel = this.channels.get(channelId);
+        const assigned = new Set(channel ? [...tasksByEndpoint(settingsStore.get(), channel.type).values()].flat() : []);
         const alive = (sources: SourceRef[]) => sources.filter((s) => this.postChannel.get(s.postId) === channelId);
-        const topics = cached.value.topics.map((t) => ({...t, sources: alive(t.sources)})).filter((t) => t.sources.length);
-        const actions = cached.value.actions.map((a) => ({...a, sources: alive(a.sources)})).filter((a) => a.sources.length);
-        const sources = cached.value.importance ? alive(cached.value.importance.sources) : [];
-        const moodSources = cached.value.sentiment ? alive(cached.value.sentiment.sources) : [];
+        const topics = assigned.has('topics') ? cached.value.topics.map((t) => ({...t, sources: alive(t.sources)})).filter((t) => t.sources.length) : [];
+        const actions = assigned.has('actions') ? cached.value.actions.map((a) => ({...a, sources: alive(a.sources)})).filter((a) => a.sources.length) : [];
+        const sources = cached.value.importance && assigned.has('importance') ? alive(cached.value.importance.sources) : [];
+        const moodSources = cached.value.sentiment && assigned.has('sentiment') ? alive(cached.value.sentiment.sources) : [];
         return {
             topics,
             actions,

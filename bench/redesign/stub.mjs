@@ -40,7 +40,10 @@ export async function startStub() {
         if (want.includes('"sentiment"')) {
             const theirs = msgs.filter((m) => m.author !== me);
             const last = theirs[theirs.length - 1] || msgs[msgs.length - 1];
-            if (theirs.some((m) => /urgent|outage/i.test(m.text))) {
+            const forced = msgs.map((m) => /TONE: (-?\d+)/.exec(m.text)).filter(Boolean).pop();
+            if (forced) { // a test sets the score it wants read
+                out.sentiment = {score: Number(forced[1]), label: 'Set by test', reason: 'Score given in the message', refs: [last.ref]};
+            } else if (theirs.some((m) => /urgent|outage/i.test(m.text))) {
                 out.sentiment = {score: -70, label: 'Stressed', reason: 'Reports an outage and asks for a call', refs: [theirs.find((m) => /urgent|outage/i.test(m.text)).ref]};
             } else if (theirs.some((m) => /budget/i.test(m.text))) {
                 out.sentiment = {score: -20, label: 'Waiting', reason: 'Still waiting for numbers', refs: [last.ref]};

@@ -1,23 +1,28 @@
 # End-to-end stability report: three-window desktop application
 
-**Final verdict: BLOCKED.** 41 of 42 cases pass on the final build (`8dd2b1d`). The soak case (K1)
-fails on two measurements:
+**Final verdict: BLOCKED.** The soak case (K1) still fails on the confirming soak (build `98a1708`):
 
-- **Soak memory growth 6.1%** against a budget of 5% (721 → 765 MiB). Over four soaks on the last
-  two builds the figure was 3.9%, 8.5%, 2.5% and 6.1%, so the budget does not hold reliably.
-  Part of it is the test (a page that fills up), but a longer soak shows memory still rising after
-  145 minutes, led by the main process; see
-  [Soak memory growth](#soak-memory-growth).
-- **Idle CPU while minimised 1.35%** under the headless test compositor. On the real GNOME session
-  the same build measures 0.24% (see [Real desktop](#real-desktop-gnome)); the excess is specific
+- **Soak memory growth 6.4%** against a budget of 5% (705 → 750 MiB between the equivalent idle
+  checkpoints, 764 MiB after one more round). One cause was found and fixed (notifications kept by
+  the main process); the growth is slower than before but the budget does not hold. See
+  [Confirming soak](#confirming-soak-after-the-notification-fix-campaign-final3json).
+- **Idle CPU while minimised 1.6%** under the headless test compositor. On the real GNOME session
+  an earlier build measured 0.24% (see [Real desktop](#real-desktop-gnome)); the excess is specific
   to the test compositor. The harness case still fails and is reported as failing.
+
+Foreground idle CPU held at every checkpoint (0.56–0.62%).
+
+**Not re-verified on the last build.** The dashboard was redesigned and five defects found by the UI
+suite were fixed after that soak. The last build passed the UI suite (136 of 137 on the real desktop
+session and headless), the redesign checks (34 of 34) and the unit tests (116), but the full
+42-case campaign and the soak were not run again on it, and the packaged build was not rebuilt.
 
 The packaged build's higher CPU in the first minutes after launch (1.39% in minutes 2–10, 0.24%
 settled) was accepted by the user as settling time; it is no longer counted against the verdict.
 
-**Intervention needed:** none to continue. The cause of the main process's memory growth has to be
-found and fixed (see [Soak memory growth](#soak-memory-growth)); until then the growth budget cannot
-be said to hold.
+**Intervention needed:** a decision on the orange text (see
+[UI suite](#ui-suite-137-checks-on-the-real-desktop-session)), and the screen unlocked for anything
+that has to be seen on the monitor itself.
 
 **Initial verdict (separate): FAIL** — 28 PASS, 10 FAIL, 1 BLOCKED on commit `d9da653`.
 
@@ -337,6 +342,79 @@ session (829 cycles, no failed cycle). The extra rounds take no part in the case
   and may be its store of received messages; not investigated.
 - The load is heavy compared with normal use: a conversation switch and two incoming messages every
   few seconds for 105 of the 145 minutes. How fast memory grows in ordinary use was not measured.
+
+### Cause found: notifications kept by the main process (`dae7e24`)
+
+A probe (`bench/e2e/mainleak.mjs`) repeats one kind of activity at a time and reads the main
+process's memory around it. Idle time, harness polling and window reopening cost nothing
+measurable; incoming messages cost about 130–200 KB each. Upstream keeps every mention notification
+in a map until the desktop reports it closed, which a silent or unattended session never does. The
+fix closes the oldest beyond 30. With it, 120 messages cost 196 KB each in the first round (filling
+the 30), then 32 and 18 KB each in the next two rounds (`mainleak-cap.json`). A residue of 2–4 MiB
+per 120 messages and about 6–7 MiB per 120 conversation switches is not explained. One more small
+source is known and not fixed: the idle freezer adds a window-focus listener on each timer restart.
+
+### Confirming soak after the notification fix (`campaign-final3.json`)
+
+Build `98a1708`, headless labwc, standard soak plus one extra round (444 cycles in the last mixed
+phase, no failed cycle).
+
+| Checkpoint | Total | Main process | Renderers | Idle CPU |
+|---|---|---|---|---|
+| First idle | 705 MiB | 122 MiB | 427 MiB | 0.62% |
+| Last idle of the standard soak | 750 MiB | 140 MiB | 452 MiB | 0.61% |
+| After one more round | 764 MiB | 145 MiB | 461 MiB | 0.56% |
+
+- Growth between the equivalent checkpoints is 6.4%: **the budget fails.** Minimised idle CPU was
+  1.6%.
+- The main process grows 18 MiB in the standard soak and 5 MiB in the extra round (before the fix:
+  about 7 MiB per round, without slowing). The slowing fits the cap filling up, but one extra round
+  is not enough to say memory levels off.
+- The renderers grow 25 MiB, then 9 MiB. As before, part of that is the checkpoint page filling
+  with the soak's own messages.
+
+## UI suite: 137 checks on the real desktop session
+
+`bench/e2e/ui100.mjs` (asked for: 100; written: 137). It signs in to the mock server as `tester`,
+seeds edge-case content (a 150-character word, markup and script in a message, Chinese, Arabic and
+emoji, multi-line text, a thread, unowned requests, a 44-character channel name, forced tone scores
+from −1 to +1) and checks behaviour and drawing: header (8), empty and error states (8), Needs my
+reply (14), Open requests by topic (7), Waiting on others (7), What changed (6), last review (10),
+the Sentiment switch (11), Conversation tone (15), layout at six widths and two zoom levels (15),
+colours, pixels and contrast (8), Settings (8), live changes (7), the other windows (6),
+accessibility (3), restart (4). Pixel checks read screenshots (`bench/e2e/pixels.py`).
+
+| Run | Pass | Fail | Result file |
+|---|---|---|---|
+| Real GNOME session (`BENCH_DISPLAY=desktop`) | 136 | 1 | `bench/results/ui100-desktop.json` |
+| Headless Weston | 136 | 1 | `bench/results/ui100-weston.json` |
+
+**Limit of the desktop run: the screen was locked.** GNOME presents no window while locked (the
+page got 1 frame in 2 s). The suite forces each frame by taking a screenshot of the page, so what
+was checked is what the application draws, on the real session's GPU and fonts. What the monitor
+shows, window decorations and focus were not observed.
+
+**The one failing check, left failing on purpose:** the orange `#e95420` on white has a contrast of
+3.65:1; small text is asked 4.5:1 (WCAG AA). It concerns the links, the counter and the active tab.
+The colour comes from the requested design, so it was not changed. A darker orange for text
+(for example `#c7400f`, about 5:1) would pass.
+
+Defects the suite found, all fixed and passing on both runs:
+
+| Defect | Cause | Fix |
+|---|---|---|
+| The Sentiment switch stayed grey when on (since `98a1708`) | A nested style rule compiled to a selector that matches nothing | Selector written out |
+| A model that failed was never asked again when two models are in use; the dashboard said "idle" and its tasks (importance, tone) stayed empty | One timer for the earliest pause only; another model's success cleared the error | A resume is planned for every paused model; errors are kept per model; Refresh asks a paused model at once |
+| At 520 px wide the Refresh button was cut off | The title row could not wrap | It wraps; smaller title below 600 px |
+| "What changed" columns did not line up between rows | Last column sized by its content, per row | Fixed width, long names cut with an ellipsis |
+| "Last updated" note at 3.6:1 contrast | Grey too light | Darker grey (about 4.9:1) |
+| Tone scores stayed on screen after the model for tone was unassigned, beside the hint to assign one | Cached results shown regardless of the assignment | Results of a task no model may run on a conversation are not shown |
+
+The retry defect stopped the very first pass at check 16. The first complete headless pass had 17
+failures: 6 checks from the other five defects, the orange contrast check, and 10 checks that were
+wrong in the suite itself (pixel areas below the visible part of the page, text cut by an ellipsis
+counted as overlapping or spilling, thresholds for thin text and light lines, a window read before
+its list had loaded).
 
 ## Caveats
 

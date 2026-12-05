@@ -144,7 +144,7 @@ export class BoostedWindows {
             return settingsStore.view();
         });
         handle(BOOSTED_TEST_ENDPOINT, (endpointId: string) => this.service.testEndpoint(endpointId));
-        handle(BOOSTED_REFRESH, () => this.service.scheduleSync(0));
+        handle(BOOSTED_REFRESH, () => this.service.refresh());
         handle(BOOSTED_GET_STATUS, () => this.service.getStatus());
         handle(BOOSTED_SET_STATUS, (change: unknown) => this.service.setStatus(change));
         handle(BOOSTED_LOGOUT, async () => {
