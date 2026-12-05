@@ -1,0 +1,186 @@
+{
+ "label": "p5-2",
+ "at": "2026-12-05T17:03:50.536Z",
+ "commit": "074ad7f",
+ "scale": 1,
+ "elapsedS": 138,
+ "counts": {
+  "PASS": 1,
+  "FAIL": 1,
+  "BLOCKED": 0,
+  "UNTESTED": 0
+ },
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "perf": {
+  "startMs": [
+   3497,
+   2975,
+   3177,
+   2999
+  ],
+  "openFirstMs": [
+   86,
+   105,
+   75,
+   98,
+   56,
+   92,
+   64,
+   90
+  ],
+  "openAgainMs": [
+   15,
+   20,
+   15,
+   16,
+   19,
+   16,
+   15,
+   15,
+   11,
+   14,
+   16,
+   17
+  ],
+  "switchMs": [
+   59,
+   38,
+   92,
+   69,
+   91,
+   38,
+   87,
+   34,
+   87,
+   75,
+   37,
+   86,
+   80,
+   74,
+   72,
+   28,
+   85,
+   117,
+   80,
+   66
+  ],
+  "linkMs": [],
+  "sendMs": [
+   1002,
+   819,
+   914,
+   1061,
+   769,
+   786,
+   889,
+   754,
+   772,
+   921,
+   768,
+   770
+  ],
+  "dashboardMs": [],
+  "idle": {
+   "closeWindows": {
+    "open": {
+     "pssMiB": 969,
+     "ussMiB": 783,
+     "processes": 17,
+     "renderers": 8
+    },
+    "closed": {
+     "pssMiB": 466,
+     "ussMiB": 289,
+     "processes": 8,
+     "renderers": 2
+    }
+   }
+  },
+  "soak": {},
+  "startStats": {
+   "n": 4,
+   "median": 3088,
+   "p95": 3449,
+   "min": 2975,
+   "max": 3497
+  },
+  "openFirst": {
+   "n": 8,
+   "median": 88,
+   "p95": 103,
+   "min": 56,
+   "max": 105
+  },
+  "openAgain": {
+   "n": 12,
+   "median": 16,
+   "p95": 19,
+   "min": 11,
+   "max": 20
+  },
+  "switch": {
+   "n": 20,
+   "median": 75,
+   "p95": 93,
+   "min": 28,
+   "max": 117
+  },
+  "link": {
+   "n": 0
+  },
+  "send": {
+   "n": 12,
+   "median": 803,
+   "p95": 1029,
+   "min": 754,
+   "max": 1061
+  },
+  "dashboard": {
+   "n": 0
+  }
+ },
+ "modelRequests": 0,
+ "results": [
+  {
+   "id": "Q1",
+   "area": "Stability and resources",
+   "title": "Responsiveness: startup, window opens, switching, links and sending are within budget",
+   "status": "FAIL",
+   "detail": "startup median 3088 ms against 3000 ms",
+   "atS": 1,
+   "seconds": 98.9
+  },
+  {
+   "id": "Q2",
+   "area": "Stability and resources",
+   "title": "Memory returns after the list windows are closed",
+   "status": "PASS",
+   "detail": {
+    "open": {
+     "pssMiB": 969,
+     "ussMiB": 783,
+     "processes": 17,
+     "renderers": 8
+    },
+    "closed": {
+     "pssMiB": 466,
+     "ussMiB": 289,
+     "processes": 8,
+     "renderers": 2
+    }
+   },
+   "atS": 100,
+   "seconds": 38.4
+  }
+ ]
+}

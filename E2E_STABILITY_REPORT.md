@@ -17,10 +17,21 @@ The soak case (K1) fails on the confirming soak (build `98a1708`):
 
 Foreground idle CPU held at every checkpoint (0.56–0.62%).
 
-**Not re-verified on the last build.** The dashboard was redesigned and five defects found by the UI
-suite were fixed after that soak. The last build passed the UI suite (137 of 137 on the real desktop
-session and headless), the redesign checks (34 of 34) and the unit tests (116), but the full
-42-case campaign and the soak were not run again on it, and the packaged build was not rebuilt.
+**Full campaign on the last build (`campaign-final4.json`, 2026-12-05): 40 of 42 pass.**
+
+- K1 fails on idle CPU while minimised (1.34%, deferred). Memory growth in this soak was 4.0%
+  (721 → 750 MiB), inside the budget; the soak before it gave 6.4%, so the figure still varies.
+- **Q1 fails on startup: median 3072 ms against 3000 ms** (3255 and 3088 ms in two repeats). The
+  machine was loaded by other applications during these runs (load average 3.5–4.9). The build
+  that passed at 2752 ms (`8dd2b1d`) measured 3096 ms under the same load, and the last build 3185
+  and 3120 ms (`bench/e2e/startup.mjs`, 8 starts each): no slowdown of the application is shown,
+  but the budget is not confirmed on the last build until it is measured on a quiet machine.
+
+With the screen unlocked, the UI suite passes 137 of 137 on the real desktop session with frames
+shown on screen. The redesign checks pass 34 of 34 headless and 32 of 34 on the real desktop: C2 and
+K1 fail there because focus stayed on the Channels window when the test asked for Direct messages.
+Cause not confirmed; the hypothesis is that GNOME on Wayland does not move focus without a real
+click, which the test cannot produce. To be checked by hand. The packaged build was not rebuilt.
 
 The packaged build's higher CPU in the first minutes after launch (1.39% in minutes 2–10, 0.24%
 settled) was accepted by the user as settling time; it is no longer counted against the verdict.
