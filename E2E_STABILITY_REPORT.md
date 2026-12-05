@@ -5,7 +5,8 @@ decided that the soak memory growth and the idle CPU while minimised are minor f
 be looked at later. They no longer hold up other work. The verdict is not changed to PASS: the
 original criteria ask for the budgets to hold and the soak to pass, and they do not.
 
-The soak case (K1) fails on the confirming soak (build `98a1708`):
+The figures below are from the confirming soak (build `98a1708`); the last full campaign is
+described after them.
 
 - **Soak memory growth 6.4%** against a budget of 5% (705 → 750 MiB between the equivalent idle
   checkpoints, 764 MiB after one more round). One cause was found and fixed (notifications kept by
@@ -17,30 +18,43 @@ The soak case (K1) fails on the confirming soak (build `98a1708`):
 
 Foreground idle CPU held at every checkpoint (0.56–0.62%).
 
-**Full campaign on the last build (`campaign-final4.json`, 2026-12-05): 40 of 42 pass.**
+**Full campaign on the last build (`10965a8`, `campaign-final6.json`, 2026-12-05): 41 of 42 pass.**
 
-- K1 fails on idle CPU while minimised (1.34%, deferred). Memory growth in this soak was 4.0%
-  (721 → 750 MiB), inside the budget; the soak before it gave 6.4%, so the figure still varies.
-- **Q1 fails on startup: median 3072 ms against 3000 ms** (3255 and 3088 ms in two repeats). The
-  machine was loaded by other applications during these runs (load average 3.5–4.9). The build
-  that passed at 2752 ms (`8dd2b1d`) measured 3096 ms under the same load, and the last build 3185
-  and 3120 ms (`bench/e2e/startup.mjs`, 8 starts each): no slowdown of the application is shown,
-  but the budget is not confirmed on the last build until it is measured on a quiet machine.
+- K1 fails on idle CPU while minimised only (1.93% under the headless compositor, deferred).
+  All 346 soak cycles passed. Memory growth was 4.7% (721 → 755 MiB), inside the budget; earlier
+  soaks gave 4.0%, 6.4% and 6.7%, so the figure still varies around the 5% limit.
+- Startup passes: the median on a quiet machine is 2147 ms against 3000 ms (`campaign-final5.json`).
+  The 3072 ms of `campaign-final4.json` was measured with the machine loaded by other applications
+  (load average 3.5–4.9); the build that had passed at 2752 ms measured 3096 ms under that load.
 
-With the screen unlocked, the UI suite (now 140 checks) passes 140 of 140 on the real desktop
-session with frames shown on screen, and 140 of 140 headless. The redesign checks pass 34 of 34
-headless and 32 of 34 on the real desktop: C2 and K1 fail there on focus after a simulated click.
+The UI suite (now 142 checks) passes 142 of 142 on the real desktop session with the screen
+unlocked and frames shown on screen, and 142 of 142 headless, both on `10965a8`. The redesign
+checks pass 34 of 34 headless on `10965a8`. On the real desktop they were last run before the window
+guard and passed 32 of 34: C2 and K1 fail there on focus after a simulated click.
 **Checked by hand by the user (2026-12-05):** with real clicks the header buttons bring the right
 window to the front (focus log of `bench/e2e/focuswatch.mjs`); the two failures are a limit of
 simulated clicks on GNOME, not a defect.
 
 **Defect found by the user in that manual check, fixed (`windows.ts`):** a direct conversation was
-shown inside the Channels window. Nothing stopped a window from following the user's own
-navigation (a name clicked in a message, the channel switcher) to a conversation of the other kind.
-Now a conversation of the other kind opens in its own window and the first window goes back to what
-it showed. Three checks were added to the UI suite for it, in both directions. How the user reached
-the direct conversation was not recorded, so the exact path they took is not reproduced; the checks
-navigate the page the way the web app's own links do. The packaged build was not rebuilt.
+shown inside the Channels window. Nothing kept a window to its own kind of conversation.
+
+- *First fix (`96cb2d5`), wrong.* It sent every conversation of the other kind to the other
+  window. In the next full campaign (`campaign-final5.json`, 41 of 42) it got into a back-and-forth
+  with the web app: about 190 redirects in 9 seconds, each time, and 5 soak cycles failed ("dms:
+  the conversation did not open"). This version was on GitHub for about two hours.
+- *Second fix (`10965a8`).* A window is corrected at most twice in ten seconds (back to its last
+  own conversation, then to the first entry of its list) and is then left alone, with a warning in
+  the log. A conversation of the other kind is opened in the other window only when the user acted
+  in the first window in the three seconds before; otherwise the change is undone quietly.
+- *What the campaign showed.* In `campaign-final6.json` the guard acted 7 times, always in the
+  Channels window, never after a user action, each time about 3.5 s after a pop-out window was
+  closed, and never reached its limit. So the web app does move the Channels window to a direct
+  conversation by itself; that is very likely what the user saw. Why it does so is not established
+  (hypothesis: it falls back to the conversation last viewed, which the windows share). The guard
+  corrects the effect; the cause is still in place.
+
+Five checks in the UI suite cover the guard, in both directions, with and without a user action,
+and its limit. The packaged build was not rebuilt.
 
 The packaged build's higher CPU in the first minutes after launch (1.39% in minutes 2–10, 0.24%
 settled) was accepted by the user as settling time; it is no longer counted against the verdict.
@@ -397,7 +411,7 @@ phase, no failed cycle).
 - The renderers grow 25 MiB, then 9 MiB. As before, part of that is the checkpoint page filling
   with the soak's own messages.
 
-## UI suite: 137 checks on the real desktop session
+## UI suite on the real desktop session (137 checks at first, 142 now)
 
 `bench/e2e/ui100.mjs` (asked for: 100; written: 137). It signs in to the mock server as `tester`,
 seeds edge-case content (a 150-character word, markup and script in a message, Chinese, Arabic and
@@ -413,7 +427,9 @@ accessibility (3), restart (4). Pixel checks read screenshots (`bench/e2e/pixels
 | Real GNOME session (`BENCH_DISPLAY=desktop`) | 137 | 0 | `bench/results/ui100-desktop.json` |
 | Headless Weston | 137 | 0 | `bench/results/ui100-weston.json` |
 
-**Limit of the desktop run: the screen was locked.** GNOME presents no window while locked (the
+Both runs were repeated at 142 of 142 on `10965a8`, on the desktop with the screen unlocked.
+
+**Limit of the first desktop run: the screen was locked.** GNOME presents no window while locked (the
 page got 1 frame in 2 s). The suite forces each frame by taking a screenshot of the page, so what
 was checked is what the application draws, on the real session's GPU and fonts. What the monitor
 shows, window decorations and focus were not observed.
