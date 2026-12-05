@@ -1126,25 +1126,60 @@ try {
         }
         throw new Error(`${what}; ${kind} shows ${await pathOf(kind).catch(() => '?')}`);
     };
-    await T('Windows', 'A direct conversation reached from inside the Channels window moves to the Direct messages window', async () => {
+    // What a person does before a link is followed: a key goes down in that window.
+    const act = async (kind) => {
+        const sid = await S.cdp.sessionFor(await S.webView(kind));
+        await S.cdp.send('Input.dispatchKeyEvent', {type: 'rawKeyDown', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16}, sid);
+        await S.cdp.send('Input.dispatchKeyEvent', {type: 'keyUp', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16}, sid);
+    };
+    const dmPath = (short) => `/${fx.team}/messages/@${fx.users[short].username}`;
+    await T('Windows', 'A direct conversation the user reaches from inside the Channels window moves to the Direct messages window', async () => {
         await ensureWindow('dms');
-        const before = await pathOf('channels');
-        assert(/\/channels\//.test(before), 'the Channels window does not start on a channel: ' + before);
-        await go(await S.webView('channels'), `/${fx.team}/messages/@${fx.users.alice.username}`);
+        await S.openEntry('channels', C.edge.id, null, 30000);
+        const before = await settles('channels', (p) => p.endsWith('/channels/' + C.edge.name), 'the Channels window is not on its channel');
+        await act('channels');
+        await go(await S.webView('channels'), dmPath('alice'));
         const dms = await settles('dms', (p) => p.endsWith('/messages/@' + fx.users.alice.username), 'the Direct messages window did not take the conversation');
         const back = await settles('channels', (p) => p === before, 'the Channels window did not go back to its channel');
         return {dms, back};
     });
-    await T('Windows', 'A channel reached from inside the Direct messages window moves to the Channels window', async () => {
+    await T('Windows', 'A channel the user reaches from inside the Direct messages window moves to the Channels window', async () => {
+        await sleep(10500); // the guard allows two corrections in ten seconds per window
         const before = await pathOf('dms');
         assert(/\/messages\//.test(before), 'the Direct messages window does not show a direct conversation: ' + before);
+        await act('dms');
         await go(await S.webView('dms'), `/${fx.team}/channels/${C.a.name}`);
         const ch = await settles('channels', (p) => p.endsWith('/channels/' + C.a.name), 'the Channels window did not take the channel');
         const back = await settles('dms', (p) => p === before, 'the Direct messages window did not go back');
         return {ch, back};
     });
-    await T('Windows', 'After such a move each window still shows only its own kind', async () => {
+    await T('Windows', 'A direct conversation the web app itself falls back to is undone, and the other window is left alone', async () => {
+        await sleep(10500);
+        const [c0, d0] = [await pathOf('channels'), await pathOf('dms')];
+        await go(await S.webView('channels'), dmPath('bob')); // no user action before it
+        const back = await settles('channels', (p) => p === c0, 'the Channels window did not go back');
         await sleep(1500);
+        assert(await pathOf('dms') === d0, 'the Direct messages window was changed: ' + await pathOf('dms'));
+        return {back};
+    });
+    await T('Windows', 'A window that keeps being sent to the other kind is corrected twice, then left: no endless back and forth', async () => {
+        await sleep(10500);
+        const view = await S.webView('channels');
+        for (let i = 0; i < 8; i++) {
+            await go(view, dmPath(['alice', 'bob', 'carol'][i % 3]));
+            await sleep(300);
+        }
+        await sleep(1500);
+        const logFile = path.join(S.runDir, 'config', 'app', 'logs', 'main.log');
+        const lines = fs.readFileSync(logFile, 'utf8').split('\n');
+        const since = lines.filter((l) => /left its kind of conversation|keeps leaving its kind/.test(l)).slice(-3).map((l) => (/keeps leaving/.test(l) ? 'left' : 'back'));
+        assert(JSON.stringify(since) === JSON.stringify(['back', 'back', 'left']), JSON.stringify(since));
+        assert((await S.openWindows()).length === 3, 'a window was lost');
+        await sleep(10500);
+        await S.openEntry('channels', C.edge.id, null, 30000);
+        await settles('channels', (p) => p.endsWith('/channels/' + C.edge.name), 'the Channels window does not answer its list any more');
+    });
+    await T('Windows', 'After all that each window shows only its own kind', async () => {
         const [c, d] = [await pathOf('channels'), await pathOf('dms')];
         assert(/\/channels\//.test(c) && /\/messages\//.test(d), JSON.stringify({channels: c, dms: d}));
     });

@@ -361,18 +361,29 @@ export class BoostedWindows {
         }
         this.views[kind] = view.id;
         this.homePath[kind] = path ?? first?.path;
+        this.sentBack[kind] = [];
         const viewId = view.id;
-        WebContentsManager.getView(viewId)?.getWebContentsView().webContents.on('did-navigate-in-page', (_event: unknown, url: string) => this.keepInItsWindow(kind, viewId, url));
+        const contents = WebContentsManager.getView(viewId)?.getWebContentsView().webContents;
+        contents?.on('input-event', (_event: unknown, input: {type: string}) => {
+            if (input.type === 'mouseDown' || input.type === 'keyDown' || input.type === 'rawKeyDown') {
+                this.lastInput[kind] = Date.now();
+            }
+        });
+        contents?.on('did-navigate-in-page', (_event: unknown, url: string) => this.keepInItsWindow(kind, viewId, url));
         return true;
     };
 
-    // The last conversation of its own kind each window showed.
+    // The last conversation of its own kind each window showed, when the user last acted in each
+    // window, and when each window was last sent back.
     private homePath: Partial<Record<ListKind, string>> = {};
+    private lastInput: Partial<Record<ListKind, number>> = {};
+    private sentBack: Partial<Record<ListKind, number[]>> = {};
 
     // Direct conversations belong to the Direct messages window and channels to the Channels
-    // window, however the user got there (a name clicked in a message, the channel switcher, a
-    // link). A conversation of the other kind is shown in its own window, and this one goes back
-    // to what it showed.
+    // window. A window can still arrive at a conversation of the other kind: the user clicks a
+    // name in a message or uses the channel switcher, or the web app falls back to the
+    // conversation last viewed, which the other window may have set. The window goes back to
+    // what it showed; and when the user asked for it, the conversation opens in its own window.
     private keepInItsWindow = (kind: ListKind, viewId: string, url: string) => {
         if (this.views[kind] !== viewId) {
             return;
@@ -383,21 +394,41 @@ export class BoostedWindows {
         } catch {
             return;
         }
-        const section = pathname.split('/')[2];
-        const shown: ListKind | null = section === 'messages' ? 'dms' : section === 'channels' ? 'channels' : null;
+        const parts = pathname.split('/');
+        const shown: ListKind | null = parts[2] === 'messages' ? 'dms' : parts[2] === 'channels' ? 'channels' : null;
         if (!shown) {
             return; // a permalink, a thread, a system page: it settles on a conversation next
         }
         if (shown === kind) {
-            this.homePath[kind] = pathname;
+            this.homePath[kind] = parts.slice(0, 4).join('/'); // the conversation, without a message id
             return;
         }
-        log.info('conversation moved to its own window', {from: kind, to: shown});
-        const back = this.homePath[kind];
+
+        // Never argue with the web app: at most two attempts in ten seconds. The first goes back
+        // to the last conversation, the second to the first of the list, then it is left alone.
+        const now = Date.now();
+        const recent = (this.sentBack[kind] ?? []).filter((t) => now - t < 10000);
+        if (recent.length >= 2) {
+            if (recent.length === 2) {
+                log.warn('a window keeps leaving its kind of conversation; left as it is', {window: kind});
+                this.sentBack[kind] = [...recent, now];
+            }
+            return;
+        }
+        this.sentBack[kind] = [...recent, now];
+        const state = this.service.getState();
+        const first = (kind === 'dms' ? state.dms : state.channels)[0]?.path;
+        const back = recent.length === 0 ? (this.homePath[kind] ?? first) : first;
         if (back) {
             this.navigate(kind, viewId, back);
         }
-        const channelId = this.service.channelIdForPath(pathname);
+
+        const byUser = now - (this.lastInput[kind] ?? 0) < 3000;
+        log.info('a window left its kind of conversation', {window: kind, byUser});
+        if (!byUser) {
+            return;
+        }
+        const channelId = this.service.channelIdForPath(parts.slice(0, 4).join('/'));
         if (channelId) {
             this.service.setSelected(shown, channelId);
         }
