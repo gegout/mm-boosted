@@ -35,6 +35,6 @@ try {
     await S.stop().catch(() => null);
     await stub.close();
     await proxy.close?.();
-    await cleanup?.(fx).catch(() => null);
+    try { cleanup(server.container); } catch { /* best effort */ }
     process.exit(0);
 }
