@@ -99,6 +99,15 @@ const SNAP = `(() => {
     };
 })()`;
 const snap = () => json(SNAP);
+// The page is told of a change a moment after the application knows it: give it up to 3 s.
+async function snapWhen(pred) {
+    let x = await snap();
+    for (let i = 0; i < 30 && !pred(x); i++) {
+        await sleep(100);
+        x = await snap();
+    }
+    return x;
+}
 
 // Does everything fit? Nothing wider than the page, no text cut without an ellipsis.
 const FIT = `(() => {
@@ -343,7 +352,7 @@ try {
         stub.mode = 'fail';
         await S.saveSettings({analysisEnabled: true, batchSize: 4, endpoints: [{id: 'ep-a', name: 'Model A', url: stub.url, model: 'model-a', allowDMs: false, allowChannels: true}, {id: 'ep-b', name: 'Model B', url: stub.url, model: 'model-b', allowDMs: false, allowChannels: true}], tasks: {topics: 'ep-a', actions: 'ep-a', importance: 'ep-b', sentiment: 'ep-b'}});
         await S.waitState((x) => x.analysis.state === 'error', 'the failure to show', 60000);
-        const s = await snap();
+        const s = await snapWhen((x) => x.status.state === 'error');
         assert(!s.status.hidden && /could not be reached/.test(s.status.text) && s.status.state === 'error', JSON.stringify(s.status));
     });
     await T('States', 'Once the model answers, the status line goes away and the dashboard fills', async () => {
@@ -816,7 +825,7 @@ try {
         const cur = (await S.state()).settings;
         await S.saveSettings({endpoints: cur.endpoints.map(({hasKey, ...e}) => ({...e, allowDMs: true}))});
         await S.waitState((x) => settled(x) && x.tone.dms.length > 0 && x.tone.dms.every((d) => d.score !== null), 'the direct conversations to be read', 240000);
-        on = await snap();
+        on = await snapWhen((x) => x.tone && x.tone.dms.every((r) => r.text !== '–'));
         assert(on.tone.dms.every((r) => r.text !== '–') && on.tone.dms.length <= 10, JSON.stringify(on.tone.dms.map((r) => r.text)));
         return on.tone.dms.map((r) => r.text);
     });
