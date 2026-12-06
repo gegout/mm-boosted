@@ -9,7 +9,7 @@ import ServerManager from 'common/servers/serverManager';
 import localNetworkAccessManager, {LocalNetworkAccessManager} from './localNetworkAccess';
 
 jest.mock('common/servers/serverManager', () => ({
-    getAllServers: jest.fn(),
+    getCurrentServer: jest.fn(),
 }));
 
 describe('main/security/localNetworkAccess', () => {
@@ -19,7 +19,7 @@ describe('main/security/localNetworkAccess', () => {
     beforeEach(() => {
         emptyLookup.mockClear();
         localNetworkAccessManager.clear();
-        mockServerManager.getAllServers.mockReturnValue([{url: new URL('http://127.0.0.1:8065')} as unknown as MattermostServer]);
+        mockServerManager.getCurrentServer.mockReturnValue({url: new URL('http://127.0.0.1:8065')} as unknown as MattermostServer);
     });
 
     describe('LocalNetworkAccessManager', () => {
@@ -167,6 +167,18 @@ describe('main/security/localNetworkAccess', () => {
                 },
                 emptyLookup,
             )).resolves.toBe(false);
+        });
+
+        it('blocks the local origin of a server once no server is configured', async () => {
+            mockServerManager.getCurrentServer.mockReturnValue(undefined);
+
+            await expect(localNetworkAccessManager.shouldCancelLocalNetworkRequest(
+                {
+                    url: 'http://127.0.0.1:8065/api/v4/system/ping',
+                    webContentsId: 1,
+                },
+                emptyLookup,
+            )).resolves.toBe(true);
         });
 
         it('allows requests that belong to a known non-server web contents', async () => {

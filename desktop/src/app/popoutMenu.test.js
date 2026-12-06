@@ -6,12 +6,12 @@
 import {clipboard, Menu} from 'electron';
 
 import WebContentsManager from 'app/views/webContentsManager';
+import PopoutManager from 'app/windows/popoutManager';
 import {ViewType} from 'common/views/MattermostView';
 import ViewManager from 'common/views/viewManager';
 import {localizeMessage} from 'main/i18nManager';
 
-import PopoutMenu from './popoutMenu';
-import TabManager from './tabs/tabManager';
+import PopoutMenu, {createSetNativeTitleBar} from './popoutMenu';
 
 jest.mock('electron', () => ({
     clipboard: {
@@ -28,23 +28,18 @@ jest.mock('app/views/webContentsManager', () => ({
 
 jest.mock('common/views/MattermostView', () => ({
     ViewType: {
-        TAB: 'TAB',
+        MAIN: 'MAIN',
         WINDOW: 'WINDOW',
     },
 }));
 
 jest.mock('common/views/viewManager', () => ({
     getView: jest.fn(),
-    updateViewType: jest.fn(),
     removeView: jest.fn(),
 }));
 
 jest.mock('main/i18nManager', () => ({
     localizeMessage: jest.fn(),
-}));
-
-jest.mock('./tabs/tabManager', () => ({
-    getOrderedTabsForServer: jest.fn(),
 }));
 
 jest.mock('app/windows/popoutManager', () => ({
@@ -59,7 +54,7 @@ describe('main/app/popoutMenu', () => {
     const mockView = {
         id: mockViewId,
         serverId: mockServerId,
-        type: ViewType.TAB,
+        type: ViewType.MAIN,
     };
 
     const mockWebContentsView = {
@@ -81,16 +76,16 @@ describe('main/app/popoutMenu', () => {
         // Default mock implementations
         ViewManager.getView.mockReturnValue(mockView);
         WebContentsManager.getView.mockReturnValue(mockWebContentsView);
-        TabManager.getOrderedTabsForServer.mockReturnValue([mockView]);
         Menu.buildFromTemplate.mockReturnValue(mockMenu);
 
         localizeMessage.mockImplementation((id) => {
             const messages = {
                 'main.menus.popoutMenu.copyLink': 'Copy Link',
-                'main.menus.popoutMenu.moveToMainWindow': 'Move to main window',
-                'main.menus.popoutMenu.moveToNewWindow': 'Move to new window',
                 'main.menus.popoutMenu.closeWindow': 'Close window',
-                'main.menus.popoutMenu.closeTab': 'Close tab',
+                'main.menus.popoutMenu.developerTools': 'Developer Tools',
+                'main.menus.popoutMenu.developerToolsApplicationWrapper': 'Developer Tools for Application Wrapper',
+                'main.menus.popoutMenu.developerToolsCurrentView': 'Developer Tools for Current View',
+                'main.menus.popoutMenu.title': 'Popout Menu',
             };
             return messages[id] || id;
         });
@@ -149,138 +144,78 @@ describe('main/app/popoutMenu', () => {
             expect(clipboard.writeText).not.toHaveBeenCalled();
         });
 
-        describe('when view is a tab and not the last tab', () => {
+        describe('when view is a window', () => {
+            let capturedTemplate;
+
             beforeEach(() => {
-                TabManager.getOrderedTabsForServer.mockReturnValue([mockView, {id: 'another-tab'}]);
-            });
-
-            it('should include separator and move/close options', () => {
-                let capturedTemplate;
+                const windowView = {...mockView, type: ViewType.WINDOW};
+                ViewManager.getView.mockReturnValue(windowView);
                 Menu.buildFromTemplate.mockImplementation((template) => {
                     capturedTemplate = template;
                     return mockMenu;
                 });
-
-                PopoutMenu(mockViewId);
-
-                expect(capturedTemplate).toContainEqual(expect.objectContaining({type: 'separator'}));
-                expect(capturedTemplate).toContainEqual(expect.objectContaining({
-                    label: 'Move to new window',
-                    click: expect.any(Function),
-                }));
-                expect(capturedTemplate).toContainEqual(expect.objectContaining({
-                    label: 'Close tab',
-                    click: expect.any(Function),
-                }));
             });
 
-            it('should move tab to window when move option is clicked', () => {
-                let capturedTemplate;
-                Menu.buildFromTemplate.mockImplementation((template) => {
-                    capturedTemplate = template;
-                    return mockMenu;
-                });
-
+            it('should list copy link, close window and developer tools, in that order', () => {
                 PopoutMenu(mockViewId);
 
-                const moveItem = capturedTemplate.find((item) => item.label === 'Move to new window');
-                moveItem.click();
-
-                expect(ViewManager.updateViewType).toHaveBeenCalledWith(mockViewId, ViewType.WINDOW);
+                expect(capturedTemplate).toEqual([
+                    expect.objectContaining({label: 'Copy Link', click: expect.any(Function)}),
+                    {type: 'separator'},
+                    expect.objectContaining({label: 'Close window', click: expect.any(Function)}),
+                    {type: 'separator'},
+                    expect.objectContaining({label: 'Developer Tools', submenu: expect.any(Array)}),
+                ]);
             });
 
-            it('should remove view when close option is clicked', () => {
-                let capturedTemplate;
-                Menu.buildFromTemplate.mockImplementation((template) => {
-                    capturedTemplate = template;
-                    return mockMenu;
-                });
-
+            it('should not offer to move the view between windows', () => {
                 PopoutMenu(mockViewId);
 
-                const closeItem = capturedTemplate.find((item) => item.label === 'Close tab');
+                const labels = capturedTemplate.map((item) => item.label);
+                expect(labels).not.toContain('main.menus.popoutMenu.moveToMainWindow');
+                expect(labels).not.toContain('main.menus.popoutMenu.moveToNewWindow');
+                expect(labels).not.toContain('main.menus.popoutMenu.closeTab');
+            });
+
+            it('should remove view when close window is clicked', () => {
+                PopoutMenu(mockViewId);
+
+                const closeItem = capturedTemplate.find((item) => item.label === 'Close window');
                 closeItem.click();
 
                 expect(ViewManager.removeView).toHaveBeenCalledWith(mockViewId);
             });
-        });
 
-        describe('when view is a window', () => {
-            beforeEach(() => {
-                const windowView = {...mockView, type: ViewType.WINDOW};
-                ViewManager.getView.mockReturnValue(windowView);
-                TabManager.getOrderedTabsForServer.mockReturnValue([windowView, {id: 'another-tab'}]);
+            it('should open developer tools for the application wrapper', () => {
+                const openDevTools = jest.fn();
+                PopoutManager.getWindow.mockReturnValue({browserWindow: {webContents: {openDevTools}}});
+
+                PopoutMenu(mockViewId);
+
+                const devTools = capturedTemplate.find((item) => item.label === 'Developer Tools');
+                devTools.submenu.find((item) => item.label === 'Developer Tools for Application Wrapper').click();
+
+                expect(PopoutManager.getWindow).toHaveBeenCalledWith(mockViewId);
+                expect(openDevTools).toHaveBeenCalledWith({mode: 'detach'});
             });
 
-            it('should show move to main window option', () => {
-                let capturedTemplate;
-                Menu.buildFromTemplate.mockImplementation((template) => {
-                    capturedTemplate = template;
-                    return mockMenu;
+            it('should open developer tools for the current view', () => {
+                const openDevTools = jest.fn();
+                WebContentsManager.getView.mockReturnValue({
+                    getWebContentsView: () => ({webContents: {openDevTools}}),
                 });
 
                 PopoutMenu(mockViewId);
 
-                expect(capturedTemplate).toContainEqual(expect.objectContaining({
-                    label: 'Move to main window',
-                    click: expect.any(Function),
-                }));
-            });
+                const devTools = capturedTemplate.find((item) => item.label === 'Developer Tools');
+                devTools.submenu.find((item) => item.label === 'Developer Tools for Current View').click();
 
-            it('should show close window option', () => {
-                let capturedTemplate;
-                Menu.buildFromTemplate.mockImplementation((template) => {
-                    capturedTemplate = template;
-                    return mockMenu;
-                });
-
-                PopoutMenu(mockViewId);
-
-                expect(capturedTemplate).toContainEqual(expect.objectContaining({
-                    label: 'Close window',
-                    click: expect.any(Function),
-                }));
-            });
-
-            it('should move window to tab when move option is clicked', () => {
-                let capturedTemplate;
-                Menu.buildFromTemplate.mockImplementation((template) => {
-                    capturedTemplate = template;
-                    return mockMenu;
-                });
-
-                PopoutMenu(mockViewId);
-
-                const moveItem = capturedTemplate.find((item) => item.label === 'Move to main window');
-                moveItem.click();
-
-                expect(ViewManager.updateViewType).toHaveBeenCalledWith(mockViewId, ViewType.TAB);
+                expect(WebContentsManager.getView).toHaveBeenCalledWith(mockViewId);
+                expect(openDevTools).toHaveBeenCalledWith({mode: 'detach'});
             });
         });
 
-        describe('when view is the last tab', () => {
-            beforeEach(() => {
-                TabManager.getOrderedTabsForServer.mockReturnValue([mockView]);
-            });
-
-            it('should not include separator and move/close options', () => {
-                let capturedTemplate;
-                Menu.buildFromTemplate.mockImplementation((template) => {
-                    capturedTemplate = template;
-                    return mockMenu;
-                });
-
-                PopoutMenu(mockViewId);
-
-                expect(capturedTemplate).not.toContainEqual(expect.objectContaining({type: 'separator'}));
-                expect(capturedTemplate).not.toContainEqual(expect.objectContaining({
-                    label: 'Move to new window',
-                }));
-                expect(capturedTemplate).not.toContainEqual(expect.objectContaining({
-                    label: 'Close tab',
-                }));
-            });
-
+        describe('when view is the main view', () => {
             it('should only include copy link option', () => {
                 let capturedTemplate;
                 Menu.buildFromTemplate.mockImplementation((template) => {
@@ -295,8 +230,43 @@ describe('main/app/popoutMenu', () => {
                     label: 'Copy Link',
                     click: expect.any(Function),
                 }));
+                expect(capturedTemplate).not.toContainEqual(expect.objectContaining({type: 'separator'}));
+                expect(capturedTemplate).not.toContainEqual(expect.objectContaining({label: 'Close window'}));
             });
         });
     });
-});
 
+    describe('PopoutMenu', () => {
+        it('should pop the menu up and focus the view again when it closes', () => {
+            const focus = jest.fn();
+            WebContentsManager.getView.mockReturnValue({...mockWebContentsView, focus});
+
+            PopoutMenu(mockViewId);
+
+            expect(mockMenu.popup).toHaveBeenCalled();
+            expect(mockMenu.once).toHaveBeenCalledWith('menu-will-close', expect.any(Function));
+
+            mockMenu.once.mock.calls[0][1]();
+            expect(focus).toHaveBeenCalled();
+        });
+    });
+
+    describe('createSetNativeTitleBar', () => {
+        it('should set the window menu only when Alt is pressed', () => {
+            const window = {setMenu: jest.fn()};
+            const handler = createSetNativeTitleBar(window, mockViewId);
+
+            handler({}, {key: 'a'});
+            expect(window.setMenu).not.toHaveBeenCalled();
+
+            handler({}, {key: 'Alt'});
+            expect(Menu.buildFromTemplate).toHaveBeenCalledWith([
+                expect.objectContaining({
+                    label: 'Popout Menu',
+                    submenu: [expect.objectContaining({label: 'Copy Link'})],
+                }),
+            ]);
+            expect(window.setMenu).toHaveBeenCalledWith(mockMenu);
+        });
+    });
+});

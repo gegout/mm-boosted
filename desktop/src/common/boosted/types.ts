@@ -5,8 +5,8 @@
 // fed by one background service in the main process.
 
 export type BoostedWindowKind = 'main' | 'dms' | 'channels';
-export type AnalysisTask = 'topics' | 'actions' | 'importance' | 'sentiment';
-export const ANALYSIS_TASKS: AnalysisTask[] = ['topics', 'actions', 'importance', 'sentiment'];
+export type AnalysisTask = 'topics' | 'actions' | 'importance' | 'sentiment' | 'requests';
+export const ANALYSIS_TASKS: AnalysisTask[] = ['topics', 'actions', 'importance', 'sentiment', 'requests'];
 
 export type ModelEndpoint = {
     id: string;
@@ -43,6 +43,7 @@ export const DEFAULT_PROMPTS: Prompts = {
     actions: 'Things someone has to do. Report the same action once, even when several messages mention it, and list all the refs. Mark an action "done" only when a message says it was completed.',
     sentiment: 'The tone of the recent messages: -100 very negative, 0 neutral, 100 very positive. In a direct conversation, the mood of the other person towards the user; in a channel, the tone of the discussion. Give a label of one to three words and the reason.',
     importance: 'How much this conversation needs the user\'s attention now. Direct mentions of the user, explicit requests to the user, deadlines and threads the user takes part in weigh most.',
+    requests: 'What is asked of the user, in whatever language the messages are written. A "request" is a message from someone else that asks the user to do, decide or answer something: addressed to the user by name or mention, written in a thread the user takes part in, or plainly meant for them. A "deadline" is a message that sets a date or time by which the user has to do something; give the date as "due" when it can be worked out from "today". Leave out what is addressed to other people, what the user has already answered or done, greetings and rhetorical questions.',
 };
 
 // What a renderer may know about an endpoint: never the credential itself.
@@ -149,11 +150,26 @@ export type SentimentEntry = Sentiment & {channelId: string; name: string};
 // score from -1 (negative) to 1 (positive), or null when no model has read it.
 export type ToneEntry = {channelId: string; name: string; score: number | null; label: string; reason: string};
 
+// Something a message asks of the user, or a date it sets for them, as a model read it.
+export type RequestItem = {
+    kind: 'request' | 'deadline';
+    summary: string;
+    due: string | null; // YYYY-MM-DD, only when the messages establish it
+    sources: SourceRef[];
+};
+
 export type ConversationAnalysis = {
     topics: Array<Omit<Topic, 'id' | 'conversation' | 'channelId' | 'at'>>;
     actions: Array<Omit<ActionItem, 'id' | 'conversation' | 'at'>>;
     importance: Importance | null;
     sentiment?: Sentiment | null;
+
+    // Requests and deadlines found by a model. An empty list means the model found none; null
+    // or absent means no model has read the conversation for this, and the patterns decide.
+    requests?: RequestItem[] | null;
+
+    // When the model read the conversation for requests: later messages are not covered by it.
+    requestsAt?: number;
 };
 
 export type ListEntry = {
@@ -236,7 +252,7 @@ export const DEFAULT_SETTINGS: BoostedSettings = {
     analysisWindowHours: 72,
     batchSize: 5,
     endpoints: [],
-    tasks: {topics: null, actions: null, importance: null, sentiment: null},
+    tasks: {topics: null, actions: null, importance: null, sentiment: null, requests: null},
     favorites: {dms: [], channels: []},
-    prompts: {general: '', topics: '', actions: '', importance: '', sentiment: ''},
+    prompts: {general: '', topics: '', actions: '', importance: '', sentiment: '', requests: ''},
 };

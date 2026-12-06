@@ -82,7 +82,7 @@ jest.mock('app/views/webContentsManager', () => ({
 }));
 
 jest.mock('app/navigationManager', () => ({
-    openLinkInNewTab: jest.fn(),
+    openLink: jest.fn(),
 }));
 
 jest.mock('main/i18nManager', () => ({
@@ -443,7 +443,7 @@ describe('main/views/webContentsEvents', () => {
 
         it('should open team links in the app', () => {
             expect(newWindow({url: 'http://server-1.com/myteam/channels/mychannel'})).toStrictEqual({action: 'deny'});
-            expect(NavigationManager.openLinkInNewTab).toBeCalledWith(new URL('http://server-1.com/myteam/channels/mychannel'));
+            expect(NavigationManager.openLink).toBeCalledWith(new URL('http://server-1.com/myteam/channels/mychannel'));
         });
 
         it('should prevent admin links from opening in a new window', () => {

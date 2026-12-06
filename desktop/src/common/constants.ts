@@ -62,9 +62,6 @@ export const DEFAULT_CHANGELOG_LINK = 'https://docs.mattermost.com/help/apps/des
 
 export const ModalConstants = {
     SETTINGS_MODAL: 'settingsModal',
-    NEW_SERVER_MODAL: 'newServer',
-    EDIT_SERVER_MODAL: 'editServer',
-    REMOVE_SERVER_MODAL: 'removeServer',
     WELCOME_SCREEN_MODAL: 'welcomeScreen',
     CERTIFICATE_MODAL: 'certificateModal',
     LOGIN_MODAL: 'loginModal',

@@ -3,7 +3,7 @@
 
 import CallsWidgetWindow from 'app/callsWidgetWindow';
 import MainWindow from 'app/mainWindow/mainWindow';
-import TabManager from 'app/tabs/tabManager';
+import MainView from 'app/mainWindow/mainView';
 import WebContentsManager from 'app/views/webContentsManager';
 import Config from 'common/config';
 import ServerManager from 'common/servers/serverManager';
@@ -29,8 +29,8 @@ jest.mock('app/mainWindow/mainWindow', () => ({
     get: jest.fn(),
 }));
 
-jest.mock('app/tabs/tabManager', () => ({
-    getCurrentActiveTabView: jest.fn(),
+jest.mock('app/mainWindow/mainView', () => ({
+    getWebContentsView: jest.fn(),
 }));
 
 jest.mock('app/views/webContentsManager', () => ({
@@ -44,8 +44,7 @@ jest.mock('common/config', () => ({
 }));
 
 jest.mock('common/servers/serverManager', () => ({
-    getCurrentServerId: jest.fn(),
-    getServer: jest.fn(),
+    getCurrentServer: jest.fn(),
 }));
 
 jest.mock('main/developerMode', () => ({
@@ -79,10 +78,9 @@ describe('app/menus/appMenu/view', () => {
 
     beforeEach(() => {
         jest.clearAllMocks();
-        ServerManager.getCurrentServerId.mockReturnValue(mockServer.id);
-        ServerManager.getServer.mockReturnValue(mockServer);
+        ServerManager.getCurrentServer.mockReturnValue(mockServer);
         WebContentsManager.getFocusedView.mockReturnValue(mockView);
-        TabManager.getCurrentActiveTabView.mockReturnValue(mockView);
+        MainView.getWebContentsView.mockReturnValue(mockView);
         CallsWidgetWindow.isOpen.mockReturnValue(false);
         CallsWidgetWindow.isPopoutOpen.mockReturnValue(false);
         DeveloperMode.enabled.mockReturnValue(false);
@@ -101,8 +99,8 @@ describe('app/menus/appMenu/view', () => {
                 if (id === 'main.menus.app.view.devToolsMainWindow') {
                     return 'Developer Tools for Main Window';
                 }
-                if (id === 'main.menus.app.view.devToolsCurrentTab') {
-                    return 'Developer Tools for Current Tab';
+                if (id === 'main.menus.app.view.devToolsServerView') {
+                    return 'Developer Tools for Server View';
                 }
                 return id;
             });
@@ -114,7 +112,7 @@ describe('app/menus/appMenu/view', () => {
             expect(devToolsSubMenu).not.toBe(undefined);
             expect(devToolsSubMenu.submenu.length).toBe(2);
             expect(devToolsSubMenu.submenu[0].label).toBe('Developer Tools for Main Window');
-            expect(devToolsSubMenu.submenu[1].label).toBe('Developer Tools for Current Tab');
+            expect(devToolsSubMenu.submenu[1].label).toBe('Developer Tools for Server View');
         });
 
         it('should not show menu item if widget window is not open', () => {
@@ -209,18 +207,18 @@ describe('app/menus/appMenu/view', () => {
             expect(() => mainWindowDevTools.click()).not.toThrow();
         });
 
-        it('should call TabManager.getCurrentActiveTabView().openDevTools when current tab dev tools is clicked', () => {
+        it('should call MainView.getWebContentsView().openDevTools when server view dev tools is clicked', () => {
             localizeMessage.mockImplementation((id) => {
-                if (id === 'main.menus.app.view.devToolsCurrentTab') {
-                    return 'Developer Tools for Current Tab';
+                if (id === 'main.menus.app.view.devToolsServerView') {
+                    return 'Developer Tools for Server View';
                 }
                 return id;
             });
 
             const menu = createViewMenu();
             const devToolsSubMenu = menu.submenu.find((item) => item.label === 'main.menus.app.view.devToolsSubMenu');
-            const currentTabDevTools = devToolsSubMenu.submenu.find((item) => item.label === 'Developer Tools for Current Tab');
-            currentTabDevTools.click();
+            const serverViewDevTools = devToolsSubMenu.submenu.find((item) => item.label === 'Developer Tools for Server View');
+            serverViewDevTools.click();
             expect(mockView.openDevTools).toHaveBeenCalled();
         });
 
@@ -297,7 +295,7 @@ describe('app/menus/appMenu/view', () => {
 
         it('should handle reload when no focused view is available', () => {
             WebContentsManager.getFocusedView.mockReturnValue(null);
-            TabManager.getCurrentActiveTabView.mockReturnValue(null);
+            MainView.getWebContentsView.mockReturnValue(null);
 
             localizeMessage.mockImplementation((id) => {
                 if (id === 'main.menus.app.view.reload') {
@@ -314,9 +312,9 @@ describe('app/menus/appMenu/view', () => {
             expect(() => reloadMenuItem.click()).not.toThrow();
         });
 
-        it('should reload active tab when menu open clears focused view', () => {
+        it('should reload the main view when menu open clears focused view', () => {
             WebContentsManager.getFocusedView.mockReturnValue(null);
-            TabManager.getCurrentActiveTabView.mockReturnValue(mockView);
+            MainView.getWebContentsView.mockReturnValue(mockView);
 
             localizeMessage.mockImplementation((id) => {
                 if (id === 'main.menus.app.view.reload') {
@@ -331,9 +329,9 @@ describe('app/menus/appMenu/view', () => {
             expect(mockView.reload).toHaveBeenCalledWith('https://example.com/current-page');
         });
 
-        it('should clear cache and reload active tab when menu open clears focused view', () => {
+        it('should clear cache and reload the main view when menu open clears focused view', () => {
             WebContentsManager.getFocusedView.mockReturnValue(null);
-            TabManager.getCurrentActiveTabView.mockReturnValue(mockView);
+            MainView.getWebContentsView.mockReturnValue(mockView);
 
             localizeMessage.mockImplementation((id) => {
                 if (id === 'main.menus.app.view.clearCacheAndReload') {
@@ -464,6 +462,16 @@ describe('app/menus/appMenu/view', () => {
             const clearDataMenuItem = menu.submenu.find((item) => item.id === 'clear-data-for-server');
             await clearDataMenuItem.click();
             expect(clearDataForServer).toHaveBeenCalledWith(mockServer);
+        });
+
+        it('should not show clear data for server option when no server is configured', () => {
+            ServerManager.getCurrentServer.mockReturnValue(undefined);
+            localizeMessage.mockImplementation((id) => id);
+
+            const menu = createViewMenu();
+            const clearDataMenuItem = menu.submenu.find((item) => item.id === 'clear-data-for-server');
+            expect(clearDataMenuItem).toBe(undefined);
+            expect(menu.submenu.find((item) => item.id === 'clear-data')).not.toBe(undefined);
         });
 
         it('should show clear all data option', () => {

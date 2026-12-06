@@ -8,7 +8,6 @@ import './earlyDataDir';
 import {initialize} from './initialize';
 
 // TODO: Singletons, we need DI :D
-import('app/mainWindow/serverDropdownView');
 import('app/mainWindow/downloadsDropdownMenuView');
 import('app/mainWindow/downloadsDropdownView');
 

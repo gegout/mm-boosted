@@ -5,6 +5,7 @@
 
 import {ipcMain} from 'electron';
 
+import NavigationManager from 'app/navigationManager';
 import AppState from 'common/appState';
 import {BROWSER_HISTORY_PUSH, LOAD_FAILED, SERVER_URL_CHANGED, UPDATE_SHORTCUT_MENU, UPDATE_TARGET_URL} from 'common/communication';
 import {MattermostServer} from 'common/servers/MattermostServer';
@@ -62,7 +63,7 @@ jest.mock('app/mainWindow/mainWindow', () => ({
     sendToRenderer: jest.fn(),
 }));
 jest.mock('app/navigationManager', () => ({
-    openLinkInNewTab: jest.fn(),
+    openLink: jest.fn(),
     openLinkInNewWindow: jest.fn(),
 }));
 jest.mock('common/appState', () => ({
@@ -119,7 +120,8 @@ jest.mock('main/server/serverAPI', () => ({
 }));
 jest.mock('common/views/viewManager', () => ({
     updateViewTitle: jest.fn(),
-    isPrimaryView: jest.fn(),
+    isMainView: jest.fn(),
+    isViewLimitReached: jest.fn(() => false),
     getViewLog: jest.fn().mockReturnValue({
         info: jest.fn(),
         verbose: jest.fn(),
@@ -129,7 +131,7 @@ jest.mock('common/views/viewManager', () => ({
 }));
 
 const server = new MattermostServer({name: 'server_name', url: 'http://server-1.com'}, false, undefined);
-const view = new MattermostView(server, ViewType.TAB);
+const view = new MattermostView(server, ViewType.MAIN);
 
 describe('main/views/MattermostWebContentsView', () => {
     describe('load', () => {
@@ -587,8 +589,8 @@ describe('main/views/MattermostWebContentsView', () => {
             mattermostView = new MattermostWebContentsView(view, {}, window);
         });
 
-        it('should send BROWSER_HISTORY_PUSH immediately for the primary view', () => {
-            ViewManager.isPrimaryView.mockReturnValue(true);
+        it('should send BROWSER_HISTORY_PUSH immediately for the main view', () => {
+            ViewManager.isMainView.mockReturnValue(true);
             mattermostView.setLastPath('/team/channel');
 
             mattermostView.useLastPath();
@@ -599,7 +601,7 @@ describe('main/views/MattermostWebContentsView', () => {
         });
 
         it('should send the captured path after reload, even though lastPath was cleared synchronously', () => {
-            ViewManager.isPrimaryView.mockReturnValue(false);
+            ViewManager.isMainView.mockReturnValue(false);
 
             let didFinishLoadCb;
             mattermostView.webContentsView.webContents.once.mockImplementation((event, cb) => {
@@ -620,7 +622,7 @@ describe('main/views/MattermostWebContentsView', () => {
         });
 
         it('should not send when the webContents is destroyed before did-finish-load fires', () => {
-            ViewManager.isPrimaryView.mockReturnValue(false);
+            ViewManager.isMainView.mockReturnValue(false);
 
             let didFinishLoadCb;
             mattermostView.webContentsView.webContents.once.mockImplementation((event, cb) => {
@@ -639,7 +641,7 @@ describe('main/views/MattermostWebContentsView', () => {
         });
 
         it('should be a no-op when lastPath is not set', () => {
-            ViewManager.isPrimaryView.mockReturnValue(false);
+            ViewManager.isMainView.mockReturnValue(false);
 
             mattermostView.useLastPath();
 
@@ -684,6 +686,40 @@ describe('main/views/MattermostWebContentsView', () => {
             expect(onCall).toBeDefined();
             onCall[1]();
             expect(ipcMain.emit).toHaveBeenCalledWith(UPDATE_SHORTCUT_MENU);
+        });
+    });
+
+    describe('context menu', () => {
+        const window = {on: jest.fn(), webContents: {send: jest.fn()}, isDestroyed: jest.fn(() => false)};
+
+        beforeEach(() => {
+            jest.clearAllMocks();
+            ServerManager.getServer.mockReturnValue(server);
+        });
+
+        const getAppend = () => {
+            new MattermostWebContentsView(view, {}, window); // eslint-disable-line no-new
+            const calls = ContextMenu.mock.calls;
+            return calls[calls.length - 1][0].append;
+        };
+
+        it('should only offer to open a link to the server in a new window', () => {
+            const items = getAppend()(undefined, {linkURL: 'http://server-1.com/team/channels/town-square'});
+
+            expect(items).toHaveLength(2);
+            expect(items[0]).toEqual({type: 'separator'});
+
+            items[1].click();
+            expect(NavigationManager.openLinkInNewWindow).toHaveBeenCalledWith('http://server-1.com/team/channels/town-square');
+            expect(NavigationManager.openLink).not.toHaveBeenCalled();
+        });
+
+        it('should add nothing for a link to another site', () => {
+            expect(getAppend()(undefined, {linkURL: 'http://example.com/somewhere'})).toEqual([]);
+        });
+
+        it('should add nothing when there is no link', () => {
+            expect(getAppend()(undefined, {linkURL: ''})).toEqual([]);
         });
     });
 

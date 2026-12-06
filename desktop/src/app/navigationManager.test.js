@@ -5,13 +5,12 @@ import CallsWidgetWindow from 'app/callsWidgetWindow';
 import MainWindow from 'app/mainWindow/mainWindow';
 import MessageModal from 'app/mainWindow/modals/messageModal';
 import ModalManager from 'app/mainWindow/modals/modalManager';
-import ServerHub from 'app/serverHub';
-import TabManager from 'app/tabs/tabManager';
 import WebContentsManager from 'app/views/webContentsManager';
 import PopoutManager from 'app/windows/popoutManager';
 import {BROWSER_HISTORY_PUSH} from 'common/communication';
 import Config from 'common/config';
 import ServerManager from 'common/servers/serverManager';
+import {isMagicLinkUrl} from 'common/utils/url';
 import Utils from 'common/utils/util';
 import {ViewType} from 'common/views/MattermostView';
 import ViewManager from 'common/views/viewManager';
@@ -42,14 +41,6 @@ jest.mock('app/callsWidgetWindow', () => ({
     mainViewId: 'mainViewId',
 }));
 
-jest.mock('app/serverHub', () => ({
-    showNewServerModal: jest.fn(),
-}));
-
-jest.mock('app/tabs/tabManager', () => ({
-    switchToTab: jest.fn(),
-}));
-
 jest.mock('app/views/webContentsManager', () => ({
     getView: jest.fn(),
     getViewByWebContentsId: jest.fn(),
@@ -72,7 +63,7 @@ jest.mock('common/log', () => ({
 
 jest.mock('common/servers/serverManager', () => ({
     lookupServerByURL: jest.fn(),
-    hasServers: jest.fn(),
+    hasServer: jest.fn(),
     getRemoteInfo: jest.fn(),
     getServer: jest.fn(),
 }));
@@ -83,6 +74,7 @@ jest.mock('common/config', () => ({
 
 jest.mock('app/mainWindow/mainWindow', () => ({
     get: jest.fn(),
+    show: jest.fn(),
 }));
 
 jest.mock('common/utils/url', () => ({
@@ -102,13 +94,13 @@ jest.mock('common/utils/util', () => ({
 }));
 
 jest.mock('common/views/viewManager', () => ({
-    getPrimaryView: jest.fn(),
+    getMainView: jest.fn(),
     getView: jest.fn(),
     getViewLog: jest.fn(() => ({
         debug: jest.fn(),
         error: jest.fn(),
     })),
-    isPrimaryView: jest.fn(),
+    isMainView: jest.fn(),
     createView: jest.fn(),
 }));
 
@@ -121,11 +113,11 @@ jest.mock('app/windows/popoutManager', () => ({
 }));
 
 jest.mock('main/i18nManager', () => ({
-    localizeMessage: jest.fn(),
+    localizeMessage: jest.fn((key, fallback) => fallback),
 }));
 
 describe('app/navigationManager', () => {
-    describe('openLinkInPrimaryTab', () => {
+    describe('openLink', () => {
         const navigationManager = new NavigationManager();
         navigationManager.init();
         const baseView = {
@@ -138,231 +130,273 @@ describe('app/navigationManager', () => {
             id: 'view1',
             serverId: 'server1',
         };
+        const server = {id: 'server1', url: new URL('http://server-1.com/'), isLoggedIn: false};
 
-        it('should process queued deep link on init', () => {
+        beforeEach(() => {
+            jest.clearAllMocks();
+            isMagicLinkUrl.mockReturnValue(false);
+            ServerManager.lookupServerByURL.mockReturnValue(server);
+            ServerManager.getRemoteInfo.mockReturnValue(undefined);
+            ViewManager.getMainView.mockReturnValue({id: 'view1'});
+            WebContentsManager.getView.mockReturnValue(baseView);
+            baseView.isReady.mockReturnValue(false);
+            Config.enableServerManagement = true;
+        });
+
+        it('should queue the link until init, then open it', () => {
             const nav = new NavigationManager();
-            nav.openLinkInPrimaryTab('mattermost://server-1.com/deep/link?thing=yes');
+            nav.openLink('mattermost://server-1.com/deep/link?thing=yes');
             expect(ServerManager.lookupServerByURL).not.toHaveBeenCalled();
             expect(nav.queuedDeepLink).toBe('mattermost://server-1.com/deep/link?thing=yes');
 
             nav.init();
             expect(ServerManager.lookupServerByURL).toHaveBeenCalledWith(new URL('mattermost://server-1.com/deep/link?thing=yes'), true);
+            expect(nav.queuedDeepLink).toBeUndefined();
+            expect(baseView.load).toHaveBeenCalledWith('http://server-1.com/deep/link?thing=yes');
         });
 
-        it('should load URL into matching view', () => {
-            ServerManager.lookupServerByURL.mockImplementation(() => ({id: 'server1', url: new URL('http://server-1.com/')}));
-            ViewManager.getPrimaryView.mockReturnValue({id: 'view1'});
-            WebContentsManager.getView.mockReturnValue(baseView);
-            baseView.isReady.mockReturnValue(false);
+        it('should show the main window and load the URL into the main view', () => {
+            navigationManager.openLink('mattermost://server-1.com/deep/link?thing=yes');
 
-            navigationManager.openLinkInPrimaryTab('mattermost://server-1.com/deep/link?thing=yes');
-
+            expect(ViewManager.getMainView).toHaveBeenCalled();
+            expect(WebContentsManager.getView).toHaveBeenCalledWith('view1');
+            expect(MainWindow.show).toHaveBeenCalled();
+            expect(baseView.resetLoadingStatus).toHaveBeenCalled();
             expect(baseView.load).toHaveBeenCalledWith('http://server-1.com/deep/link?thing=yes');
+            expect(baseView.sendToRenderer).not.toHaveBeenCalled();
         });
 
         it('should send the URL to the view if its already loaded on a 6.0 server', () => {
-            ServerManager.lookupServerByURL.mockImplementation(() => ({id: 'server1', url: new URL('http://server-1.com/')}));
-            ViewManager.getPrimaryView.mockReturnValue({id: 'view1'});
-            WebContentsManager.getView.mockReturnValue({
-                ...baseView,
-                serverId: 'server1',
-            });
             ServerManager.getRemoteInfo.mockReturnValue({serverVersion: '6.0.0'});
             Utils.isVersionGreaterThanOrEqualTo.mockReturnValue(true);
             baseView.isReady.mockReturnValue(true);
 
-            navigationManager.openLinkInPrimaryTab('mattermost://server-1.com/deep/link?thing=yes');
+            navigationManager.openLink('mattermost://server-1.com/deep/link?thing=yes');
 
+            expect(MainWindow.show).toHaveBeenCalled();
             expect(baseView.sendToRenderer).toHaveBeenCalledWith(BROWSER_HISTORY_PUSH, '/deep/link?thing=yes');
-        });
-
-        it('should throw error if view is missing', () => {
-            ServerManager.lookupServerByURL.mockImplementation(() => ({id: 'server1', url: new URL('http://server-1.com/')}));
-            ViewManager.getPrimaryView.mockReturnValue({id: 'view1'});
-            WebContentsManager.getView.mockReturnValue(null);
-
-            navigationManager.openLinkInPrimaryTab('mattermost://server-1.com/deep/link?thing=yes');
-
             expect(baseView.load).not.toHaveBeenCalled();
         });
 
-        it('should open new server modal when using a server that does not exist', () => {
-            ServerManager.hasServers.mockReturnValue(true);
-            ServerManager.lookupServerByURL.mockReturnValue(null);
+        it('should load a magic link directly even when the view is ready', () => {
+            ServerManager.getRemoteInfo.mockReturnValue({serverVersion: '6.0.0'});
+            Utils.isVersionGreaterThanOrEqualTo.mockReturnValue(true);
+            baseView.isReady.mockReturnValue(true);
+            isMagicLinkUrl.mockReturnValue(true);
 
-            navigationManager.openLinkInPrimaryTab('mattermost://server-2.com/deep/link?thing=yes');
+            navigationManager.openLink('mattermost://server-1.com/login/one_time_link?t=abc');
 
-            expect(ServerHub.showNewServerModal).toHaveBeenCalledWith('server-2.com/deep/link?thing=yes');
+            expect(baseView.load).toHaveBeenCalledWith('http://server-1.com/login/one_time_link?t=abc');
+            expect(baseView.sendToRenderer).not.toHaveBeenCalled();
         });
 
-        it('should not open new server modal but show a dialog when server management is disabled by policy', () => {
-            ServerHub.showNewServerModal.mockClear();
-            MessageModal.showErrorModal.mockClear();
-            ServerManager.hasServers.mockReturnValue(true);
-            ServerManager.lookupServerByURL.mockReturnValue(null);
-            Config.enableServerManagement = false;
+        it('should do nothing when the main view is missing', () => {
+            WebContentsManager.getView.mockReturnValue(null);
 
-            navigationManager.openLinkInPrimaryTab('mattermost://server-2.com/deep/link?thing=yes');
+            navigationManager.openLink('mattermost://server-1.com/deep/link?thing=yes');
 
-            expect(ServerHub.showNewServerModal).not.toHaveBeenCalled();
-            expect(MessageModal.showErrorModal).toHaveBeenCalled();
-
-            Config.enableServerManagement = true;
+            expect(MainWindow.show).not.toHaveBeenCalled();
+            expect(baseView.load).not.toHaveBeenCalled();
         });
 
-        it('should handle welcome screen modal when no servers exist', () => {
-            ServerManager.hasServers.mockReturnValue(false);
-            ServerManager.lookupServerByURL.mockReturnValue(null);
+        it('should do nothing when there is no main view', () => {
+            ViewManager.getMainView.mockReturnValue(undefined);
 
-            navigationManager.openLinkInPrimaryTab('mattermost://server-2.com/deep/link?thing=yes');
+            navigationManager.openLink('mattermost://server-1.com/deep/link?thing=yes');
 
-            expect(ModalManager.removeModal).toHaveBeenCalledWith('welcomeScreen');
-            expect(handleWelcomeScreenModal).toHaveBeenCalledWith('server-2.com/deep/link?thing=yes');
+            expect(MainWindow.show).not.toHaveBeenCalled();
+            expect(baseView.load).not.toHaveBeenCalled();
         });
 
-        it('should not handle welcome screen modal but show a dialog when server management is disabled by policy', () => {
-            ModalManager.removeModal.mockClear();
-            handleWelcomeScreenModal.mockClear();
-            MessageModal.showErrorModal.mockClear();
-            ServerManager.hasServers.mockReturnValue(false);
-            ServerManager.lookupServerByURL.mockReturnValue(null);
-            Config.enableServerManagement = false;
+        describe('signed in', () => {
+            const signedInServer = {...server, isLoggedIn: true};
+            const nav = new NavigationManager();
+            nav.init();
+            const opener = jest.fn();
+            nav.setSignedInOpener(opener);
 
-            navigationManager.openLinkInPrimaryTab('mattermost://server-2.com/deep/link?thing=yes');
+            beforeEach(() => {
+                opener.mockReset();
+                opener.mockResolvedValue(undefined);
+                ServerManager.lookupServerByURL.mockReturnValue(signedInServer);
+            });
 
-            expect(ModalManager.removeModal).not.toHaveBeenCalled();
-            expect(handleWelcomeScreenModal).not.toHaveBeenCalled();
-            expect(MessageModal.showErrorModal).toHaveBeenCalled();
+            it('should hand the path to the registered opener and do nothing else', () => {
+                nav.openLink('mattermost://server-1.com/deep/link?thing=yes');
 
-            Config.enableServerManagement = true;
+                expect(opener).toHaveBeenCalledWith('/deep/link?thing=yes');
+                expect(ViewManager.getMainView).not.toHaveBeenCalled();
+                expect(MainWindow.show).not.toHaveBeenCalled();
+                expect(baseView.load).not.toHaveBeenCalled();
+                expect(baseView.sendToRenderer).not.toHaveBeenCalled();
+            });
+
+            it('should give a path relative to the server when the server has a subpath', () => {
+                ServerManager.lookupServerByURL.mockReturnValue({...signedInServer, url: new URL('http://server-1.com/subpath/')});
+
+                nav.openLink('mattermost://server-1.com/subpath/deep/link?thing=yes');
+
+                expect(opener).toHaveBeenCalledWith('/deep/link?thing=yes');
+            });
+
+            it('should not throw when the opener fails', async () => {
+                opener.mockRejectedValue(new Error('failed'));
+
+                expect(() => nav.openLink('mattermost://server-1.com/deep/link')).not.toThrow();
+                await Promise.resolve();
+
+                expect(opener).toHaveBeenCalledWith('/deep/link');
+                expect(baseView.load).not.toHaveBeenCalled();
+            });
+
+            it('should not use the opener when the server is signed out', () => {
+                ServerManager.lookupServerByURL.mockReturnValue(server);
+
+                nav.openLink('mattermost://server-1.com/deep/link?thing=yes');
+
+                expect(opener).not.toHaveBeenCalled();
+                expect(MainWindow.show).toHaveBeenCalled();
+                expect(baseView.load).toHaveBeenCalledWith('http://server-1.com/deep/link?thing=yes');
+            });
+
+            it('should not use the opener for a magic link', () => {
+                isMagicLinkUrl.mockReturnValue(true);
+
+                nav.openLink('mattermost://server-1.com/login/one_time_link?t=abc');
+
+                expect(opener).not.toHaveBeenCalled();
+                expect(MainWindow.show).toHaveBeenCalled();
+                expect(baseView.load).toHaveBeenCalledWith('http://server-1.com/login/one_time_link?t=abc');
+            });
+
+            it('should use the main view when no opener was registered', () => {
+                navigationManager.openLink('mattermost://server-1.com/deep/link?thing=yes');
+
+                expect(opener).not.toHaveBeenCalled();
+                expect(MainWindow.show).toHaveBeenCalled();
+                expect(baseView.load).toHaveBeenCalledWith('http://server-1.com/deep/link?thing=yes');
+            });
+        });
+
+        describe('link to a URL that is not on the configured server', () => {
+            beforeEach(() => {
+                ServerManager.lookupServerByURL.mockReturnValue(null);
+            });
+
+            it('should show the other server error when a server is configured', () => {
+                ServerManager.hasServer.mockReturnValue(true);
+
+                navigationManager.openLink('mattermost://server-2.com/deep/link?thing=yes');
+
+                expect(MessageModal.showErrorModal).toHaveBeenCalledWith('Link to another server', expect.any(String));
+                expect(ModalManager.removeModal).not.toHaveBeenCalled();
+                expect(handleWelcomeScreenModal).not.toHaveBeenCalled();
+                expect(MainWindow.show).not.toHaveBeenCalled();
+                expect(baseView.load).not.toHaveBeenCalled();
+            });
+
+            it('should show the other server error even when server management is disabled', () => {
+                ServerManager.hasServer.mockReturnValue(true);
+                Config.enableServerManagement = false;
+
+                navigationManager.openLink('mattermost://server-2.com/deep/link?thing=yes');
+
+                expect(MessageModal.showErrorModal).toHaveBeenCalledWith('Link to another server', expect.any(String));
+                expect(handleWelcomeScreenModal).not.toHaveBeenCalled();
+            });
+
+            it('should start the welcome screen with the address when no server exists', () => {
+                ServerManager.hasServer.mockReturnValue(false);
+
+                navigationManager.openLink('mattermost://server-2.com/deep/link?thing=yes');
+
+                expect(ModalManager.removeModal).toHaveBeenCalledWith('welcomeScreen');
+                expect(handleWelcomeScreenModal).toHaveBeenCalledWith('server-2.com/deep/link?thing=yes');
+                expect(MessageModal.showErrorModal).not.toHaveBeenCalled();
+            });
+
+            it('should not start the welcome screen but show a dialog when server management is disabled by policy', () => {
+                ServerManager.hasServer.mockReturnValue(false);
+                Config.enableServerManagement = false;
+
+                navigationManager.openLink('mattermost://server-2.com/deep/link?thing=yes');
+
+                expect(ModalManager.removeModal).not.toHaveBeenCalled();
+                expect(handleWelcomeScreenModal).not.toHaveBeenCalled();
+                expect(MessageModal.showErrorModal).toHaveBeenCalledWith('Unable to add server', expect.any(String));
+            });
         });
 
         it('should handle null URL gracefully', () => {
-            navigationManager.openLinkInPrimaryTab(null);
+            navigationManager.openLink(null);
 
             expect(ServerManager.lookupServerByURL).not.toHaveBeenCalled();
+            expect(MessageModal.showErrorModal).not.toHaveBeenCalled();
         });
 
         it('should handle empty URL gracefully', () => {
-            navigationManager.openLinkInPrimaryTab('');
+            navigationManager.openLink('');
 
             expect(ServerManager.lookupServerByURL).not.toHaveBeenCalled();
+            expect(MessageModal.showErrorModal).not.toHaveBeenCalled();
         });
 
         it('should handle unparseable URL gracefully and show error dialog', () => {
-            navigationManager.openLinkInPrimaryTab('not-a-valid-url');
+            navigationManager.openLink('not-a-valid-url');
 
             expect(ServerManager.lookupServerByURL).not.toHaveBeenCalled();
-            expect(MessageModal.showErrorModal).toHaveBeenCalled();
+            expect(MessageModal.showErrorModal).toHaveBeenCalledWith('Invalid Link', expect.any(String));
         });
     });
 
-    describe('openLinkInNewTab', () => {
+    describe('openLinkInNewWindow', () => {
         const navigationManager = new NavigationManager();
-        navigationManager.init();
-        const baseView = {
-            resetLoadingStatus: jest.fn(),
-            load: jest.fn(),
-            once: jest.fn(),
-            isReady: jest.fn(),
-            sendToRenderer: jest.fn(),
-            removeListener: jest.fn(),
-            id: 'view1',
-            serverId: 'server1',
-        };
+        const server = {id: 'server1', url: new URL('http://server-1.com/')};
 
         beforeEach(() => {
             jest.clearAllMocks();
-        });
-
-        it('should create new tab and load URL for existing server', () => {
-            ServerManager.lookupServerByURL.mockImplementation(() => ({id: 'server1', url: new URL('http://server-1.com/')}));
+            ServerManager.lookupServerByURL.mockReturnValue(server);
             ViewManager.createView.mockReturnValue({id: 'newView1'});
-            WebContentsManager.getView.mockReturnValue(baseView);
-            baseView.isReady.mockReturnValue(false);
-
-            navigationManager.openLinkInNewTab('mattermost://server-1.com/deep/link?thing=yes');
-
-            expect(ViewManager.createView).toHaveBeenCalledWith({id: 'server1', url: new URL('http://server-1.com/')}, ViewType.TAB);
-            expect(TabManager.switchToTab).toHaveBeenCalledWith('newView1');
-            expect(baseView.load).toHaveBeenCalledWith('http://server-1.com/deep/link?thing=yes');
         });
 
-        it('should send URL to renderer if view is ready on 6.0+ server', () => {
-            ServerManager.lookupServerByURL.mockImplementation(() => ({id: 'server1', url: new URL('http://server-1.com/')}));
-            ViewManager.createView.mockReturnValue({id: 'newView1'});
-            WebContentsManager.getView.mockReturnValue({
-                ...baseView,
-                serverId: 'server1',
-            });
-            ServerManager.getRemoteInfo.mockReturnValue({serverVersion: '6.0.0'});
-            Utils.isVersionGreaterThanOrEqualTo.mockReturnValue(true);
-            baseView.isReady.mockReturnValue(true);
+        it('should create a window view with the path of the link as initial path', () => {
+            navigationManager.openLinkInNewWindow('http://server-1.com/deep/link?thing=yes');
 
-            navigationManager.openLinkInNewTab('mattermost://server-1.com/deep/link?thing=yes');
-
-            expect(baseView.sendToRenderer).toHaveBeenCalledWith(BROWSER_HISTORY_PUSH, '/deep/link?thing=yes');
+            expect(ViewManager.createView).toHaveBeenCalledWith(server, ViewType.WINDOW, '/deep/link?thing=yes');
+            expect(MessageModal.showErrorModal).not.toHaveBeenCalled();
         });
 
-        it('should open new server modal when using a server that does not exist', () => {
-            ServerManager.hasServers.mockReturnValue(true);
+        it('should give a path relative to the server when the server has a subpath', () => {
+            const subpathServer = {id: 'server1', url: new URL('http://server-1.com/subpath/')};
+            ServerManager.lookupServerByURL.mockReturnValue(subpathServer);
+
+            navigationManager.openLinkInNewWindow('http://server-1.com/subpath/deep/link');
+
+            expect(ViewManager.createView).toHaveBeenCalledWith(subpathServer, ViewType.WINDOW, '/deep/link');
+        });
+
+        it('should show the view limit error when the view cannot be created', () => {
+            ViewManager.createView.mockReturnValue(undefined);
+
+            navigationManager.openLinkInNewWindow('http://server-1.com/deep/link?thing=yes');
+
+            expect(MessageModal.showErrorModal).toHaveBeenCalledWith('View limit reached', expect.any(String));
+        });
+
+        it('should do nothing for a URL that is not on the server', () => {
             ServerManager.lookupServerByURL.mockReturnValue(null);
 
-            navigationManager.openLinkInNewTab('mattermost://server-2.com/deep/link?thing=yes');
+            navigationManager.openLinkInNewWindow('http://server-2.com/deep/link');
 
-            expect(ServerHub.showNewServerModal).toHaveBeenCalledWith('server-2.com/deep/link?thing=yes');
+            expect(ViewManager.createView).not.toHaveBeenCalled();
+            expect(MessageModal.showErrorModal).not.toHaveBeenCalled();
         });
 
-        it('should not open new server modal but show a dialog when server management is disabled by policy', () => {
-            ServerManager.hasServers.mockReturnValue(true);
-            ServerManager.lookupServerByURL.mockReturnValue(null);
-            Config.enableServerManagement = false;
-
-            navigationManager.openLinkInNewTab('mattermost://server-2.com/deep/link?thing=yes');
-
-            expect(ServerHub.showNewServerModal).not.toHaveBeenCalled();
-            expect(MessageModal.showErrorModal).toHaveBeenCalled();
-
-            Config.enableServerManagement = true;
-        });
-
-        it('should handle welcome screen modal when no servers exist', () => {
-            ServerManager.hasServers.mockReturnValue(false);
-            ServerManager.lookupServerByURL.mockReturnValue(null);
-
-            navigationManager.openLinkInNewTab('mattermost://server-2.com/deep/link?thing=yes');
-
-            expect(ModalManager.removeModal).toHaveBeenCalledWith('welcomeScreen');
-            expect(handleWelcomeScreenModal).toHaveBeenCalledWith('server-2.com/deep/link?thing=yes');
-        });
-
-        it('should handle null URL gracefully', () => {
-            navigationManager.openLinkInNewTab(null);
+        it('should do nothing for an invalid URL', () => {
+            navigationManager.openLinkInNewWindow('not-a-valid-url');
 
             expect(ServerManager.lookupServerByURL).not.toHaveBeenCalled();
-        });
-
-        it('should handle empty URL gracefully', () => {
-            navigationManager.openLinkInNewTab('');
-
-            expect(ServerManager.lookupServerByURL).not.toHaveBeenCalled();
-        });
-
-        it('should handle unparseable URL gracefully and show error dialog', () => {
-            navigationManager.openLinkInNewTab('not-a-valid-url');
-
-            expect(ServerManager.lookupServerByURL).not.toHaveBeenCalled();
-            expect(MessageModal.showErrorModal).toHaveBeenCalled();
-        });
-
-        it('should handle missing view gracefully', () => {
-            ServerManager.lookupServerByURL.mockImplementation(() => ({id: 'server1', url: new URL('http://server-1.com/')}));
-            ViewManager.createView.mockReturnValue({id: 'newView1'});
-            WebContentsManager.getView.mockReturnValue(null);
-
-            navigationManager.openLinkInNewTab('mattermost://server-1.com/deep/link?thing=yes');
-
-            expect(baseView.load).not.toHaveBeenCalled();
+            expect(ViewManager.createView).not.toHaveBeenCalled();
         });
     });
 
@@ -385,7 +419,7 @@ describe('app/navigationManager', () => {
             CallsWidgetWindow.isCallsWidget.mockReturnValue(false);
             WebContentsManager.getViewByWebContentsId.mockReturnValue(mockView);
             ServerManager.getServer.mockReturnValue(mockServer);
-            ViewManager.isPrimaryView.mockReturnValue(false);
+            ViewManager.isMainView.mockReturnValue(false);
         });
 
         afterEach(() => {
@@ -404,7 +438,7 @@ describe('app/navigationManager', () => {
                 ...mockServer,
                 isLoggedIn: false,
             });
-            ViewManager.isPrimaryView.mockReturnValue(true);
+            ViewManager.isMainView.mockReturnValue(true);
 
             navigationManager.handleBrowserHistoryPush({sender: {id: 1}}, '/team/channel');
 
@@ -426,7 +460,7 @@ describe('app/navigationManager', () => {
                 ...mockServer,
                 isLoggedIn: false,
             });
-            ViewManager.isPrimaryView.mockReturnValue(false);
+            ViewManager.isMainView.mockReturnValue(false);
 
             navigationManager.handleBrowserHistoryPush({sender: {id: 1}}, '/team/channel');
 
@@ -443,7 +477,7 @@ describe('app/navigationManager', () => {
             expect(mockView.updateHistoryButton).not.toHaveBeenCalled();
         });
 
-        it('should use parent view when current view has parentViewId and view type is TAB', () => {
+        it('should use parent view when current view has parentViewId and view type is MAIN', () => {
             const mockParentView = {
                 id: 'parent-view',
                 webContentsId: 2,
@@ -463,7 +497,7 @@ describe('app/navigationManager', () => {
             // Override the beforeEach mocks by setting up after they run
             WebContentsManager.getViewByWebContentsId.mockReturnValue(mockViewWithParent);
             WebContentsManager.getView.mockReturnValue(mockParentView);
-            ViewManager.getView.mockReturnValue({id: 'parent-view', type: ViewType.TAB});
+            ViewManager.getView.mockReturnValue({id: 'parent-view', type: ViewType.MAIN});
             MainWindow.get.mockReturnValue(mockMainWindow);
 
             // Call the method
@@ -474,7 +508,6 @@ describe('app/navigationManager', () => {
             expect(MainWindow.get).toHaveBeenCalled();
             expect(mockMainWindow.isFocused).toHaveBeenCalled();
             expect(mockMainWindow.focus).toHaveBeenCalled();
-            expect(TabManager.switchToTab).toHaveBeenCalledWith('parent-view');
             expect(mockParentView.sendToRenderer).toHaveBeenCalledWith(BROWSER_HISTORY_PUSH, '/team/channel');
             expect(mockParentView.updateHistoryButton).toHaveBeenCalled();
             expect(mockView.sendToRenderer).not.toHaveBeenCalled();
@@ -541,7 +574,6 @@ describe('app/navigationManager', () => {
             expect(WebContentsManager.getView).toHaveBeenCalledWith('parent-view');
             expect(ViewManager.getView).toHaveBeenCalledWith('parent-view');
             expect(MainWindow.get).not.toHaveBeenCalled();
-            expect(TabManager.switchToTab).not.toHaveBeenCalled();
             expect(PopoutManager.getWindow).not.toHaveBeenCalled();
             expect(mockParentView.sendToRenderer).toHaveBeenCalledWith(BROWSER_HISTORY_PUSH, '/team/channel');
             expect(mockParentView.updateHistoryButton).toHaveBeenCalled();
@@ -585,7 +617,7 @@ describe('app/navigationManager', () => {
             expect(mockCallsWidgetView.updateHistoryButton).toHaveBeenCalled();
         });
 
-        it('should focus main window and switch to the correcttab when calls widget is pushing browser history', () => {
+        it('should focus main window when calls widget is pushing browser history', () => {
             const mockCallsWidgetView = {
                 id: 'calls-main-view',
                 webContentsId: 2,
@@ -601,7 +633,7 @@ describe('app/navigationManager', () => {
             CallsWidgetWindow.isCallsWidget.mockReturnValue(true);
             WebContentsManager.getView.mockReturnValue(mockCallsWidgetView);
             WebContentsManager.getViewByWebContentsId.mockReturnValue(null);
-            ViewManager.getView.mockReturnValue({id: 'calls-main-view', type: ViewType.TAB});
+            ViewManager.getView.mockReturnValue({id: 'calls-main-view', type: ViewType.MAIN});
             MainWindow.get.mockReturnValue(mockMainWindow);
 
             navigationManager.handleBrowserHistoryPush({sender: {id: 1}}, '/team/channel');
@@ -610,7 +642,6 @@ describe('app/navigationManager', () => {
             expect(MainWindow.get).toHaveBeenCalled();
             expect(mockMainWindow.isFocused).toHaveBeenCalled();
             expect(mockMainWindow.focus).toHaveBeenCalled();
-            expect(TabManager.switchToTab).toHaveBeenCalledWith('calls-main-view');
         });
 
         it('should show popout window when calls widget view type is WINDOW', () => {

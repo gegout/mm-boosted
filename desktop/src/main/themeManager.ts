@@ -11,7 +11,6 @@ import {
     EMIT_CONFIGURATION,
     GET_THEME,
     RESET_THEME,
-    SERVER_SWITCHED,
     SERVER_THEME_CHANGED,
     UPDATE_THEME,
 } from 'common/communication';
@@ -37,7 +36,6 @@ export class ThemeManager {
         ipcMain.handle(GET_THEME, this.handleGetTheme);
 
         ServerManager.on(SERVER_THEME_CHANGED, this.handleServerThemeChanged);
-        ServerManager.on(SERVER_SWITCHED, this.updateMainViews);
     }
 
     registerMainWindowView = (webContents: WebContents) => {
@@ -64,9 +62,10 @@ export class ThemeManager {
 
     private handleEmitConfiguration = (event: IpcMainEvent, config: CombinedConfig) => {
         if (Config.themeSyncing) {
-            ServerManager.getAllServers().forEach((server) => {
+            const server = ServerManager.getCurrentServer();
+            if (server) {
                 this.handleServerThemeChanged(server.id);
-            });
+            }
         } else {
             this.resetThemeSource();
             this.mainWindowViews.forEach((view) => {
@@ -102,15 +101,7 @@ export class ThemeManager {
     };
 
     private updateMainViews = () => {
-        const serverId = ServerManager.getCurrentServerId();
-        if (!serverId) {
-            this.resetThemeSource();
-            this.mainWindowViews.forEach((view) => {
-                view.send(RESET_THEME);
-            });
-            return;
-        }
-        const server = ServerManager.getServer(serverId);
+        const server = ServerManager.getCurrentServer();
         if (!server || !server.theme) {
             this.resetThemeSource();
             this.mainWindowViews.forEach((view) => {
@@ -167,15 +158,7 @@ export class ThemeManager {
             return server.theme;
         }
 
-        const serverId = ServerManager.getCurrentServerId();
-        if (!serverId) {
-            return undefined;
-        }
-        const server = ServerManager.getServer(serverId);
-        if (!server) {
-            return undefined;
-        }
-        return server.theme;
+        return ServerManager.getCurrentServer()?.theme;
     };
 
     private resetThemeSource = () => {

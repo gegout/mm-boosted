@@ -28,7 +28,8 @@ creates its own team, users and conversations on the mock server, signs in throu
 login page, runs a deterministic model stub on loopback (`redesign/stub.mjs`) and drives the
 windows through the debugging port. Results go to `results/redesign.json`. The performance
 scenarios below predate the redesign: `functional` and `dropdown` test the removed sidebar
-filter and the hidden tab strip and need rework before the next measurement.
+filter and the removed tab strip and server dropdown, and `two` needs a second server, which
+the application no longer has: all three need rework before the next measurement.
 
 ## End-to-end stability campaign
 

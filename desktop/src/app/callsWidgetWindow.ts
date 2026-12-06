@@ -8,7 +8,6 @@ import Joi from 'joi';
 import MainWindow from 'app/mainWindow/mainWindow';
 import MessageModal from 'app/mainWindow/modals/messageModal';
 import NavigationManager from 'app/navigationManager';
-import TabManager from 'app/tabs/tabManager';
 import type {MattermostWebContentsView} from 'app/views/MattermostWebContentsView';
 import webContentsEventManager from 'app/views/webContentEvents';
 import {generateWillFrameNavigate} from 'app/views/webContentEventsCommon';
@@ -34,7 +33,6 @@ import {
     WINDOW_CLOSE,
 } from 'common/communication';
 import {Logger} from 'common/log';
-import ServerManager from 'common/servers/serverManager';
 import {
     CALLS_PLUGIN_ID,
     MAX_DESKTOP_SOURCE_THUMBNAIL_DIMENSION,
@@ -637,7 +635,7 @@ export class CallsWidgetWindow {
             log.error('unable to create calls widget window: currentView is missing');
             return Promise.resolve();
         }
-        const primaryView = ViewManager.getPrimaryView(currentView.serverId);
+        const primaryView = ViewManager.getMainView();
         if (!primaryView) {
             log.error('unable to create calls widget window: primaryView is missing');
             return Promise.resolve();
@@ -697,8 +695,6 @@ export class CallsWidgetWindow {
             return;
         }
 
-        TabManager.switchToTab(this.mainView.id);
-        ServerManager.updateCurrentServer(this.serverID);
         MainWindow.get()?.focus();
     }
 
@@ -740,7 +736,7 @@ export class CallsWidgetWindow {
 
         const parsedURL = parseURL(url);
         if (parsedURL) {
-            NavigationManager.openLinkInNewTab(parsedURL);
+            NavigationManager.openLink(parsedURL);
             return;
         }
 
@@ -751,9 +747,9 @@ export class CallsWidgetWindow {
         this.mainView?.sendToRenderer(BROWSER_HISTORY_PUSH, url);
     };
 
-    private handleViewRemoved = (viewId: string, serverId: string) => {
+    private handleViewRemoved = (viewId: string) => {
         if (viewId === this.mainView?.id) {
-            const primaryView = ViewManager.getPrimaryView(serverId);
+            const primaryView = ViewManager.getMainView();
             if (primaryView) {
                 const primaryWebContentsView = WebContentsManager.getView(primaryView.id);
                 if (primaryWebContentsView) {

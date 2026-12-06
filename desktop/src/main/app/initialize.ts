@@ -13,12 +13,12 @@ import Joi from 'joi';
 import IdleFreezer from 'app/boosted/idleFreezer';
 import BoostedWindows from 'app/boosted/windows';
 import CallsWidgetWindow from 'app/callsWidgetWindow';
+import MainView from 'app/mainWindow/mainView';
 import MainWindow from 'app/mainWindow/mainWindow';
 import MenuManager from 'app/menus';
 import NavigationManager from 'app/navigationManager';
 import {setupBadge} from 'app/system/badge';
 import Tray from 'app/system/tray/tray';
-import TabManager from 'app/tabs/tabManager';
 import WebContentsManager from 'app/views/webContentsManager';
 import {
     QUIT,
@@ -334,7 +334,8 @@ async function initializeAfterAppReady() {
     ServerManager.on(SERVER_ADDED, PreAuthManager.loadPreAuthSecretForServer);
     ServerManager.init();
     ServerManager.off(SERVER_ADDED, PreAuthManager.loadPreAuthSecretForServer);
-    BoostedWindows.init(TabManager);
+    BoostedWindows.init(MainView);
+    NavigationManager.setSignedInOpener(BoostedWindows.openPath);
     IdleFreezer.isBlocked = () => CallsWidgetWindow.isOpen();
 
     app.setAppUserModelId('Gegout.MMBoosted'); // Use explicit AppUserModelID
@@ -471,7 +472,7 @@ async function initializeAfterAppReady() {
         if (Array.isArray(args) && args.length > 0) {
             deeplinkingURL = getDeeplinkingURL(args);
             if (deeplinkingURL) {
-                NavigationManager.openLinkInPrimaryTab(deeplinkingURL);
+                NavigationManager.openLink(deeplinkingURL);
             }
         }
     }

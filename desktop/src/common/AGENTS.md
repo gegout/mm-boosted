@@ -6,7 +6,7 @@ Shared modules live in the main process. They can be imported from renderer code
 
 ### ServerManager (`servers/serverManager.ts`)
 
-Single source of truth for server state. Servers get a UUID on creation. Emits events: `SERVER_ADDED`, `SERVER_REMOVED`, `SERVER_URL_CHANGED`, `SERVER_SWITCHED`, `SERVER_ORDER_UPDATED`, etc.
+Single source of truth for server state. Servers get a UUID on creation. Emits events: `SERVER_ADDED`, `SERVER_REMOVED`, `SERVER_URL_CHANGED`, etc. mm-boosted: it holds one server; there is no list, order or switch.
 
 ### ViewManager (`views/viewManager.ts`)
 

@@ -8,6 +8,7 @@ import {ipcMain} from 'electron';
 import {
     DARK_MODE_CHANGE,
     RESET_THEME,
+    SERVER_THEME_CHANGED,
     UPDATE_THEME,
 } from 'common/communication';
 import ServerManager from 'common/servers/serverManager';
@@ -44,9 +45,8 @@ jest.mock('common/servers/serverManager', () => {
     return {
         on: jest.fn((event, handler) => mockServerManager.on(event, handler)),
         emit: jest.fn((event, ...args) => mockServerManager.emit(event, ...args)),
-        getCurrentServerId: jest.fn(),
+        getCurrentServer: jest.fn(),
         getServer: jest.fn(),
-        getAllServers: jest.fn(),
         mockServerManager,
     };
 });
@@ -81,9 +81,6 @@ describe('ThemeManager', () => {
         mockWebContents2.send = jest.fn();
         mockWebContents2.id = 2;
 
-        // Mock getAllServers to return empty array by default
-        ServerManager.getAllServers.mockReturnValue([]);
-
         // Mock ViewManager.getViewsByServerId to return empty array by default
         ViewManager.getViewsByServerId.mockReturnValue([]);
 
@@ -96,6 +93,13 @@ describe('ThemeManager', () => {
         ServerManager.mockServerManager.removeAllListeners();
         ViewManager.mockViewManager.removeAllListeners();
         jest.resetAllMocks();
+    });
+
+    describe('constructor', () => {
+        it('should listen to theme changes of the server only', () => {
+            expect(ServerManager.on).toHaveBeenCalledTimes(1);
+            expect(ServerManager.on).toHaveBeenCalledWith(SERVER_THEME_CHANGED, themeManager.handleServerThemeChanged);
+        });
     });
 
     describe('registerMainWindowView', () => {
@@ -159,19 +163,27 @@ describe('ThemeManager', () => {
             expect(mockWebContents2.send).toHaveBeenCalledWith(DARK_MODE_CHANGE, false);
         });
 
-        it('should sync all servers when themeSyncing is enabled', () => {
-            const mockServers = [
-                {id: 'server-1', theme: {primary: '#111111'}},
-                {id: 'server-2', theme: {primary: '#222222'}},
-            ];
-            ServerManager.getAllServers.mockReturnValue(mockServers);
+        it('should sync the server when themeSyncing is enabled', () => {
+            ServerManager.getCurrentServer.mockReturnValue({id: 'server-1', theme: {primary: '#111111'}});
             const handleServerThemeChangedSpy = jest.spyOn(themeManager, 'handleServerThemeChanged');
 
             const config = {darkMode: true};
             themeManager.handleEmitConfiguration({}, config);
 
+            expect(handleServerThemeChangedSpy).toHaveBeenCalledTimes(1);
             expect(handleServerThemeChangedSpy).toHaveBeenCalledWith('server-1');
-            expect(handleServerThemeChangedSpy).toHaveBeenCalledWith('server-2');
+        });
+
+        it('should sync nothing when themeSyncing is enabled and there is no server', () => {
+            ServerManager.getCurrentServer.mockReturnValue(undefined);
+            const handleServerThemeChangedSpy = jest.spyOn(themeManager, 'handleServerThemeChanged');
+            themeManager.registerMainWindowView(mockWebContents);
+
+            const config = {darkMode: true};
+            themeManager.handleEmitConfiguration({}, config);
+
+            expect(handleServerThemeChangedSpy).not.toHaveBeenCalled();
+            expect(mockWebContents.send).toHaveBeenCalledWith(DARK_MODE_CHANGE, true);
         });
 
         it('should reset all themes when themeSyncing is disabled', () => {
@@ -282,7 +294,7 @@ describe('ThemeManager', () => {
         });
 
         it('should send RESET_THEME when no current server', () => {
-            ServerManager.getCurrentServerId.mockReturnValue(null);
+            ServerManager.getCurrentServer.mockReturnValue(undefined);
 
             themeManager.updateMainViews();
 
@@ -291,18 +303,7 @@ describe('ThemeManager', () => {
         });
 
         it('should send RESET_THEME when server has no theme', () => {
-            ServerManager.getCurrentServerId.mockReturnValue('test-server-id');
-            ServerManager.getServer.mockReturnValue({theme: null});
-
-            themeManager.updateMainViews();
-
-            expect(mockWebContents.send).toHaveBeenCalledWith(RESET_THEME);
-            expect(mockWebContents2.send).toHaveBeenCalledWith(RESET_THEME);
-        });
-
-        it('should send RESET_THEME when server does not exist', () => {
-            ServerManager.getCurrentServerId.mockReturnValue('test-server-id');
-            ServerManager.getServer.mockReturnValue(null);
+            ServerManager.getCurrentServer.mockReturnValue({id: 'test-server-id', theme: null});
 
             themeManager.updateMainViews();
 
@@ -312,8 +313,7 @@ describe('ThemeManager', () => {
 
         it('should send UPDATE_THEME when server has theme', () => {
             const mockTheme = {primary: '#123456'};
-            ServerManager.getCurrentServerId.mockReturnValue('test-server-id');
-            ServerManager.getServer.mockReturnValue({theme: mockTheme});
+            ServerManager.getCurrentServer.mockReturnValue({id: 'test-server-id', theme: mockTheme});
 
             themeManager.updateMainViews();
 
@@ -353,8 +353,7 @@ describe('ThemeManager', () => {
             const mockTheme = {primary: '#123456'};
             const mockServer = {theme: mockTheme};
 
-            ServerManager.getCurrentServerId.mockReturnValue('test-server-id');
-            ServerManager.getServer.mockReturnValue(mockServer);
+            ServerManager.getCurrentServer.mockReturnValue(mockServer);
 
             const event = {sender: mockWebContents};
             const result = themeManager.handleGetTheme(event);
@@ -363,7 +362,7 @@ describe('ThemeManager', () => {
         });
 
         it('should return undefined for main window when no current server', () => {
-            ServerManager.getCurrentServerId.mockReturnValue(null);
+            ServerManager.getCurrentServer.mockReturnValue(undefined);
 
             const event = {sender: mockWebContents};
             const result = themeManager.handleGetTheme(event);
@@ -371,9 +370,8 @@ describe('ThemeManager', () => {
             expect(result).toBeUndefined();
         });
 
-        it('should return undefined for main window when server does not exist', () => {
-            ServerManager.getCurrentServerId.mockReturnValue('test-server-id');
-            ServerManager.getServer.mockReturnValue(null);
+        it('should return undefined for main window when the server has no theme', () => {
+            ServerManager.getCurrentServer.mockReturnValue({id: 'test-server-id'});
 
             const event = {sender: mockWebContents};
             const result = themeManager.handleGetTheme(event);

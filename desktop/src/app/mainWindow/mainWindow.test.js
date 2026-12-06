@@ -6,7 +6,7 @@ import path from 'path';
 
 import {BrowserWindow, screen, app, ipcMain} from 'electron';
 
-import {SELECT_NEXT_TAB, SELECT_PREVIOUS_TAB, UPDATE_SHORTCUT_MENU, MAIN_WINDOW_CLOSE_CONFIRM} from 'common/communication';
+import {SERVER_ADDED, UPDATE_SHORTCUT_MENU, MAIN_WINDOW_CLOSE_CONFIRM} from 'common/communication';
 import Config from 'common/config';
 import {DEFAULT_WINDOW_HEIGHT, DEFAULT_WINDOW_WIDTH} from 'common/utils/constants';
 import * as Validator from 'common/Validator';
@@ -516,31 +516,11 @@ describe('main/windows/mainWindow', () => {
             expect(window.setFullScreen).toHaveBeenCalledWith(false);
         });
 
-        it('should select views using alt+cmd+arrow keys on Mac', () => {
-            const originalPlatform = process.platform;
-            Object.defineProperty(process, 'platform', {
-                value: 'darwin',
-            });
-            const window = {
-                ...baseWindow,
-                webContents: {
-                    ...baseWindow.webContents,
-                    on: jest.fn().mockImplementation((event, cb) => {
-                        if (event === 'before-input-event') {
-                            cb(null, {alt: true, meta: true, key: 'ArrowRight'});
-                            cb(null, {alt: true, meta: true, key: 'ArrowLeft'});
-                        }
-                    }),
-                },
-            };
-            BrowserWindow.mockImplementation(() => window);
+        it('should not register keyboard shortcuts on the window contents', () => {
             const mainWindow = new MainWindow();
             mainWindow.init();
-            Object.defineProperty(process, 'platform', {
-                value: originalPlatform,
-            });
-            expect(window.webContents.send).toHaveBeenCalledWith(SELECT_NEXT_TAB);
-            expect(window.webContents.send).toHaveBeenCalledWith(SELECT_PREVIOUS_TAB);
+            const onCalls = baseWindow.webContents.on.mock.calls;
+            expect(onCalls.some(([e]) => e === 'before-input-event')).toBe(false);
         });
 
         it('should register devtools-focused listener in init', () => {
@@ -573,6 +553,17 @@ describe('main/windows/mainWindow', () => {
             expect(devToolsClosedCall).toBeDefined();
             devToolsClosedCall[1]();
             expect(ipcMain.emit).toHaveBeenCalledWith(UPDATE_SHORTCUT_MENU);
+        });
+    });
+
+    describe('handleServerAdded', () => {
+        it('should forward only the server id to the renderer', () => {
+            const mainWindow = new MainWindow();
+            mainWindow.win = {sendToRenderer: jest.fn()};
+
+            mainWindow.handleServerAdded('server-1');
+
+            expect(mainWindow.win.sendToRenderer).toHaveBeenCalledWith(SERVER_ADDED, 'server-1');
         });
     });
 

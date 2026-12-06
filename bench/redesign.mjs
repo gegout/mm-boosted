@@ -906,6 +906,22 @@ try {
         return {topics: s.topics.length, actions: s.actions.length, callsDuringStart: stub.analysis().length - before};
     });
 
+    await check('P0', 'A request written in French, which no pattern matches, is found by the model and explained in the Channels list', async () => {
+        const before = await state();
+        const model = before.settings.tasks.importance;
+        assert(model && before.settings.analysisEnabled, 'no model is assigned at this point of the run');
+        await saveSettings({channelCount: 50, tasks: {...before.settings.tasks, requests: model}});
+        const target = ch('quiet2');
+        const p = await fx.post('alice', target, `CHMARK @${fx.me} merci de valider le budget avant jeudi, peux-tu t'en occuper`);
+        const s = await waitState((x) => settled(x) && x.channels.find((c) => c.channelId === target)?.reasons.some((r) => r.startsWith('asked of you: ')), 'the request to be read by the model', 60000);
+        const entry = s.channels.find((c) => c.channelId === target);
+        assert(entry.reasons.includes('1 request to you'), 'the request is not counted: ' + JSON.stringify(entry.reasons));
+        assert(entry.driver?.postId === p.id, 'the entry does not link to the message that asks');
+        assert(entry.fromModel, 'the entry is not marked as read by a model');
+        await saveSettings({channelCount: before.settings.channelCount, tasks: before.settings.tasks});
+        return {reasons: entry.reasons};
+    });
+
     await check('P1', 'The application only talked to the mock server and to loopback', async () => {
         const v = app.routingViolations();
         assert(v.length === 0, 'other hosts contacted: ' + JSON.stringify(v).slice(0, 300));

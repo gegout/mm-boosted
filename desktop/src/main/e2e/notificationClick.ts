@@ -4,7 +4,6 @@
 import {ipcMain, webContents} from 'electron';
 
 import MainWindow from 'app/mainWindow/mainWindow';
-import TabManager from 'app/tabs/tabManager';
 import WebContentsManager from 'app/views/webContentsManager';
 import {BROWSER_HISTORY_PUSH, NOTIFICATION_CLICKED} from 'common/communication';
 
@@ -25,7 +24,6 @@ function dispatchMentionClick(
 ) {
     const focus = () => {
         MainWindow.show();
-        TabManager.switchToTab(view.id);
         ipcMain.off(BROWSER_HISTORY_PUSH, focus);
     };
     ipcMain.on(BROWSER_HISTORY_PUSH, focus);

@@ -11,8 +11,6 @@ import {ViewType} from 'common/views/MattermostView';
 import ViewManager from 'common/views/viewManager';
 import {localizeMessage} from 'main/i18nManager';
 
-import TabManager from './tabs/tabManager';
-
 const log = new Logger('PopoutMenu');
 
 function createTemplate(viewId: string) {
@@ -21,7 +19,6 @@ function createTemplate(viewId: string) {
         return [];
     }
     const isWindow = view.type === ViewType.WINDOW;
-    const isLastTab = view.type === ViewType.TAB && TabManager.getOrderedTabsForServer(view.serverId).length === 1;
 
     const template: Array<MenuItemConstructorOptions | MenuItem> = [
         {
@@ -39,30 +36,15 @@ function createTemplate(viewId: string) {
         },
     ];
 
-    if (!isLastTab) {
-        template.push(...[{
-            type: 'separator' as const,
-        },
-        {
-            label: isWindow ? localizeMessage('main.menus.popoutMenu.moveToMainWindow', 'Move to main window') : localizeMessage('main.menus.popoutMenu.moveToNewWindow', 'Move to new window'),
-            click() {
-                if (isWindow) {
-                    ViewManager.updateViewType(viewId, ViewType.TAB);
-                } else {
-                    ViewManager.updateViewType(viewId, ViewType.WINDOW);
-                }
-            },
-        },
-        {
-            label: isWindow ? localizeMessage('main.menus.popoutMenu.closeWindow', 'Close window') : localizeMessage('main.menus.popoutMenu.closeTab', 'Close tab'),
+    if (isWindow) {
+        template.push({
+            type: 'separator',
+        }, {
+            label: localizeMessage('main.menus.popoutMenu.closeWindow', 'Close window'),
             click() {
                 ViewManager.removeView(viewId);
             },
-        }]);
-    }
-
-    if (isWindow) {
-        template.push({
+        }, {
             type: 'separator',
         }, {
             label: localizeMessage('main.menus.popoutMenu.developerTools', 'Developer Tools'),

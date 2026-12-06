@@ -119,7 +119,7 @@ export class WebContentsManager {
         });
     };
 
-    createView = (view: MattermostView, parentWindow: BaseWindow, deferLoad = false): MattermostWebContentsView => {
+    createView = (view: MattermostView, parentWindow: BaseWindow): MattermostWebContentsView => {
         const webContentsView = new MattermostWebContentsView(view, {webPreferences: {spellcheck: Config.useSpellChecker}}, parentWindow.browserWindow);
         webContentsView.getWebContentsView().webContents.on('focus', () => {
             this.focusedWebContentsView = view.id;
@@ -136,25 +136,11 @@ export class WebContentsManager {
         contents.on('dom-ready', () => {
             contents.insertCSS(HIDE_PRODUCT_MENU_CSS)?.catch(() => {});
         });
-        if (!deferLoad) {
-            webContentsView.load(view.getLoadingURL());
-        }
+        webContentsView.load(view.getLoadingURL());
 
         this.addViewToMap(webContentsView);
         WebContentsEventManager.addWebContentsEventListeners(webContentsView.getWebContentsView().webContents);
         return webContentsView;
-    };
-
-    /**
-     * Starts loading every view whose load was deferred at creation.
-     */
-    loadDeferredViews = () => {
-        this.webContentsViews.forEach((view) => {
-            if (!view.isDestroyed() && !view.hasLoadStarted()) {
-                log.debug('loadDeferredViews: loading', view.id);
-                view.load();
-            }
-        });
     };
 
     removeView = (viewId: string) => {
@@ -181,7 +167,7 @@ export class WebContentsManager {
         this.webContentsViews.set(view.id, view);
         this.webContentsIdToView.set(view.webContentsId, view);
 
-        if (ViewManager.isPrimaryView(view.id)) {
+        if (ViewManager.isMainView(view.id)) {
             const server = ServerManager.getServer(view.serverId);
             if (!server) {
                 return;
@@ -219,12 +205,12 @@ export class WebContentsManager {
             return;
         }
 
-        // Secondary tabs share the server session. A loading secondary tab can emit
-        // onLogout(false) before cookies/session are visible; treating that as a
-        // server-wide logout destroys sibling tabs (TabManager.handleServerLoggedInChanged).
-        // Only the primary view may mark the server logged out. Login from any tab is fine.
-        if (!loggedIn && !ViewManager.isPrimaryView(view.id)) {
-            log.debug('handleTabLoginChanged: ignoring logout from non-primary view', {viewId: view.id});
+        // All views share the server session. A view that is still loading can report a logout
+        // before the session is visible to it; taking that as a logout of the application would
+        // close the list windows. Only the main view may mark the server logged out. A login
+        // may be reported by any view.
+        if (!loggedIn && !ViewManager.isMainView(view.id)) {
+            log.debug('handleTabLoginChanged: ignoring logout from a view other than the main one', {viewId: view.id});
             return;
         }
 
@@ -234,12 +220,9 @@ export class WebContentsManager {
     private setLoggedIn = (view: MattermostWebContentsView, loggedIn: boolean) => {
         ServerManager.setLoggedIn(view.serverId, loggedIn);
         if (!loggedIn) {
-            const primaryView = ViewManager.getPrimaryView(view.serverId);
-            if (primaryView) {
-                const server = ServerManager.getServer(primaryView.serverId);
-                if (server) {
-                    ViewManager.updateViewTitle(primaryView.id, undefined, undefined);
-                }
+            const mainView = ViewManager.getMainView();
+            if (mainView) {
+                ViewManager.updateViewTitle(mainView.id, undefined, undefined);
             }
         }
 
@@ -258,11 +241,7 @@ export class WebContentsManager {
     private handleOpenServerExternally = () => {
         log.debug('handleOpenServerExternally');
 
-        const server = ServerManager.getCurrentServerId();
-        if (!server) {
-            return;
-        }
-        const serverURL = ServerManager.getServer(server)?.url.toString();
+        const serverURL = ServerManager.getCurrentServer()?.url.toString();
         if (!serverURL) {
             return;
         }
@@ -287,7 +266,7 @@ export class WebContentsManager {
             return;
         }
 
-        if (!ViewManager.isPrimaryView(view.id)) {
+        if (!ViewManager.isMainView(view.id)) {
             return;
         }
 
@@ -301,10 +280,9 @@ export class WebContentsManager {
         }
         ViewManager.getViewLog(view.id).debug('handleSessionExpired', isExpired);
 
-        // Same as handleTabLoginChanged: a non-primary view must not drive server-wide
-        // logout/teardown (TabManager.handleServerLoggedInChanged removes sibling tabs).
-        if (isExpired && !ViewManager.isPrimaryView(view.id)) {
-            log.debug('handleSessionExpired: ignoring expiry from non-primary view', {viewId: view.id});
+        // Same as handleTabLoginChanged: only the main view may end the session for the application.
+        if (isExpired && !ViewManager.isMainView(view.id)) {
+            log.debug('handleSessionExpired: ignoring expiry from a view other than the main one', {viewId: view.id});
             return;
         }
 

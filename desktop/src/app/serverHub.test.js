@@ -1,16 +1,16 @@
 // Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import {session} from 'electron';
+import {ipcMain, session} from 'electron';
 
-import MainWindow from 'app/mainWindow/mainWindow';
 import ModalManager from 'app/mainWindow/modals/modalManager';
+import {SERVER_ADDED, SERVER_URL_CHANGED, UPDATE_SHORTCUT_MENU} from 'common/communication';
+import {ModalConstants} from 'common/constants';
 import {MattermostServer} from 'common/servers/MattermostServer';
 import ServerManager from 'common/servers/serverManager';
 import {URLValidationStatus} from 'common/utils/constants';
 import PermissionsManager from 'main/security/permissionsManager';
 import {ServerInfo} from 'main/server/serverInfo';
-import {getLocalPreload} from 'main/utils';
 
 import {ServerHub} from './serverHub';
 
@@ -33,19 +33,14 @@ jest.mock('electron', () => ({
 }));
 
 jest.mock('common/servers/serverManager', () => ({
-    updateCurrentServer: jest.fn(),
-    setViewIsOpen: jest.fn(),
-    getAllServers: jest.fn(),
-    hasServers: jest.fn(),
-    addServer: jest.fn(),
+    getCurrentServer: jest.fn(),
+    hasServer: jest.fn(),
+    setServer: jest.fn(),
     editServer: jest.fn(),
     removeServer: jest.fn(),
     getServer: jest.fn(),
-    getView: jest.fn(),
-    getLastActiveTabForServer: jest.fn(),
     getServerLog: jest.fn(),
     lookupServerByURL: jest.fn(),
-    getOrderedServers: jest.fn(),
     on: jest.fn(),
     emit: jest.fn(),
 }));
@@ -60,20 +55,6 @@ jest.mock('app/mainWindow/modals/modalManager', () => ({
     addPriorityModal: jest.fn(),
     removeModal: jest.fn(),
 }));
-jest.mock('main/utils', () => ({
-    getLocalPreload: jest.fn(),
-}));
-jest.mock('app/mainWindow/mainWindow', () => ({
-    get: jest.fn(),
-    show: jest.fn(),
-    on: jest.fn(),
-}));
-
-jest.mock('common/views/viewManager', () => ({
-    getView: jest.fn(),
-    showById: jest.fn(),
-    on: jest.fn(),
-}));
 jest.mock('main/security/permissionsManager', () => ({
     getForServer: jest.fn(),
     setForServer: jest.fn(),
@@ -84,150 +65,94 @@ jest.mock('main/secureStorage', () => ({
     getSecret: jest.fn(),
 }));
 
-const testServers = [
-    {
-        id: 'server-1',
-        name: 'Test Server 1',
-        url: 'http://server-1.com',
-    },
-    {
-        id: 'server-2',
-        name: 'Test Server 2',
-        url: 'http://server-2.com',
-    },
-    {
-        id: 'server-3',
-        name: 'Test Server 3',
-        url: 'http://server-3.com',
-    },
-];
-
 describe('app/serverViewState', () => {
-    describe('showNewServerModal', () => {
+    describe('handleAddServer', () => {
         const serverViewState = new ServerHub();
-        let serversCopy;
 
         beforeEach(() => {
-            getLocalPreload.mockReturnValue('/some/preload.js');
-            MainWindow.get.mockReturnValue({});
-
-            serversCopy = JSON.parse(JSON.stringify(testServers));
-            ServerManager.getAllServers.mockReturnValue([]);
-            ServerManager.addServer.mockImplementation((serverData) => {
-                const newServer = {
-                    id: 'server-4',
-                    name: serverData.name,
-                    url: serverData.url,
-                };
-                serversCopy = [
-                    ...serversCopy,
-                    newServer,
-                ];
-                return newServer;
-            });
-            ServerManager.hasServers.mockReturnValue(Boolean(serversCopy.length));
-            ServerManager.getServerLog.mockReturnValue({debug: jest.fn(), error: jest.fn()});
+            ServerManager.hasServer.mockReturnValue(false);
         });
 
-        it('should add new server to the config', async () => {
+        afterEach(() => {
+            jest.resetAllMocks();
+        });
+
+        it('should make the server the server of the application', async () => {
             const data = {
                 name: 'new-server',
                 url: 'http://new-server.com',
             };
-            const promise = Promise.resolve(data);
-            ModalManager.addModal.mockReturnValue(promise);
 
-            serverViewState.showNewServerModal();
-            await promise;
+            await serverViewState.handleAddServer({}, data);
 
-            expect(ServerManager.addServer).toHaveBeenCalledWith(data, undefined);
-            expect(serversCopy).toContainEqual(expect.objectContaining({
-                id: 'server-4',
-                name: 'new-server',
-                url: 'http://new-server.com',
-            }));
+            expect(ServerManager.setServer).toHaveBeenCalledWith(data);
+        });
+
+        it('should refuse a server when one is already configured', async () => {
+            ServerManager.hasServer.mockReturnValue(true);
+
+            await serverViewState.handleAddServer({}, {name: 'new-server', url: 'http://new-server.com'});
+
+            expect(ServerManager.setServer).not.toHaveBeenCalled();
+        });
+
+        it('should do nothing without a server', async () => {
+            await serverViewState.handleAddServer({}, undefined);
+
+            expect(ServerManager.setServer).not.toHaveBeenCalled();
         });
     });
 
-    describe('handleEditServerModal', () => {
+    describe('handleEditServer', () => {
         const serverViewState = new ServerHub();
-        let serversCopy;
+        let currentServer;
 
         beforeEach(() => {
-            getLocalPreload.mockReturnValue('/some/preload.js');
-            MainWindow.get.mockReturnValue({});
-
-            serversCopy = JSON.parse(JSON.stringify(testServers));
-            ServerManager.getServer.mockImplementation((id) => {
-                const server = serversCopy.find((s) => s.id === id);
-                return server ? {...server, toUniqueServer: jest.fn()} : undefined;
-            });
+            currentServer = {id: 'server-1', name: 'Test Server 1', url: 'http://server-1.com'};
+            ServerManager.getServer.mockImplementation((id) => (id === currentServer.id ? currentServer : undefined));
             ServerManager.editServer.mockImplementation((id, serverData) => {
-                const serverIndex = serversCopy.findIndex((s) => s.id === id);
-                if (serverIndex >= 0) {
-                    serversCopy[serverIndex] = {
-                        ...serversCopy[serverIndex],
-                        ...serverData,
-                    };
+                if (id === currentServer.id) {
+                    currentServer = {...currentServer, ...serverData};
                 }
             });
-            ServerManager.getAllServers.mockReturnValue(serversCopy.map((server) => ({...server, toUniqueServer: jest.fn()})));
-            PermissionsManager.getForServer.mockReturnValue({notifications: {allowed: true}});
         });
 
-        it('should do nothing when the server cannot be found', () => {
-            serverViewState.showEditServerModal(null, 'bad-server');
-            expect(ModalManager.addPriorityModal).not.toBeCalled();
+        afterEach(() => {
+            jest.resetAllMocks();
         });
 
-        it('should switch to the server and scope the modal to it', () => {
-            ModalManager.addPriorityModal.mockReturnValue(new Promise(() => {}));
+        it('should do nothing when the server has no id', async () => {
+            await serverViewState.handleEditServer({}, {name: 'updated-server', url: 'http://updated-server.com'}, {});
 
-            serverViewState.showEditServerModal(null, 'server-1');
-
-            expect(ServerManager.updateCurrentServer).toBeCalledWith('server-1');
-            expect(ModalManager.addPriorityModal).toBeCalledWith('editServer-server-1', expect.any(String), expect.any(String), expect.any(Object), expect.any(Object), false, 'server-1');
+            expect(ServerManager.editServer).not.toHaveBeenCalled();
+            expect(PermissionsManager.setForServer).not.toHaveBeenCalled();
         });
 
         it('should edit the existing server', async () => {
-            const promise = Promise.resolve({server: {
-                name: 'updated-server',
-                url: 'http://updated-server.com',
-            }});
-            ModalManager.addPriorityModal.mockReturnValue(promise);
-
-            serverViewState.showEditServerModal(null, 'server-1');
-            await promise;
-
-            expect(serversCopy).not.toContainEqual(expect.objectContaining({
-                id: 'server-1',
-                name: 'Test Server 1',
-                url: 'http://server-1.com',
-            }));
-            expect(serversCopy).toContainEqual(expect.objectContaining({
+            await serverViewState.handleEditServer({}, {
                 id: 'server-1',
                 name: 'updated-server',
                 url: 'http://updated-server.com',
-            }));
+            });
+
+            expect(currentServer).toEqual({
+                id: 'server-1',
+                name: 'updated-server',
+                url: 'http://updated-server.com',
+            });
+            expect(PermissionsManager.setForServer).not.toHaveBeenCalled();
         });
 
         it('should edit the permissions', async () => {
-            const promise = Promise.resolve({server: {
+            await serverViewState.handleEditServer({}, {
+                id: 'server-1',
                 name: 'Test Server 1',
                 url: 'http://server-1.com',
-            },
-            permissions: {
+            }, {
                 notifications: {
                     alwaysDeny: true,
                 },
-            }});
-            ModalManager.addPriorityModal.mockReturnValue(promise);
-
-            serverViewState.showEditServerModal(null, 'server-1');
-            await promise;
-
-            // Wait for the async .then() callback to execute
-            await new Promise((resolve) => setImmediate(resolve));
+            });
 
             expect(PermissionsManager.setForServer).toHaveBeenCalledWith(expect.objectContaining({
                 id: 'server-1',
@@ -239,67 +164,118 @@ describe('app/serverViewState', () => {
                 },
             });
         });
+
+        it('should edit only the permissions of a predefined server', async () => {
+            const permissions = {notifications: {allowed: true}};
+
+            await serverViewState.handleEditServer({}, {
+                id: 'server-1',
+                name: 'updated-server',
+                url: 'http://updated-server.com',
+                isPredefined: true,
+            }, permissions);
+
+            expect(ServerManager.editServer).not.toHaveBeenCalled();
+            expect(PermissionsManager.setForServer).toHaveBeenCalledWith(currentServer, permissions);
+        });
+
+        it('should not set permissions for a server that cannot be found', async () => {
+            await serverViewState.handleEditServer({}, {
+                id: 'bad-server',
+                name: 'updated-server',
+                url: 'http://updated-server.com',
+            }, {notifications: {allowed: true}});
+
+            expect(PermissionsManager.setForServer).not.toHaveBeenCalled();
+        });
     });
 
-    describe('handleRemoveServerModal', () => {
+    describe('handleRemoveServer', () => {
         const serverViewState = new ServerHub();
-        let serversCopy;
 
-        beforeEach(() => {
-            getLocalPreload.mockReturnValue('/some/preload.js');
-            MainWindow.get.mockReturnValue({});
-
-            serversCopy = JSON.parse(JSON.stringify(testServers));
-            ServerManager.getServer.mockImplementation((id) => {
-                return serversCopy.find((s) => s.id === id);
-            });
-            ServerManager.removeServer.mockImplementation((id) => {
-                serversCopy = serversCopy.filter((s) => s.id !== id);
-            });
-            ServerManager.getOrderedServers.mockReturnValue(serversCopy);
+        afterEach(() => {
+            jest.resetAllMocks();
         });
 
-        it('should switch to the server and scope the modal to it', () => {
-            ModalManager.addPriorityModal.mockReturnValue(new Promise(() => {}));
+        it('should remove the server', async () => {
+            await serverViewState.handleRemoveServer({}, 'server-1');
 
-            serverViewState.showRemoveServerModal(null, 'server-1');
+            expect(ServerManager.removeServer).toHaveBeenCalledWith('server-1');
+        });
+    });
 
-            expect(ServerManager.updateCurrentServer).toBeCalledWith('server-1');
-            expect(ModalManager.addPriorityModal).toBeCalledWith('removeServer-server-1', expect.any(String), expect.any(String), null, expect.any(Object), false, 'server-1');
+    describe('getUniqueServersWithPermissions', () => {
+        const serverViewState = new ServerHub();
+
+        afterEach(() => {
+            jest.resetAllMocks();
         });
 
-        it('should remove the existing server', async () => {
-            const promise = Promise.resolve(true);
-            ModalManager.addPriorityModal.mockReturnValue(promise);
+        it('should return nothing when there is no server', () => {
+            ServerManager.getCurrentServer.mockReturnValue(undefined);
 
-            serverViewState.showRemoveServerModal(null, 'server-1');
-            await promise;
-
-            expect(serversCopy).not.toContainEqual(expect.objectContaining({
-                id: 'server-1',
-                name: 'Test Server 1',
-                url: 'http://server-1.com',
-            }));
+            expect(serverViewState.getUniqueServersWithPermissions()).toEqual([]);
         });
 
-        it('should not remove the existing server when clicking Cancel', async () => {
-            const promise = Promise.resolve(false);
-            ModalManager.addPriorityModal.mockReturnValue(promise);
+        it('should return the server with its permissions', () => {
+            const uniqueServer = {id: 'server-1', name: 'Test Server 1', url: 'http://server-1.com/'};
+            const server = {id: 'server-1', toUniqueServer: () => uniqueServer};
+            ServerManager.getCurrentServer.mockReturnValue(server);
+            PermissionsManager.getForServer.mockReturnValue({notifications: {allowed: true}});
 
-            expect(serversCopy).toContainEqual(expect.objectContaining({
-                id: 'server-1',
-                name: 'Test Server 1',
-                url: 'http://server-1.com',
-            }));
+            expect(serverViewState.getUniqueServersWithPermissions()).toEqual([
+                {server: uniqueServer, permissions: {notifications: {allowed: true}}},
+            ]);
+            expect(PermissionsManager.getForServer).toHaveBeenCalledWith(server);
+        });
 
-            serverViewState.showRemoveServerModal(null, 'server-1');
-            await promise;
+        it('should return empty permissions when none are stored', () => {
+            const uniqueServer = {id: 'server-1', name: 'Test Server 1', url: 'http://server-1.com/'};
+            ServerManager.getCurrentServer.mockReturnValue({id: 'server-1', toUniqueServer: () => uniqueServer});
+            PermissionsManager.getForServer.mockReturnValue(undefined);
 
-            expect(serversCopy).toContainEqual(expect.objectContaining({
-                id: 'server-1',
-                name: 'Test Server 1',
-                url: 'http://server-1.com',
-            }));
+            expect(serverViewState.getUniqueServersWithPermissions()).toEqual([
+                {server: uniqueServer, permissions: {}},
+            ]);
+        });
+    });
+
+    describe('handleGetCurrentServer', () => {
+        const serverViewState = new ServerHub();
+
+        afterEach(() => {
+            jest.resetAllMocks();
+        });
+
+        it('should return the server in its unique form', () => {
+            const uniqueServer = {id: 'server-1', name: 'Test Server 1', url: 'http://server-1.com/'};
+            ServerManager.getCurrentServer.mockReturnValue({id: 'server-1', toUniqueServer: () => uniqueServer});
+
+            expect(serverViewState.handleGetCurrentServer()).toBe(uniqueServer);
+        });
+
+        it('should return undefined when there is no server', () => {
+            ServerManager.getCurrentServer.mockReturnValue(undefined);
+
+            expect(serverViewState.handleGetCurrentServer()).toBeUndefined();
+        });
+    });
+
+    describe('handleServerAdded', () => {
+        afterEach(() => {
+            jest.resetAllMocks();
+        });
+
+        it('should close the welcome screen, refresh the allowlist and the menu', () => {
+            ServerManager.getCurrentServer.mockReturnValue({url: new URL('https://server-1.com')});
+            const serverViewState = new ServerHub();
+            expect(ServerManager.on).toHaveBeenCalledWith(SERVER_ADDED, serverViewState.handleServerAdded);
+
+            serverViewState.handleServerAdded();
+
+            expect(ModalManager.removeModal).toHaveBeenCalledWith(ModalConstants.WELCOME_SCREEN_MODAL);
+            expect(session.defaultSession.allowNTLMCredentialsForDomains).toHaveBeenCalledWith('server-1.com');
+            expect(ipcMain.emit).toHaveBeenCalledWith(UPDATE_SHORTCUT_MENU);
         });
     });
 
@@ -639,70 +615,66 @@ describe('app/serverViewState', () => {
             session.defaultSession.allowNTLMCredentialsForDomains.mockClear();
         });
 
-        it('should set the allowlist to the configured server hostnames', () => {
-            ServerManager.getAllServers.mockReturnValue([
-                {url: new URL('https://server-1.com')},
-                {url: new URL('https://server-2.example.org:8443/subpath')},
-            ]);
+        it('should set the allowlist to the hostname of the server', () => {
+            ServerManager.getCurrentServer.mockReturnValue({url: new URL('https://server-2.example.org:8443/subpath')});
             const hub = new ServerHub();
             hub.updateAuthServerAllowlist();
             expect(session.defaultSession.allowNTLMCredentialsForDomains).
-                toHaveBeenCalledWith('server-1.com,server-2.example.org');
+                toHaveBeenCalledWith('server-2.example.org');
         });
 
-        it('should set an empty allowlist when there are no configured servers', () => {
-            ServerManager.getAllServers.mockReturnValue([]);
+        it('should set an empty allowlist when there is no server', () => {
+            ServerManager.getCurrentServer.mockReturnValue(undefined);
             const hub = new ServerHub();
             hub.updateAuthServerAllowlist();
             expect(session.defaultSession.allowNTLMCredentialsForDomains).toHaveBeenCalledWith('');
         });
 
-        it('should clear server data and refresh the allowlist when a server is removed', () => {
-            ServerManager.getAllServers.mockReturnValue([
-                {url: new URL('https://server-1.com')},
-            ]);
+        it('should clear server data and empty the allowlist when the server is removed', () => {
+            ServerManager.getCurrentServer.mockReturnValue(undefined);
             const hub = new ServerHub();
             hub.handleServerCleanup({id: 'server-2', url: new URL('https://server-2.com')});
             expect(session.defaultSession.clearData).toHaveBeenCalledWith({origins: ['https://server-2.com']});
-            expect(session.defaultSession.allowNTLMCredentialsForDomains).toHaveBeenCalledWith('server-1.com');
+            expect(session.defaultSession.allowNTLMCredentialsForDomains).toHaveBeenCalledWith('');
         });
 
-        // Checks the joined host list for a plain host together with one other host.
+        it('should refresh the allowlist when the URL of the server changes', () => {
+            const hub = new ServerHub();
+            expect(ServerManager.on).toHaveBeenCalledWith(SERVER_URL_CHANGED, hub.updateAuthServerAllowlist);
+        });
+
+        // Checks the allowlist for the host of the server.
         // A host containing a comma, semicolon, asterisk, whitespace, or a leading dot is left out.
         // That includes a host that is only that mark, a mark at the end, and a fullwidth form that parses to one of those marks.
-        // An underscore host, an IPv6 host, a host of letters and dots, and a trailing dot are listed with the plain host.
-        const plainHost = 'server-1.com';
+        // An underscore host, an IPv6 host, a host of letters and dots, and a trailing dot are allowed.
         it.each([
-            {label: 'a comma', hostname: 'a,b.example', expected: plainHost},
-            {label: 'a semicolon', hostname: 'a;b.example', expected: plainHost},
-            {label: 'an asterisk', hostname: 'a*.example', expected: plainHost},
-            {label: 'whitespace', hostname: 'foo bar.example', expected: plainHost},
-            {label: 'a leading dot', hostname: '.example.com', expected: plainHost},
-            {label: 'only an asterisk', hostname: '*', expected: plainHost},
-            {label: 'only a comma', hostname: ',', expected: plainHost},
-            {label: 'only a semicolon', hostname: ';', expected: plainHost},
-            {label: 'only a dot', hostname: '.', expected: plainHost},
-            {label: 'a comma at the end', hostname: 'example.com,', expected: plainHost},
-            {label: 'a semicolon at the end', hostname: 'example.com;', expected: plainHost},
-            {label: 'an asterisk at the end', hostname: 'example.com*', expected: plainHost},
-            {label: 'an asterisk in the middle', hostname: 'ex*ample.com', expected: plainHost},
-            {label: 'whitespace at the end', hostname: 'example.com ', expected: plainHost},
-            {label: 'a comma and an asterisk', hostname: '*,*.example', expected: plainHost},
-            {label: 'a fullwidth asterisk', hostname: 'a\uFF0Ab.example', expected: plainHost},
-            {label: 'a fullwidth comma', hostname: 'a\uFF0Cb.example', expected: plainHost},
-            {label: 'a fullwidth semicolon', hostname: 'a\uFF1Bb.example', expected: plainHost},
-            {label: 'a fullwidth dot at the start', hostname: '\u3002example.com', expected: plainHost},
-            {label: 'an empty value', hostname: '', expected: plainHost},
-            {label: 'an underscore', hostname: 'internal_host.example', expected: `${plainHost},internal_host.example`},
-            {label: 'an IPv6 address', hostname: '[2001:db8::1]', expected: `${plainHost},[2001:db8::1]`},
-            {label: 'only letters and dots', hostname: 'good.example', expected: `${plainHost},good.example`},
-            {label: 'a trailing dot', hostname: 'example.com.', expected: `${plainHost},example.com.`},
-        ])('should build the host list from a plain host and a host with $label', ({hostname, expected}) => {
+            {label: 'a comma', hostname: 'a,b.example', expected: ''},
+            {label: 'a semicolon', hostname: 'a;b.example', expected: ''},
+            {label: 'an asterisk', hostname: 'a*.example', expected: ''},
+            {label: 'whitespace', hostname: 'foo bar.example', expected: ''},
+            {label: 'a leading dot', hostname: '.example.com', expected: ''},
+            {label: 'only an asterisk', hostname: '*', expected: ''},
+            {label: 'only a comma', hostname: ',', expected: ''},
+            {label: 'only a semicolon', hostname: ';', expected: ''},
+            {label: 'only a dot', hostname: '.', expected: ''},
+            {label: 'a comma at the end', hostname: 'example.com,', expected: ''},
+            {label: 'a semicolon at the end', hostname: 'example.com;', expected: ''},
+            {label: 'an asterisk at the end', hostname: 'example.com*', expected: ''},
+            {label: 'an asterisk in the middle', hostname: 'ex*ample.com', expected: ''},
+            {label: 'whitespace at the end', hostname: 'example.com ', expected: ''},
+            {label: 'a comma and an asterisk', hostname: '*,*.example', expected: ''},
+            {label: 'a fullwidth asterisk', hostname: 'a\uFF0Ab.example', expected: ''},
+            {label: 'a fullwidth comma', hostname: 'a\uFF0Cb.example', expected: ''},
+            {label: 'a fullwidth semicolon', hostname: 'a\uFF1Bb.example', expected: ''},
+            {label: 'a fullwidth dot at the start', hostname: '\u3002example.com', expected: ''},
+            {label: 'an empty value', hostname: '', expected: ''},
+            {label: 'an underscore', hostname: 'internal_host.example', expected: 'internal_host.example'},
+            {label: 'an IPv6 address', hostname: '[2001:db8::1]', expected: '[2001:db8::1]'},
+            {label: 'only letters and dots', hostname: 'good.example', expected: 'good.example'},
+            {label: 'a trailing dot', hostname: 'example.com.', expected: 'example.com.'},
+        ])('should build the allowlist for a host with $label', ({hostname, expected}) => {
             const url = (!hostname || (/\s/).test(hostname)) ? {hostname} : new URL(`https://${hostname}/`);
-            ServerManager.getAllServers.mockReturnValue([
-                {url: new URL('https://server-1.com')},
-                {url},
-            ]);
+            ServerManager.getCurrentServer.mockReturnValue({url});
             const hub = new ServerHub();
             hub.updateAuthServerAllowlist();
             expect(session.defaultSession.allowNTLMCredentialsForDomains).toHaveBeenCalledWith(expected);
@@ -716,38 +688,38 @@ describe('app/serverViewState', () => {
 
         // Whitespace does not parse as a url, so it is only checked on add and edit.
         // A value with no scheme is checked beside the https form produced when a scheme is added.
-        const modalPaths = ['add', 'edit', 'site url', 'new server modal', 'edit server modal'];
+        const allPaths = ['add', 'edit', 'site url'];
         const serverURLCases = [
-            ['a comma', 'https://a,b.example', modalPaths],
-            ['a semicolon', 'https://a;b.example', ['add', 'edit', 'site url']],
-            ['an asterisk', 'https://a*.example', ['add', 'edit', 'site url']],
-            ['a leading dot', 'https://.example.com', ['add', 'edit', 'site url']],
+            ['a comma', 'https://a,b.example', allPaths],
+            ['a semicolon', 'https://a;b.example', allPaths],
+            ['an asterisk', 'https://a*.example', allPaths],
+            ['a leading dot', 'https://.example.com', allPaths],
             ['whitespace', 'https://foo bar.example', ['add', 'edit']],
-            ['a percent-encoded asterisk', 'https://a%2A.example', ['add', 'edit', 'site url']],
-            ['a percent-encoded comma', 'https://a%2C.example', ['add', 'edit', 'site url']],
-            ['a percent-encoded semicolon', 'https://a%3B.example', ['add', 'edit', 'site url']],
-            ['a percent-encoded leading dot', 'https://%2Eexample.com', ['add', 'edit', 'site url']],
-            ['only an asterisk', 'https://*', ['add', 'edit', 'site url']],
-            ['only a comma', 'https://,', ['add', 'edit', 'site url']],
-            ['only a semicolon', 'https://;', ['add', 'edit', 'site url']],
-            ['only a dot', 'https://.', ['add', 'edit', 'site url']],
-            ['a comma at the end', 'https://example.com,', ['add', 'edit', 'site url']],
-            ['a semicolon at the end', 'https://example.com;', ['add', 'edit', 'site url']],
-            ['an asterisk at the end', 'https://example.com*', ['add', 'edit', 'site url']],
-            ['an asterisk in the middle', 'https://ex*ample.com', ['add', 'edit', 'site url']],
+            ['a percent-encoded asterisk', 'https://a%2A.example', allPaths],
+            ['a percent-encoded comma', 'https://a%2C.example', allPaths],
+            ['a percent-encoded semicolon', 'https://a%3B.example', allPaths],
+            ['a percent-encoded leading dot', 'https://%2Eexample.com', allPaths],
+            ['only an asterisk', 'https://*', allPaths],
+            ['only a comma', 'https://,', allPaths],
+            ['only a semicolon', 'https://;', allPaths],
+            ['only a dot', 'https://.', allPaths],
+            ['a comma at the end', 'https://example.com,', allPaths],
+            ['a semicolon at the end', 'https://example.com;', allPaths],
+            ['an asterisk at the end', 'https://example.com*', allPaths],
+            ['an asterisk in the middle', 'https://ex*ample.com', allPaths],
             ['whitespace at the end', 'https://example.com ', ['add', 'edit']],
-            ['a comma and an asterisk', 'https://*,*.example', modalPaths],
-            ['a value without a scheme', '*,*.example', modalPaths],
-            ['another value without a scheme', 'a,b.example', modalPaths],
-            ['a fullwidth asterisk', 'https://a\uFF0Ab.example', ['add', 'edit', 'site url']],
-            ['a fullwidth comma', 'https://a\uFF0Cb.example', ['add', 'edit', 'site url']],
-            ['a fullwidth semicolon', 'https://a\uFF1Bb.example', ['add', 'edit', 'site url']],
-            ['a fullwidth dot at the start', 'https://\u3002example.com', ['add', 'edit', 'site url']],
-            ['uppercase letters', 'https://A,B.EXAMPLE', ['add', 'edit', 'site url']],
-            ['a userinfo prefix', 'https://user:pass@a,b.example', ['add', 'edit', 'site url']],
-            ['only the scheme', 'https://', modalPaths],
-            ['an empty url', '', modalPaths],
-            ['a missing url', undefined, ['add', 'edit', 'new server modal', 'edit server modal']],
+            ['a comma and an asterisk', 'https://*,*.example', allPaths],
+            ['a value without a scheme', '*,*.example', allPaths],
+            ['another value without a scheme', 'a,b.example', allPaths],
+            ['a fullwidth asterisk', 'https://a\uFF0Ab.example', allPaths],
+            ['a fullwidth comma', 'https://a\uFF0Cb.example', allPaths],
+            ['a fullwidth semicolon', 'https://a\uFF1Bb.example', allPaths],
+            ['a fullwidth dot at the start', 'https://\u3002example.com', allPaths],
+            ['uppercase letters', 'https://A,B.EXAMPLE', allPaths],
+            ['a userinfo prefix', 'https://user:pass@a,b.example', allPaths],
+            ['only the scheme', 'https://', allPaths],
+            ['an empty url', '', allPaths],
+            ['a missing url', undefined, ['add', 'edit']],
         ].flatMap(([label, url, paths]) => paths.map((path) => ({
             label,
             url,
@@ -763,7 +735,8 @@ describe('app/serverViewState', () => {
         ]);
 
         beforeEach(() => {
-            ServerManager.addServer.mockReset();
+            ServerManager.setServer.mockReset();
+            ServerManager.hasServer.mockReset();
             ServerManager.editServer.mockReset();
             ServerManager.lookupServerByURL.mockReset();
             ServerInfo.mockReset();
@@ -775,7 +748,7 @@ describe('app/serverViewState', () => {
             if (path === 'add') {
                 const server = {name: 'server', url};
                 await hub.handleAddServer({}, server);
-                expect(ServerManager.addServer.mock.calls).toEqual(keep ? [[server]] : []);
+                expect(ServerManager.setServer.mock.calls).toEqual(keep ? [[server]] : []);
                 return;
             }
 
@@ -783,35 +756,6 @@ describe('app/serverViewState', () => {
                 const server = {id: 'server-1', name: 'server', url, isPredefined: false};
                 await hub.handleEditServer({}, server);
                 expect(ServerManager.editServer.mock.calls).toEqual(keep ? [['server-1', server]] : []);
-                return;
-            }
-
-            if (path === 'new server modal') {
-                getLocalPreload.mockReturnValue('/some/preload.js');
-                MainWindow.get.mockReturnValue({});
-                const data = {name: 'server', url};
-                const promise = Promise.resolve(data);
-                ModalManager.addModal.mockReturnValue(promise);
-                hub.showNewServerModal();
-                await promise;
-                expect(ServerManager.addServer.mock.calls).toEqual(keep ? [[data, undefined]] : []);
-                return;
-            }
-
-            if (path === 'edit server modal') {
-                getLocalPreload.mockReturnValue('/some/preload.js');
-                MainWindow.get.mockReturnValue({});
-                ServerManager.getServer.mockReturnValue({
-                    id: 'server-1',
-                    isPredefined: false,
-                    toUniqueServer: jest.fn(),
-                });
-                const data = {server: {name: 'server', url}, permissions: {}};
-                const promise = Promise.resolve(data);
-                ModalManager.addPriorityModal.mockReturnValue(promise);
-                hub.showEditServerModal(null, 'server-1');
-                await promise;
-                expect(ServerManager.editServer.mock.calls).toEqual(keep ? [['server-1', data.server]] : []);
                 return;
             }
 

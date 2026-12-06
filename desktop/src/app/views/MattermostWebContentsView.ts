@@ -17,7 +17,6 @@ import {
     UPDATE_TARGET_URL,
     LOADSCREEN_END,
     BROWSER_HISTORY_STATUS_UPDATED,
-    CLOSE_SERVERS_DROPDOWN,
     CLOSE_DOWNLOADS_DROPDOWN,
     LOAD_INCOMPATIBLE_SERVER,
     SERVER_URL_CHANGED,
@@ -65,7 +64,6 @@ export class MattermostWebContentsView extends EventEmitter {
     private maxRetries: number;
     private altPressStatus: boolean;
     private lastPath?: string;
-    private loadStarted: boolean;
 
     constructor(view: MattermostView, options: WebContentsViewConstructorOptions, parentWindow: BrowserWindow) {
         super();
@@ -83,7 +81,6 @@ export class MattermostWebContentsView extends EventEmitter {
             ...options.webPreferences,
         };
         this.atRoot = true;
-        this.loadStarted = false;
         this.webContentsView = new WebContentsView(this.options);
         this.cachedWebContentsId = this.webContentsView.webContents.id;
         LocalNetworkAccessManager.registerWebContents(this.webContentsView.webContents);
@@ -95,7 +92,6 @@ export class MattermostWebContentsView extends EventEmitter {
         this.webContentsView.webContents.on('update-target-url', this.handleUpdateTarget);
         this.webContentsView.webContents.on('input-event', (_, inputEvent) => {
             if (inputEvent.type === 'mouseDown') {
-                ipcMain.emit(CLOSE_SERVERS_DROPDOWN);
                 ipcMain.emit(CLOSE_DOWNLOADS_DROPDOWN);
             }
         });
@@ -185,17 +181,7 @@ export class MattermostWebContentsView extends EventEmitter {
         this.webContents?.send(BROWSER_HISTORY_STATUS_UPDATED, canGoBack, canGoForward);
     };
 
-    /**
-     * True once load() has been called at least once. Views for servers other
-     * than the current one are created without loading (see TabManager), to
-     * keep startup to a single server renderer.
-     */
-    hasLoadStarted = () => {
-        return this.loadStarted;
-    };
-
     load = (someURL?: URL | string) => {
-        this.loadStarted = true;
         if (this.isDestroyed()) {
             return;
         }
@@ -286,12 +272,6 @@ export class MattermostWebContentsView extends EventEmitter {
         }
     };
 
-    updateParentWindow = (window: BrowserWindow) => {
-        this.parentWindow.off('blur', this.handleAltBlur);
-        this.parentWindow = window;
-        this.parentWindow.on('blur', this.handleAltBlur);
-    };
-
     /**
      * Status hooks
      */
@@ -334,7 +314,7 @@ export class MattermostWebContentsView extends EventEmitter {
 
     useLastPath = () => {
         if (this.lastPath) {
-            if (ViewManager.isPrimaryView(this.view.id)) {
+            if (ViewManager.isMainView(this.view.id)) {
                 this.webContents?.send(BROWSER_HISTORY_PUSH, this.lastPath);
             } else {
                 const pathToPush = this.lastPath;
@@ -571,13 +551,6 @@ export class MattermostWebContentsView extends EventEmitter {
                     return [
                         {
                             type: 'separator' as const,
-                        },
-                        {
-                            label: localizeMessage('app.menus.contextMenu.openInNewTab', 'Open in new tab'),
-                            enabled: !ViewManager.isViewLimitReached(),
-                            click() {
-                                NavigationManager.openLinkInNewTab(parsedURL.toString());
-                            },
                         },
                         {
                             label: localizeMessage('app.menus.contextMenu.openInNewWindow', 'Open in new window'),

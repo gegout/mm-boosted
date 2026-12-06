@@ -6,8 +6,8 @@ import {ipcMain} from 'electron';
 import type {IpcMainEvent, IpcMainInvokeEvent} from 'electron/main';
 import {EventEmitter} from 'events';
 
+import MainView from 'app/mainWindow/mainView';
 import MainWindow from 'app/mainWindow/mainWindow';
-import TabManager from 'app/tabs/tabManager';
 import WebContentsEventManager from 'app/views/webContentEvents';
 import AppState from 'common/appState';
 import {
@@ -21,7 +21,6 @@ import {
     MAIN_WINDOW_RESIZED,
     RELOAD_CONFIGURATION,
     SERVER_REMOVED,
-    SERVER_SWITCHED,
 } from 'common/communication';
 import {Logger} from 'common/log';
 import type {MattermostServer} from 'common/servers/MattermostServer';
@@ -48,7 +47,6 @@ export class ModalManager extends EventEmitter {
         ipcMain.on(MODAL_RESULT, this.handleModalResult);
         ipcMain.on(MODAL_CANCEL, this.handleModalCancel);
         MainWindow.on(MAIN_WINDOW_RESIZED, this.handleResizeModal);
-        ServerManager.on(SERVER_SWITCHED, this.showModal);
         ServerManager.on(SERVER_REMOVED, this.handleServerRemoved);
 
         ipcMain.on(EMIT_CONFIGURATION, this.handleEmitConfiguration);
@@ -68,8 +66,7 @@ export class ModalManager extends EventEmitter {
             return this.modalPromises.get(key) as Promise<T2>;
         }
 
-        const isServerInView = serverId === ServerManager.getCurrentServerId() && MainWindow.get()?.isFocused();
-        if (serverId && !isServerInView && !this.modalQueue.some((modal) => modal.serverId === serverId)) {
+        if (serverId && !MainWindow.get()?.isFocused() && !this.modalQueue.some((modal) => modal.serverId === serverId)) {
             NotificationManager.displayServerModal(serverId);
         }
 
@@ -165,7 +162,7 @@ export class ModalManager extends EventEmitter {
         }
         this.showModal();
         if (!this.isModalDisplayed()) {
-            TabManager.focusCurrentTab();
+            MainView.focus();
         }
     };
 
@@ -222,8 +219,7 @@ export class ModalManager extends EventEmitter {
     };
 
     private getVisibleModal = () => {
-        const currentServerId = ServerManager.getCurrentServerId();
-        return this.modalQueue.find((modal) => !modal.serverId || modal.serverId === currentServerId);
+        return this.modalQueue[0];
     };
 }
 

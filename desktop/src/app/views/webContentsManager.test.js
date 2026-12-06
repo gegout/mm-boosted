@@ -7,7 +7,10 @@ import AppState from 'common/appState';
 import ServerManager from 'common/servers/serverManager';
 import ViewManager from 'common/views/viewManager';
 import {flushCookiesStore} from 'main/app/utils';
+import {openExternalSafely} from 'main/utils';
 
+import {MattermostWebContentsView} from './MattermostWebContentsView';
+import WebContentsEventManager from './webContentEvents';
 import {WebContentsManager} from './webContentsManager';
 
 jest.mock('electron', () => {
@@ -96,8 +99,8 @@ jest.mock('main/performanceMonitor', () => ({
 jest.mock('common/views/viewManager', () => ({
     getViewLog: jest.fn(),
     getView: jest.fn(),
-    getPrimaryView: jest.fn(),
-    isPrimaryView: jest.fn(),
+    getMainView: jest.fn(),
+    isMainView: jest.fn(),
 }));
 
 jest.mock('main/app/utils', () => ({
@@ -110,11 +113,8 @@ jest.mock('common/servers/serverManager', () => {
     const mockServerManager = new EventEmitter();
 
     return {
-        getOrderedTabsForServer: jest.fn(),
-        getAllServers: jest.fn(),
-        hasServers: jest.fn(),
-        getLastActiveServer: jest.fn(),
-        getLastActiveTabForServer: jest.fn(),
+        getCurrentServer: jest.fn(),
+        hasServer: jest.fn(),
         lookupServerByURL: jest.fn(),
         getRemoteInfo: jest.fn(),
         getServer: jest.fn(),
@@ -150,7 +150,15 @@ jest.mock('app/mainWindow/modals/modalManager', () => ({
     removeModal: jest.fn(),
     isModalDisplayed: jest.fn(),
 }));
-jest.mock('./webContentEvents', () => ({}));
+jest.mock('./webContentEvents', () => ({
+    addWebContentsEventListeners: jest.fn(),
+}));
+jest.mock('app/boosted/idleFreezer', () => ({
+    track: jest.fn(),
+}));
+jest.mock('main/utils', () => ({
+    openExternalSafely: jest.fn(),
+}));
 jest.mock('common/appState', () => ({
     updateExpired: jest.fn(),
     updateUnreadsAndMentionsPerServer: jest.fn(),
@@ -361,7 +369,7 @@ describe('app/views/webContentsManager', () => {
         beforeEach(() => {
             webContentsManager.webContentsIdToView = new Map();
             ServerManager.setLoggedIn = jest.fn();
-            ViewManager.isPrimaryView.mockReturnValue(true);
+            ViewManager.isMainView.mockReturnValue(true);
         });
 
         afterEach(() => {
@@ -377,9 +385,9 @@ describe('app/views/webContentsManager', () => {
             expect(flushCookiesStore).toHaveBeenCalled();
         });
 
-        it('should handle logout state change for primary view', () => {
+        it('should handle logout state change for main view', () => {
             webContentsManager.webContentsIdToView.set(123, mockView);
-            ViewManager.isPrimaryView.mockReturnValue(true);
+            ViewManager.isMainView.mockReturnValue(true);
 
             ipcMain.emit('tab-login-changed', mockEvent, false);
 
@@ -387,9 +395,9 @@ describe('app/views/webContentsManager', () => {
             expect(flushCookiesStore).toHaveBeenCalled();
         });
 
-        it('should ignore logout from non-primary view', () => {
+        it('should ignore logout from a view other than the main one', () => {
             webContentsManager.webContentsIdToView.set(123, mockView);
-            ViewManager.isPrimaryView.mockReturnValue(false);
+            ViewManager.isMainView.mockReturnValue(false);
 
             ipcMain.emit('tab-login-changed', mockEvent, false);
 
@@ -397,9 +405,9 @@ describe('app/views/webContentsManager', () => {
             expect(flushCookiesStore).not.toHaveBeenCalled();
         });
 
-        it('should still accept login from non-primary view', () => {
+        it('should still accept login from a view other than the main one', () => {
             webContentsManager.webContentsIdToView.set(123, mockView);
-            ViewManager.isPrimaryView.mockReturnValue(false);
+            ViewManager.isMainView.mockReturnValue(false);
 
             ipcMain.emit('tab-login-changed', mockEvent, true);
 
@@ -429,7 +437,7 @@ describe('app/views/webContentsManager', () => {
             webContentsManager.webContentsIdToView = new Map();
             ServerManager.setLoggedIn = jest.fn();
             ViewManager.getViewLog.mockReturnValue({debug: jest.fn()});
-            ViewManager.isPrimaryView.mockReturnValue(true);
+            ViewManager.isMainView.mockReturnValue(true);
             AppState.updateExpired.mockClear();
         });
 
@@ -437,9 +445,9 @@ describe('app/views/webContentsManager', () => {
             jest.clearAllMocks();
         });
 
-        it('should mark logged out when primary view session expires', () => {
+        it('should mark logged out when main view session expires', () => {
             webContentsManager.webContentsIdToView.set(123, mockView);
-            ViewManager.isPrimaryView.mockReturnValue(true);
+            ViewManager.isMainView.mockReturnValue(true);
 
             ipcMain.emit('session_expired', mockEvent, true);
 
@@ -447,14 +455,77 @@ describe('app/views/webContentsManager', () => {
             expect(AppState.updateExpired).toHaveBeenCalledWith('server-1', true);
         });
 
-        it('should ignore session expiry from non-primary view', () => {
+        it('should ignore session expiry from a view other than the main one', () => {
             webContentsManager.webContentsIdToView.set(123, mockView);
-            ViewManager.isPrimaryView.mockReturnValue(false);
+            ViewManager.isMainView.mockReturnValue(false);
 
             ipcMain.emit('session_expired', mockEvent, true);
 
             expect(ServerManager.setLoggedIn).not.toHaveBeenCalled();
             expect(AppState.updateExpired).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('createView', () => {
+        const webContentsManager = new WebContentsManager();
+        const webContents = {on: jest.fn(), insertCSS: jest.fn()};
+        const mockWebContentsView = {
+            id: 'test-view',
+            serverId: 'server-1',
+            webContentsId: 1,
+            load: jest.fn(),
+            on: jest.fn(),
+            getWebContentsView: jest.fn(() => ({webContents})),
+        };
+        const view = {
+            id: 'test-view',
+            serverId: 'server-1',
+            getLoadingURL: jest.fn(() => new URL('http://server-1.com/')),
+        };
+        const parentWindow = {browserWindow: {id: 'window'}};
+
+        beforeEach(() => {
+            jest.clearAllMocks();
+            webContentsManager.webContentsViews = new Map();
+            webContentsManager.webContentsIdToView = new Map();
+            MattermostWebContentsView.mockImplementation(() => mockWebContentsView);
+            ViewManager.isMainView.mockReturnValue(false);
+        });
+
+        it('should create the view in the parent window, load it and register it', () => {
+            const result = webContentsManager.createView(view, parentWindow);
+
+            expect(result).toBe(mockWebContentsView);
+            expect(MattermostWebContentsView).toHaveBeenCalledWith(view, expect.any(Object), parentWindow.browserWindow);
+            expect(mockWebContentsView.load).toHaveBeenCalledTimes(1);
+            expect(mockWebContentsView.load).toHaveBeenCalledWith(new URL('http://server-1.com/'));
+            expect(webContentsManager.getView('test-view')).toBe(mockWebContentsView);
+            expect(webContentsManager.getViewByWebContentsId(1)).toBe(mockWebContentsView);
+            expect(WebContentsEventManager.addWebContentsEventListeners).toHaveBeenCalledWith(webContents);
+        });
+    });
+
+    describe('handleOpenServerExternally', () => {
+        const webContentsManager = new WebContentsManager();
+
+        beforeEach(() => {
+            jest.clearAllMocks();
+        });
+
+        it('should open the URL of the server in the browser', () => {
+            ServerManager.getCurrentServer.mockReturnValue({id: 'server-1', url: new URL('http://server-1.com/')});
+
+            webContentsManager.handleOpenServerExternally();
+
+            expect(openExternalSafely).toHaveBeenCalledWith('http://server-1.com/');
+        });
+
+        it('should do nothing when there is no server', () => {
+            ServerManager.getCurrentServer.mockReturnValue(undefined);
+
+            webContentsManager.handleOpenServerExternally();
+
+            expect(openExternalSafely).not.toHaveBeenCalled();
         });
     });
 

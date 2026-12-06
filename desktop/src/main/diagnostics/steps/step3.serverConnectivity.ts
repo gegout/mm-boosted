@@ -17,7 +17,8 @@ const stepDescriptiveName = 'serverConnectivity';
 
 const run = async (logger: MainLogger): Promise<DiagnosticStepResponse> => {
     try {
-        const servers = ServerManager.getAllServers();
+        const server = ServerManager.getCurrentServer();
+        const servers = server ? [server] : [];
 
         await Promise.all(servers.map(async (server) => {
             logger.debug('Pinging server: ', server.url);

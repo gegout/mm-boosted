@@ -32,11 +32,6 @@ declare global {
         desktop: {
             quit: (reason: string, stack: string) => void;
             openAppMenu: (buttonX: number) => void;
-            closeServersDropdown: () => void;
-            openServersDropdown: (buttonX: number) => void;
-            prepareServersDropdown: () => void;
-            switchTab: (viewId: string) => void;
-            closeTab: (viewId: string) => void;
             exitFullScreen: () => void;
             doubleClickOnWindow: () => void;
             openServerExternally: () => void;
@@ -61,26 +56,17 @@ declare global {
             getSecret: (serverUrl: string, keySuffix?: string) => Promise<string | null>;
             clearCacheAndReload: () => void;
 
-            updateServerOrder: (serverOrder: string[]) => Promise<void>;
-            updateTabOrder: (serverId: string, viewOrder: string[]) => Promise<void>;
-            getCurrentServer: () => Promise<UniqueServer>;
-            getActiveTabForServer: (serverId: string) => Promise<UniqueView | null>;
-            getOrderedServers: () => Promise<UniqueServer[]>;
-            getOrderedTabsForServer: (serverId: string) => Promise<UniqueView[]>;
+            getCurrentServer: () => Promise<UniqueServer | undefined>;
+            getMainView: () => Promise<UniqueView | undefined>;
+            onMainViewChanged: (listener: (viewId?: string) => void) => void;
 
-            createNewTab: (serverId: string) => Promise<string>;
             createNewWindow: (serverId: string) => Promise<string>;
             openPopoutMenu: (viewId: string) => void;
-            onUpdateTabTitle: (listener: (viewId: string, title: {channelName?: string; teamName?: string; serverName: string}) => void) => void;
             onUpdatePopoutTitle: (listener: (viewId: string, title: string) => void) => void;
-            onServerAdded: (listener: (serverId: string, setAsCurrentServer: boolean) => void) => void;
+            onServerAdded: (listener: (serverId: string) => void) => void;
             onServerRemoved: (listener: (serverId: string) => void) => void;
             onServerUrlChanged: (listener: (serverId: string) => void) => void;
             onServerNameChanged: (listener: (serverId: string) => void) => void;
-            onServerSwitched: (listener: (serverId: string) => void) => void;
-            onTabAdded: (listener: (serverId: string, tabId: string) => void) => void;
-            onTabRemoved: (listener: (serverId: string, tabId: string) => void) => void;
-            onTabOrderUpdated: (listener: (serverId: string, viewIds: string[]) => void) => void;
             validateServerURL: (url: string, currentId?: string) => Promise<URLValidationResult>;
             getUniqueServersWithPermissions: () => Promise<UniqueServerWithPermissions[]>;
             addServer: (server: Server) => void;
@@ -111,7 +97,6 @@ declare global {
             onLoadSuccess: (listener: (viewId: string) => void) => void;
             onLoadFailed: (listener: (viewId: string, err: string, loadUrl: string) => void) => void;
             onLoadIncompatibleServer: (listener: (viewId: string, loadUrl: string) => void) => void;
-            onSetActiveView: (listener: (serverId: string, viewId: string) => void) => void;
             onMaximizeChange: (listener: (maximize: boolean) => void) => void;
             onEnterFullScreen: (listener: () => void) => void;
             onLeaveFullScreen: (listener: () => void) => void;
@@ -119,8 +104,6 @@ declare global {
             onModalOpen: (listener: (isServerModal: boolean) => void) => void;
             onModalClose: (listener: () => void) => void;
             onUpdateMentions: (listener: (view: string, mentions: number, unreads: boolean, isExpired: boolean) => void) => void;
-            onCloseServersDropdown: (listener: () => void) => void;
-            onOpenServersDropdown: (listener: () => void) => void;
             onCloseDownloadsDropdown: (listener: () => void) => void;
             onOpenDownloadsDropdown: (listener: () => void) => void;
             onShowDownloadsDropdownButtonBadge: (listener: () => void) => void;
@@ -187,27 +170,6 @@ declare global {
                 openFile: (item: DownloadedItem) => void;
 
                 onUpdateDownloadsDropdownMenu: (listener: (item: DownloadedItem) => void) => void;
-            };
-
-            serverDropdown: {
-                requestInfo: () => void;
-                sendSize: (width: number, height: number) => void;
-                switchServer: (serverId: string) => void;
-                showNewServerModal: () => void;
-                showEditServerModal: (serverId: string) => void;
-                showRemoveServerModal: (serverId: string) => void;
-
-                onUpdateServerDropdown: (listener: (
-                    servers: UniqueServer[],
-                    windowBounds: Rectangle,
-                    activeServer?: string,
-                    enableServerManagement?: boolean,
-                    expired?: Map<string, boolean>,
-                    mentions?: Map<string, number>,
-                    unreads?: Map<string, boolean>,
-                    isModalOpen?: boolean,
-                    pendingModals?: Map<string, boolean>,
-                ) => void) => void;
             };
 
         };

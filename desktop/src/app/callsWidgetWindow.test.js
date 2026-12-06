@@ -5,7 +5,6 @@ import {BrowserWindow, desktopCapturer, screen, systemPreferences, ipcMain} from
 
 import MainWindow from 'app/mainWindow/mainWindow';
 import NavigationManager from 'app/navigationManager';
-import TabManager from 'app/tabs/tabManager';
 import WebContentsEventManager from 'app/views/webContentEvents';
 import WebContentsManager from 'app/views/webContentsManager';
 import {
@@ -16,7 +15,6 @@ import {
     CALLS_WIDGET_OPEN_STOP_RECORDING_MODAL,
     WINDOW_CLOSE,
 } from 'common/communication';
-import ServerManager from 'common/servers/serverManager';
 import {
     MINIMUM_CALLS_WIDGET_WIDTH,
     MINIMUM_CALLS_WIDGET_HEIGHT,
@@ -97,7 +95,7 @@ jest.mock('common/views/viewManager', () => ({
     getViewByWebContentsId: jest.fn(),
     showById: jest.fn(),
     on: jest.fn(),
-    getPrimaryView: jest.fn(),
+    getMainView: jest.fn(),
 }));
 jest.mock('main/utils', () => ({
     openScreensharePermissionsSettingsMacOS: jest.fn(),
@@ -114,7 +112,7 @@ jest.mock('app/views/webContentsManager', () => ({
 }));
 
 jest.mock('app/navigationManager', () => ({
-    openLinkInNewTab: jest.fn(),
+    openLink: jest.fn(),
 }));
 
 jest.mock('app/mainWindow/modals/modalManager', () => ({
@@ -128,14 +126,8 @@ jest.mock('app/mainWindow/modals/messageModal', () => ({
     },
 }));
 
-jest.mock('app/tabs/tabManager', () => ({
-    on: jest.fn(),
-    switchToTab: jest.fn(),
-}));
-
 jest.mock('common/servers/serverManager', () => ({
     on: jest.fn(),
-    updateCurrentServer: jest.fn(),
 }));
 
 const mockContextMenuReload = jest.fn();
@@ -767,7 +759,7 @@ describe('main/windows/callsWidgetWindow', () => {
             callsWidgetWindow.getWidgetURL.mockReturnValue('http://server-1.com/widget');
             WebContentsManager.getViewByWebContentsId.mockReturnValue(view);
             WebContentsManager.getView.mockReturnValue(view);
-            ViewManager.getPrimaryView.mockReturnValue({id: 'server-1_view-messaging'});
+            ViewManager.getMainView.mockReturnValue({id: 'server-1_view-messaging'});
         });
 
         afterEach(() => {
@@ -795,12 +787,12 @@ describe('main/windows/callsWidgetWindow', () => {
             expect(callsWidgetWindow.win).toBeDefined();
         });
 
-        it('should create calls widget window with primary view', async () => {
+        it('should create calls widget window with main view', async () => {
             const primaryView = {
                 id: 'primary-view',
                 webContentsId: 3,
             };
-            ViewManager.getPrimaryView.mockReturnValue({id: 'primary-view'});
+            ViewManager.getMainView.mockReturnValue({id: 'primary-view'});
             WebContentsManager.getView.mockImplementation((id) => {
                 if (id === primaryView.id) {
                     return primaryView;
@@ -1317,8 +1309,6 @@ describe('main/windows/callsWidgetWindow', () => {
         it('should pass through the arguments to the webapp', () => {
             const func = callsWidgetWindow.forwardToMainApp('some-channel');
             func({sender: {id: 1}}, 'thecallchannelid');
-            expect(TabManager.switchToTab).toHaveBeenCalledWith('main-view');
-            expect(ServerManager.updateCurrentServer).toHaveBeenCalledWith('server-1');
             expect(focus).toHaveBeenCalled();
             expect(view.sendToRenderer).toBeCalledWith('some-channel', 'thecallchannelid');
         });
@@ -1349,19 +1339,17 @@ describe('main/windows/callsWidgetWindow', () => {
             WebContentsManager.handleDeepLink = jest.fn();
         });
 
-        it('should switch server, tab and focus and send history push event', () => {
+        it('should focus the main window and send history push event', () => {
             const url = '/team/channel';
             callsWidgetWindow.handleCallsLinkClick({sender: {id: 1}}, url);
-            expect(TabManager.switchToTab).toHaveBeenCalledWith('main-view');
-            expect(ServerManager.updateCurrentServer).toHaveBeenCalledWith('server-1');
             expect(focus).toHaveBeenCalled();
             expect(view.sendToRenderer).toBeCalledWith(BROWSER_HISTORY_PUSH, url);
         });
 
-        it('should call navigationManager.openLinkInNewTab for parseable urls', () => {
+        it('should call navigationManager.openLink for parseable urls', () => {
             const url = 'http://localhost:8065/team/channel';
             callsWidgetWindow.handleCallsLinkClick({sender: {id: 1}}, url);
-            expect(NavigationManager.openLinkInNewTab).toHaveBeenCalledWith(new URL(url));
+            expect(NavigationManager.openLink).toHaveBeenCalledWith(new URL(url));
         });
     });
 
@@ -1405,11 +1393,9 @@ describe('main/windows/callsWidgetWindow', () => {
             WebContentsManager.handleDeepLink = jest.fn();
         });
 
-        it('should switch server, tab and focus and send open thread event', () => {
+        it('should focus the main window and send open thread event', () => {
             const threadID = 'call-thread-id';
             callsWidgetWindow.handleCallsOpenThread({sender: {id: 1}}, threadID);
-            expect(TabManager.switchToTab).toHaveBeenCalledWith('main-view');
-            expect(ServerManager.updateCurrentServer).toHaveBeenCalledWith('server-1');
             expect(focus).toHaveBeenCalled();
             expect(view.sendToRenderer).toBeCalledWith(CALLS_WIDGET_OPEN_THREAD, threadID);
         });
@@ -1432,13 +1418,65 @@ describe('main/windows/callsWidgetWindow', () => {
             WebContentsManager.getView.mockReturnValue(view);
         });
 
-        it('should switch server, tab and focus and send open modal event', () => {
+        it('should focus the main window and send open modal event', () => {
             const channelID = 'call-channel-id';
             callsWidgetWindow.handleCallsOpenStopRecordingModal({sender: {id: 1}}, channelID);
-            expect(TabManager.switchToTab).toHaveBeenCalledWith('main-view');
-            expect(ServerManager.updateCurrentServer).toHaveBeenCalledWith('server-1');
             expect(focus).toHaveBeenCalled();
             expect(view.sendToRenderer).toBeCalledWith(CALLS_WIDGET_OPEN_STOP_RECORDING_MODAL, channelID);
+        });
+    });
+
+    describe('handleViewRemoved', () => {
+        const view = {
+            id: 'popout-view',
+            serverId: 'server-1',
+            sendToRenderer: jest.fn(),
+        };
+        const mainWebContentsView = {
+            id: 'main-view',
+            serverId: 'server-1',
+            sendToRenderer: jest.fn(),
+        };
+        let callsWidgetWindow;
+
+        beforeEach(() => {
+            callsWidgetWindow = new CallsWidgetWindow();
+            callsWidgetWindow.mainView = view;
+            callsWidgetWindow.close = jest.fn();
+        });
+
+        it('should do nothing when another view is removed', () => {
+            callsWidgetWindow.handleViewRemoved('other-view');
+            expect(callsWidgetWindow.mainView).toBe(view);
+            expect(callsWidgetWindow.close).not.toHaveBeenCalled();
+        });
+
+        it('should fall back to the main view when its view is removed', () => {
+            ViewManager.getMainView.mockReturnValue({id: 'main-view'});
+            WebContentsManager.getView.mockReturnValue(mainWebContentsView);
+
+            callsWidgetWindow.handleViewRemoved('popout-view');
+
+            expect(WebContentsManager.getView).toHaveBeenCalledWith('main-view');
+            expect(callsWidgetWindow.mainView).toBe(mainWebContentsView);
+            expect(callsWidgetWindow.close).not.toHaveBeenCalled();
+        });
+
+        it('should close when there is no main view', () => {
+            ViewManager.getMainView.mockReturnValue(undefined);
+
+            callsWidgetWindow.handleViewRemoved('popout-view');
+
+            expect(callsWidgetWindow.close).toHaveBeenCalled();
+        });
+
+        it('should close when the main view has no web contents view', () => {
+            ViewManager.getMainView.mockReturnValue({id: 'main-view'});
+            WebContentsManager.getView.mockReturnValue(undefined);
+
+            callsWidgetWindow.handleViewRemoved('popout-view');
+
+            expect(callsWidgetWindow.close).toHaveBeenCalled();
         });
     });
 
@@ -1460,16 +1498,12 @@ describe('main/windows/callsWidgetWindow', () => {
 
         it('noop if not initialized', () => {
             callsWidgetWindow.focusChannelView();
-            expect(TabManager.switchToTab).not.toHaveBeenCalled();
-            expect(ServerManager.updateCurrentServer).not.toHaveBeenCalled();
             expect(focus).not.toHaveBeenCalled();
         });
 
-        it('should switch server, tab and focus', () => {
+        it('should focus the main window', () => {
             callsWidgetWindow.mainView = view;
             callsWidgetWindow.focusChannelView();
-            expect(TabManager.switchToTab).toHaveBeenCalledWith('main-view');
-            expect(ServerManager.updateCurrentServer).toHaveBeenCalledWith('server-1');
             expect(focus).toHaveBeenCalled();
         });
     });

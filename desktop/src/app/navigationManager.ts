@@ -8,18 +8,14 @@ import Joi from 'joi';
 import MainWindow from 'app/mainWindow/mainWindow';
 import MessageModal from 'app/mainWindow/modals/messageModal';
 import ModalManager from 'app/mainWindow/modals/modalManager';
-import ServerHub from 'app/serverHub';
-import TabManager from 'app/tabs/tabManager';
 import WebContentsManager from 'app/views/webContentsManager';
 import {BROWSER_HISTORY_PUSH, HISTORY, LOAD_FAILED, LOAD_SUCCESS, REQUEST_BROWSER_HISTORY_STATUS} from 'common/communication';
 import Config from 'common/config';
 import {Logger} from 'common/log';
-import type {MattermostServer} from 'common/servers/MattermostServer';
 import ServerManager from 'common/servers/serverManager';
 import {getFormattedPathName, isMagicLinkUrl, parseURL} from 'common/utils/url';
 import Utils from 'common/utils/util';
 import {ipcValidate} from 'common/Validator';
-import type {MattermostView} from 'common/views/MattermostView';
 import {ViewType} from 'common/views/MattermostView';
 import ViewManager from 'common/views/viewManager';
 import {handleWelcomeScreenModal} from 'main/app/intercom';
@@ -42,7 +38,32 @@ export class NavigationManager {
         ipcMain.on(BROWSER_HISTORY_PUSH, ipcValidate(this.handleBrowserHistoryPush, [Joi.string().required()]));
     }
 
-    private openLinkInTab = (url: string | URL, getView: (server: MattermostServer) => MattermostView | undefined) => {
+    // Signed in, links are shown in the list windows. Their owner is set at start-up because
+    // importing it here would be circular.
+    private openSignedIn?: (path: string) => Promise<unknown>;
+
+    setSignedInOpener = (open: (path: string) => Promise<unknown>) => {
+        this.openSignedIn = open;
+    };
+
+    init = () => {
+        this.ready = true;
+        if (this.queuedDeepLink) {
+            this.openLink(this.queuedDeepLink);
+            this.queuedDeepLink = undefined;
+        }
+    };
+
+    /**
+     * Opens a link to the server, whether it came from outside (a mattermost:// link) or from a
+     * page of the application. Signed in, it goes to the window its conversation belongs to.
+     * Signed out, the main window loads it, so that the login page leads to it.
+     */
+    openLink = (url: string | URL) => {
+        if (!this.ready) {
+            this.queuedDeepLink = url;
+            return;
+        }
         if (!url) {
             return;
         }
@@ -56,106 +77,87 @@ export class NavigationManager {
             );
             return;
         }
+
         const server = ServerManager.lookupServerByURL(parsedURL, true);
+        if (!server) {
+            this.handleLinkToUnknownServer(parsedURL);
+            return;
+        }
 
-        if (server) {
-            const view = getView(server);
-            if (!view) {
-                return;
-            }
+        const urlWithSchema = `${server.url.origin}${parsedURL.pathname}${parsedURL.search}`;
+        const formattedServerURL = `${server.url.origin}${getFormattedPathName(server.url.pathname)}`;
+        const pathName = `/${urlWithSchema.replace(formattedServerURL, '')}`;
 
-            const webContentsView = WebContentsManager.getView(view.id);
-            if (!webContentsView) {
-                log.error(`Couldn't find a server for the view ${view.id}`);
-                return;
-            }
+        if (server.isLoggedIn && this.openSignedIn && !isMagicLinkUrl(server.url, parsedURL)) {
+            this.openSignedIn(pathName).catch((error) => {
+                log.warn('could not open the link', {message: (error as Error).message});
+            });
+            return;
+        }
 
-            const urlWithSchema = `${server.url.origin}${parsedURL.pathname}${parsedURL.search}`;
-            if (webContentsView.isReady() && ServerManager.getRemoteInfo(webContentsView.serverId)?.serverVersion && Utils.isVersionGreaterThanOrEqualTo(ServerManager.getRemoteInfo(webContentsView.serverId)?.serverVersion ?? '', '6.0.0')) {
-                const formattedServerURL = `${server.url.origin}${getFormattedPathName(server.url.pathname)}`;
-                const pathName = `/${urlWithSchema.replace(formattedServerURL, '')}`;
+        const view = ViewManager.getMainView();
+        const webContentsView = view && WebContentsManager.getView(view.id);
+        if (!webContentsView) {
+            log.error('The main view is missing');
+            return;
+        }
 
-                // When navigating to the magic link url, we are hitting a special route
-                // in the server that is not handled by the react routers. Therefore,
-                // we need to load the url directly instead of using the browser history push.
-                if (isMagicLinkUrl(server.url, parsedURL)) {
-                    webContentsView.load(urlWithSchema);
-                } else {
-                    webContentsView.sendToRenderer(BROWSER_HISTORY_PUSH, pathName);
-                }
-                this.deeplinkSuccess(webContentsView.id);
-            } else {
-                webContentsView.resetLoadingStatus();
-                webContentsView.once(LOAD_SUCCESS, this.deeplinkSuccess);
-                webContentsView.once(LOAD_FAILED, this.deeplinkFailed);
+        MainWindow.show();
+        const serverVersion = ServerManager.getRemoteInfo(server.id)?.serverVersion;
+        if (webContentsView.isReady() && serverVersion && Utils.isVersionGreaterThanOrEqualTo(serverVersion, '6.0.0')) {
+            // When navigating to the magic link url, we are hitting a special route
+            // in the server that is not handled by the react routers. Therefore,
+            // we need to load the url directly instead of using the browser history push.
+            if (isMagicLinkUrl(server.url, parsedURL)) {
                 webContentsView.load(urlWithSchema);
+            } else {
+                webContentsView.sendToRenderer(BROWSER_HISTORY_PUSH, pathName);
             }
-        } else if (!Config.enableServerManagement) {
+            this.deeplinkSuccess(webContentsView.id);
+        } else {
+            webContentsView.resetLoadingStatus();
+            webContentsView.once(LOAD_SUCCESS, this.deeplinkSuccess);
+            webContentsView.once(LOAD_FAILED, this.deeplinkFailed);
+            webContentsView.load(urlWithSchema);
+        }
+    };
+
+    // The application works with one server. A link to another one can only be followed when
+    // no server is configured yet: it then starts the set-up with that address.
+    private handleLinkToUnknownServer = (parsedURL: URL) => {
+        if (ServerManager.hasServer()) {
+            MessageModal.showErrorModal(
+                localizeMessage('app.navigationManager.otherServerTitle', 'Link to another server'),
+                localizeMessage('app.navigationManager.otherServerDescription', 'This link belongs to a server other than the one this application is connected to, so it couldn\'t be opened.'),
+            );
+        } else if (Config.enableServerManagement) {
+            ModalManager.removeModal('welcomeScreen');
+            handleWelcomeScreenModal(`${parsedURL.host}${parsedURL.pathname}${parsedURL.search}`);
+        } else {
             MessageModal.showErrorModal(
                 localizeMessage('app.navigationManager.serverManagementDisabledTitle', 'Unable to add server'),
                 localizeMessage('app.navigationManager.serverManagementDisabledDescription', 'Your organization\'s settings don\'t allow adding new servers, so this link couldn\'t be opened. Contact your system administrator for more information.'),
             );
-        } else if (ServerManager.hasServers()) {
-            ServerHub.showNewServerModal(`${parsedURL.host}${parsedURL.pathname}${parsedURL.search}`);
-        } else {
-            ModalManager.removeModal('welcomeScreen');
-            const prefillURL = `${parsedURL.host}${parsedURL.pathname}${parsedURL.search}`;
-            handleWelcomeScreenModal(prefillURL);
         }
-    };
-
-    init = () => {
-        this.ready = true;
-        if (this.queuedDeepLink) {
-            this.openLinkInPrimaryTab(this.queuedDeepLink);
-            this.queuedDeepLink = undefined;
-        }
-    };
-
-    openLinkInPrimaryTab = (url: string | URL) => {
-        if (!this.ready) {
-            this.queuedDeepLink = url;
-            return;
-        }
-
-        this.openLinkInTab(url, (server: MattermostServer) => {
-            let view = ViewManager.getPrimaryView(server.id);
-
-            // We should only open in the primary tab for logging in, and if the app is just starting up
-            if (!view || server.isLoggedIn) {
-                view = ViewManager.createView(server, ViewType.TAB);
-                if (!view) {
-                    this.showViewLimitReachedError();
-                    return undefined;
-                }
-                TabManager.switchToTab(view.id);
-            }
-            return view;
-        });
-    };
-
-    openLinkInNewTab = (url: string | URL) => {
-        this.openLinkInTab(url, (server: MattermostServer) => {
-            const view = ViewManager.createView(server, ViewType.TAB);
-            if (!view) {
-                this.showViewLimitReachedError();
-                return undefined;
-            }
-            TabManager.switchToTab(view.id);
-            return view;
-        });
     };
 
     openLinkInNewWindow = (url: string | URL) => {
-        this.openLinkInTab(url, (server: MattermostServer) => {
-            return ViewManager.createView(server, ViewType.WINDOW);
-        });
+        const parsedURL = parseURL(url);
+        const server = parsedURL && ServerManager.lookupServerByURL(parsedURL, true);
+        if (!parsedURL || !server) {
+            return;
+        }
+        const formattedServerURL = `${server.url.origin}${getFormattedPathName(server.url.pathname)}`;
+        const path = `/${`${server.url.origin}${parsedURL.pathname}${parsedURL.search}`.replace(formattedServerURL, '')}`;
+        if (!ViewManager.createView(server, ViewType.WINDOW, path)) {
+            this.showViewLimitReachedError();
+        }
     };
 
     private showViewLimitReachedError = () => {
         MessageModal.showErrorModal(
             localizeMessage('app.navigationManager.viewLimitReached', 'View limit reached'),
-            localizeMessage('app.navigationManager.viewLimitReached.description', 'You have reached the maximum number of open windows and tabs for this server. Please close an existing window or tab, or adjust the view limit in the Settings modal.'),
+            localizeMessage('app.navigationManager.viewLimitReached.description', 'You have reached the maximum number of open windows. Please close an existing window, or adjust the view limit in the Settings modal.'),
         );
     };
 
@@ -173,8 +175,8 @@ export class NavigationManager {
             return;
         }
 
-        // We should disallow navigation to non-logged in servers from non-primary views
-        if (!server?.isLoggedIn && !ViewManager.isPrimaryView(sourceView.id)) {
+        // Signed out, only the main view may navigate
+        if (!server?.isLoggedIn && !ViewManager.isMainView(sourceView.id)) {
             return;
         }
 
@@ -187,11 +189,10 @@ export class NavigationManager {
         if (shouldNavigateToParent) {
             const view = ViewManager.getView(navigationView.id);
             switch (view?.type) {
-            case ViewType.TAB:
+            case ViewType.MAIN:
                 if (!MainWindow.get()?.isFocused()) {
                     MainWindow.get()?.focus();
                 }
-                TabManager.switchToTab(navigationView.id);
                 break;
             case ViewType.WINDOW:
                 PopoutManager.getWindow(view.id)?.browserWindow?.show();
@@ -215,7 +216,6 @@ export class NavigationManager {
     private deeplinkSuccess = (viewId: string) => {
         ViewManager.getViewLog(viewId).debug('deeplinkSuccess');
         const view = WebContentsManager.getView(viewId);
-        TabManager.switchToTab(viewId);
         if (view) {
             view.removeListener(LOAD_FAILED, this.deeplinkFailed);
         }

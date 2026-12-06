@@ -27,11 +27,11 @@ To add a menu item: find the appropriate factory function in `appMenu/` (e.g., `
 - **`NavigationManager`**: Deep linking (`mattermost://`) and browser history push from the web app.
 - **`CallsWidgetWindow`**: Calls plugin widget — screen sharing, desktop sources, call lifecycle. Registers its own IPC handlers in constructor.
 - **`ServerHub`**: Server management IPC — add/edit/remove server modals, URL validation.
-- **`PopoutMenu`** (`popoutMenu.ts`): Context menu for popout windows and tabs — copy link, close, reopen in tab.
+- **`PopoutMenu`** (`popoutMenu.ts`): Context menu for popout windows and tabs — copy link, close.
 
 ## Dependency constraints
 
-`WebContentsManager` (`views/webContentsManager.ts`) is imported by both `TabManager` and `PopoutManager`. To avoid circular dependencies, **`WebContentsManager` must never import `TabManager` or `PopoutManager`**. When an IPC event needs view-type-specific handling, register listeners in both `TabManager` (guarded on `ViewType.TAB`) and `PopoutManager` (guarded on `ViewType.WINDOW`) rather than centralizing in `WebContentsManager`.
+`WebContentsManager` (`views/webContentsManager.ts`) is imported by both `MainView` and `PopoutManager`. To avoid circular dependencies, **`WebContentsManager` must never import `MainView` or `PopoutManager`**. When an IPC event needs view-type-specific handling, register listeners in both `MainView` (`mainWindow/mainView.ts`, guarded on the main view) and `PopoutManager` (guarded on `ViewType.WINDOW`) rather than centralizing in `WebContentsManager`.
 
 ## Navigation model
 

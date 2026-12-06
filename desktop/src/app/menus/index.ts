@@ -5,14 +5,10 @@ import {ipcMain, Menu, type MenuItemConstructorOptions} from 'electron';
 
 import MainWindow from 'app/mainWindow/mainWindow';
 import Tray from 'app/system/tray/tray';
-import TabManager from 'app/tabs/tabManager';
 import {
     DEVELOPER_MODE_UPDATED,
     EMIT_CONFIGURATION,
     MAIN_WINDOW_FOCUSED,
-    TAB_ADDED,
-    TAB_ORDER_UPDATED,
-    TAB_REMOVED,
     UPDATE_SHORTCUT_MENU,
     VIEW_TITLE_UPDATED,
 } from 'common/communication';
@@ -34,9 +30,6 @@ export class MenuManager {
         ipcMain.on(EMIT_CONFIGURATION, this.refreshMenu);
 
         DeveloperMode.on(DEVELOPER_MODE_UPDATED, this.refreshMenu);
-        TabManager.on(TAB_ADDED, this.refreshMenu);
-        TabManager.on(TAB_REMOVED, this.refreshMenu);
-        TabManager.on(TAB_ORDER_UPDATED, this.refreshMenu);
         ViewManager.on(VIEW_TITLE_UPDATED, this.refreshMenu);
         MainWindow.on(MAIN_WINDOW_FOCUSED, this.refreshMenu);
     }

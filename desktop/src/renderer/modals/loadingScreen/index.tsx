@@ -13,7 +13,6 @@ const onFadeOutComplete = () => {
 };
 
 const closeDropdowns = () => {
-    window.desktop.closeServersDropdown();
     window.desktop.closeDownloadsDropdown();
 };
 

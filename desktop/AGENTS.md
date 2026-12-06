@@ -37,7 +37,6 @@ src/
 │   ├── views/      # MattermostWebContentsView, loading screen, web content events
 │   ├── windows/    # BaseWindow, popout manager
 │   ├── menus/      # App menu, tray menu
-│   ├── tabs/       # Tab management
 │   ├── preload/    # Preload scripts (internalAPI, externalAPI)
 │   └── system/     # Badge, tray
 ├── renderer/       # React UI for internal views

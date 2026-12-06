@@ -20,6 +20,7 @@ jest.mock('electron', () => ({
     app: {
         setSecureKeyboardEntryEnabled: jest.fn(),
         once: jest.fn(),
+        emit: jest.fn(),
         removeListener: jest.fn(),
     },
 }));
@@ -29,21 +30,16 @@ jest.mock('main/secureStorage', () => ({
     getSecret: jest.fn(),
 }));
 
-jest.mock('app/serverHub', () => ({}));
 jest.mock('common/config', () => ({
     setServers: jest.fn(),
 }));
 jest.mock('main/notifications', () => ({}));
 jest.mock('common/servers/serverManager', () => ({
-    setViewIsOpen: jest.fn(),
-    getAllServers: jest.fn(),
-    hasServers: jest.fn(),
-    addServer: jest.fn(),
+    hasServer: jest.fn(),
+    setServer: jest.fn(),
     editServer: jest.fn(),
     removeServer: jest.fn(),
     getServer: jest.fn(),
-    getView: jest.fn(),
-    getLastActiveTabForServer: jest.fn(),
 }));
 jest.mock('main/utils', () => ({
     getLocalPreload: jest.fn(),
@@ -52,6 +48,7 @@ jest.mock('common/views/viewManager', () => ({}));
 jest.mock('app/mainWindow/modals/modalManager', () => ({
     addModal: jest.fn(),
     addPriorityModal: jest.fn(),
+    modalQueue: [],
 }));
 jest.mock('app/mainWindow/modals/messageModal', () => ({
     isCloseConfirmOpen: jest.fn(),
@@ -70,7 +67,7 @@ describe('main/app/intercom', () => {
             getLocalPreload.mockReturnValue('/some/preload.js');
             MainWindow.get.mockReturnValue({});
 
-            ServerManager.hasServers.mockReturnValue(false);
+            ServerManager.hasServer.mockReturnValue(false);
         });
 
         it('should show welcomeScreen modal', async () => {
@@ -95,7 +92,7 @@ describe('main/app/intercom', () => {
             {label: 'an underscore', url: 'https://internal_host.example', outcome: 'keep'},
             {label: 'an IPv6 address', url: 'https://[2001:db8::1]/', outcome: 'keep'},
         ])('should $outcome the server url from the welcome screen for $label', async ({url, outcome}) => {
-            ServerManager.addServer.mockClear();
+            ServerManager.setServer.mockClear();
             const data = {name: 'server', url};
             const promise = Promise.resolve(data);
             ModalManager.addModal.mockReturnValue(promise);
@@ -104,24 +101,85 @@ describe('main/app/intercom', () => {
             await promise;
 
             if (outcome === 'keep') {
-                expect(ServerManager.addServer).toHaveBeenCalledWith(data, undefined);
+                expect(ServerManager.setServer).toHaveBeenCalledWith(data, undefined);
                 return;
             }
-            expect(ServerManager.addServer).not.toHaveBeenCalled();
+            expect(ServerManager.setServer).not.toHaveBeenCalled();
+        });
+
+        it('should load the path of the prefilled URL on the server that was set', async () => {
+            ServerManager.setServer.mockClear();
+            const data = {name: 'server', url: 'https://server.example.com'};
+            const promise = Promise.resolve(data);
+            ModalManager.addModal.mockReturnValue(promise);
+
+            handleWelcomeScreenModal('server.example.com/team/channels/town-square');
+            await promise;
+
+            expect(ModalManager.addModal).toHaveBeenCalledWith('welcomeScreen', expect.any(String), '/some/preload.js', {prefillURL: 'server.example.com/team/channels/town-square'}, {}, true);
+            expect(ServerManager.setServer).toHaveBeenCalledWith(data, new URL('https://server.example.com/team/channels/town-square'));
+        });
+
+        it('should do nothing without a main window', () => {
+            ModalManager.addModal.mockClear();
+            MainWindow.get.mockReturnValue(undefined);
+
+            handleWelcomeScreenModal();
+
+            expect(ModalManager.addModal).not.toHaveBeenCalled();
         });
     });
 
     describe('handleMainWindowIsShown', () => {
+        beforeEach(() => {
+            ModalManager.addModal.mockReset();
+        });
+
         it('MM-48079 should not show onboarding screen or server screen if GPO server is pre-configured', () => {
             getLocalPreload.mockReturnValue('/some/preload.js');
             MainWindow.get.mockReturnValue({
                 isVisible: () => true,
                 once: jest.fn(),
             });
-            ServerManager.hasServers.mockReturnValue(true);
+            ServerManager.hasServer.mockReturnValue(true);
 
             handleMainWindowIsShown();
             expect(ModalManager.addModal).not.toHaveBeenCalled();
+        });
+
+        it('should show the welcome screen when there is no server', () => {
+            getLocalPreload.mockReturnValue('/some/preload.js');
+            const mainWindow = {
+                isVisible: () => true,
+                once: jest.fn(),
+            };
+            MainWindow.get.mockReturnValue(mainWindow);
+            ServerManager.hasServer.mockReturnValue(false);
+
+            handleMainWindowIsShown();
+
+            expect(ModalManager.addModal).toHaveBeenCalledTimes(1);
+            expect(ModalManager.addModal).toHaveBeenCalledWith('welcomeScreen', 'mattermost-desktop://renderer/welcomeScreen.html', '/some/preload.js', {prefillURL: undefined}, mainWindow, true);
+        });
+
+        it('should wait for the main window to be shown, then decide with the server known at that time', () => {
+            getLocalPreload.mockReturnValue('/some/preload.js');
+            const mainWindow = {
+                isVisible: () => false,
+                once: jest.fn(),
+            };
+            MainWindow.get.mockReturnValue(mainWindow);
+            ServerManager.hasServer.mockReturnValue(true);
+
+            handleMainWindowIsShown();
+
+            expect(ModalManager.addModal).not.toHaveBeenCalled();
+            expect(mainWindow.once).toHaveBeenCalledWith('show', expect.any(Function));
+
+            ServerManager.hasServer.mockReturnValue(false);
+            mainWindow.once.mock.calls[0][1]();
+
+            expect(ModalManager.addModal).toHaveBeenCalledWith('welcomeScreen', expect.any(String), '/some/preload.js', {prefillURL: undefined}, mainWindow, true);
         });
     });
 

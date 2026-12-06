@@ -43,9 +43,7 @@ jest.mock('common/config', () => ({
 }));
 
 jest.mock('common/servers/serverManager', () => ({
-    getCurrentServerId: jest.fn(),
-    getServer: jest.fn(),
-    getOrderedServers: jest.fn(),
+    getCurrentServer: jest.fn(),
     getRemoteInfo: jest.fn(),
 }));
 
@@ -60,23 +58,14 @@ jest.mock('main/diagnostics', () => ({
 }));
 
 describe('app/menus/appMenu/help', () => {
-    const servers = [
-        {
-            id: 'server-1',
-            name: 'example',
-            url: 'http://example.com',
-        },
-        {
-            id: 'server-2',
-            name: 'github',
-            url: 'https://github.com/',
-        },
-    ];
+    const server = {
+        id: 'server-1',
+        name: 'example',
+        url: 'http://example.com',
+    };
 
     beforeEach(() => {
-        ServerManager.getCurrentServerId.mockReturnValue(servers[0].id);
-        ServerManager.getServer.mockReturnValue(servers[0]);
-        ServerManager.getOrderedServers.mockReturnValue(servers);
+        ServerManager.getCurrentServer.mockReturnValue(server);
         ServerManager.getRemoteInfo.mockReturnValue({
             helpLink: 'http://server-help.com',
             reportProblemLink: 'http://server-report.com',
@@ -385,7 +374,7 @@ describe('app/menus/appMenu/help', () => {
             expect(clipboard.writeText).toHaveBeenCalledWith('Desktop App Version 5.0.0');
         });
 
-        it('should show server version information for each server', () => {
+        it('should show server version information for the current server', () => {
             localizeMessage.mockImplementation((id) => {
                 if (id === 'main.menus.app.help.versionString.server') {
                     return 'Server Version 7.0.0';
@@ -393,8 +382,30 @@ describe('app/menus/appMenu/help', () => {
                 return id;
             });
             const menu = createHelpMenu();
-            const serverVersionItem = menu.submenu.find((item) => item.label === '    Server Version 7.0.0');
-            expect(serverVersionItem).not.toBe(undefined);
+            const serverVersionItems = menu.submenu.filter((item) => item.label === '    Server Version 7.0.0');
+            expect(serverVersionItems).toHaveLength(1);
+            expect(serverVersionItems[0].enabled).toBe(true);
+            expect(ServerManager.getRemoteInfo).toHaveBeenCalledWith(server.id);
+
+            const serverNameItem = menu.submenu[menu.submenu.indexOf(serverVersionItems[0]) - 1];
+            expect(serverNameItem).toEqual({label: server.name, enabled: false});
+        });
+
+        it('should not show server information when no server is configured', () => {
+            ServerManager.getCurrentServer.mockReturnValue(undefined);
+            localizeMessage.mockImplementation((id) => {
+                if (id === 'main.menus.app.help.versionString.desktop') {
+                    return 'Desktop App Version 5.0.0';
+                }
+                if (id === 'main.menus.app.help.versionString.server') {
+                    return 'Server Version 7.0.0';
+                }
+                return id;
+            });
+            const menu = createHelpMenu();
+            expect(menu.submenu.find((item) => item.label === '    Server Version 7.0.0')).toBe(undefined);
+            expect(menu.submenu[menu.submenu.length - 1].label).toBe('Desktop App Version 5.0.0');
+            expect(ServerManager.getRemoteInfo).not.toHaveBeenCalled();
         });
 
         it('should call clipboard.writeText when server version is clicked', () => {

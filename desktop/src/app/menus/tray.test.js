@@ -22,11 +22,7 @@ jest.mock('main/i18nManager', () => ({
 }));
 
 jest.mock('common/servers/serverManager', () => ({
-    getOrderedServers: jest.fn(),
-    updateCurrentServer: jest.fn(),
-}));
-jest.mock('app/serverHub', () => ({
-    switchServer: jest.fn(),
+    getCurrentServer: jest.fn(),
 }));
 jest.mock('app/mainWindow/mainWindow', () => ({
     get: jest.fn(),
@@ -50,34 +46,52 @@ jest.mock('common/constants', () => ({
 }));
 
 describe('main/menus/tray', () => {
-    it('should show the first 9 servers (using order)', () => {
-        const servers = [...Array(15).keys()].map((key) => ({
-            id: `server-${key}`,
-            name: `server-${key}`,
-            url: `http://server-${key}.com`,
-        }));
-        ServerManager.getOrderedServers.mockReturnValue(servers);
-        createTrayMenu();
-        expect(Menu.buildFromTemplate).toHaveBeenCalledWith(expect.arrayContaining([
-            expect.objectContaining({label: 'server-0'}),
-            expect.objectContaining({label: 'server-1'}),
-            expect.objectContaining({label: 'server-2'}),
-            expect.objectContaining({label: 'server-3'}),
-            expect.objectContaining({label: 'server-4'}),
-            expect.objectContaining({label: 'server-5'}),
-            expect.objectContaining({label: 'server-6'}),
-            expect.objectContaining({label: 'server-7'}),
-            expect.objectContaining({label: 'server-8'}),
-        ]));
-    });
-
-    it('should open main window if it is not visible when clicking a server', () => {
-        const servers = [{
+    it('should show a single entry for the current server', () => {
+        ServerManager.getCurrentServer.mockReturnValue({
             id: 'server-1',
             name: 'Test Server',
             url: 'http://test.com',
-        }];
-        ServerManager.getOrderedServers.mockReturnValue(servers);
+        });
+        localizeMessage.mockReturnValue('Settings');
+        createTrayMenu();
+
+        const template = Menu.buildFromTemplate.mock.calls[0][0];
+        expect(template[0]).toEqual(expect.objectContaining({label: 'Test Server'}));
+        expect(template.filter((item) => item.label).map((item) => item.label)).toEqual(['Test Server', 'Settings']);
+    });
+
+    it('should not show a server entry when no server is configured', () => {
+        ServerManager.getCurrentServer.mockReturnValue(undefined);
+        localizeMessage.mockReturnValue('Settings');
+        createTrayMenu();
+
+        const template = Menu.buildFromTemplate.mock.calls[0][0];
+        expect(template).toEqual([
+            {type: 'separator'},
+            expect.objectContaining({label: 'Settings'}),
+            {type: 'separator'},
+            {role: 'quit'},
+        ]);
+    });
+
+    it('should truncate a server name longer than 50 characters', () => {
+        ServerManager.getCurrentServer.mockReturnValue({
+            id: 'server-1',
+            name: 'a'.repeat(51),
+            url: 'http://test.com',
+        });
+        createTrayMenu();
+
+        const template = Menu.buildFromTemplate.mock.calls[0][0];
+        expect(template[0].label).toBe(`${'a'.repeat(50)}...`);
+    });
+
+    it('should open main window if it is not visible when clicking a server', () => {
+        ServerManager.getCurrentServer.mockReturnValue({
+            id: 'server-1',
+            name: 'Test Server',
+            url: 'http://test.com',
+        });
 
         const mockWindow = {
             isVisible: jest.fn().mockReturnValue(false),
@@ -95,11 +109,10 @@ describe('main/menus/tray', () => {
         serverMenuItem.click();
 
         expect(MainWindow.show).toHaveBeenCalled();
-        expect(ServerManager.updateCurrentServer).toHaveBeenCalledWith('server-1');
     });
 
     it('should open main window if it is not visible when clicking settings', () => {
-        ServerManager.getOrderedServers.mockReturnValue([]);
+        ServerManager.getCurrentServer.mockReturnValue(undefined);
         localizeMessage.mockReturnValue('Settings');
 
         const mockWindow = {
@@ -123,7 +136,7 @@ describe('main/menus/tray', () => {
     });
 
     it('should not open settings while the close app modal is open', () => {
-        ServerManager.getOrderedServers.mockReturnValue([]);
+        ServerManager.getCurrentServer.mockReturnValue(undefined);
         localizeMessage.mockReturnValue('Settings');
         MainWindow.get.mockReturnValue({show: jest.fn()});
         MessageModal.isCloseConfirmOpen.mockReturnValue(true);

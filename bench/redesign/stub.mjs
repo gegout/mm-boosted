@@ -1,5 +1,5 @@
 // Deterministic stand-in for an OpenAI-compatible model endpoint. It derives its answer from
-// markers in the messages it is sent (TOPIC:, ACTION:, DONE:, urgent) and records every request,
+// markers in the messages it is sent (TOPIC:, ACTION:, DONE:, REQUEST:, DEADLINE:, urgent) and records every request,
 // so a test can assert what left the application and how often.
 import http from 'node:http';
 
@@ -49,6 +49,25 @@ export async function startStub() {
                 out.sentiment = {score: -20, label: 'Waiting', reason: 'Still waiting for numbers', refs: [last.ref]};
             } else {
                 out.sentiment = {score: 40, label: 'Friendly', reason: 'Casual greeting', refs: [last.ref]};
+            }
+        }
+        if (want.includes('"requests"')) {
+            // REQUEST: and DEADLINE: markers, and two wordings no English pattern would catch.
+            out.requests = [];
+            for (const m of msgs) {
+                if (m.author === me) {
+                    continue;
+                }
+                const r = /REQUEST: (.+)$/.exec(m.text);
+                if (r) {
+                    out.requests.push({kind: 'request', summary: r[1].trim(), due: null, refs: [m.ref]});
+                } else if (/peux-tu|pourrais-tu|kannst du/i.test(m.text)) {
+                    out.requests.push({kind: 'request', summary: 'Asks you for something (not in English)', due: null, refs: [m.ref]});
+                }
+                const d = /DEADLINE: (.+?)(?: (\d{4}-\d{2}-\d{2}))?$/.exec(m.text);
+                if (d) {
+                    out.requests.push({kind: 'deadline', summary: d[1].trim(), due: d[2] || null, refs: [m.ref]});
+                }
             }
         }
         if (msgs.some((m) => m.text.includes('STUBBAD'))) {

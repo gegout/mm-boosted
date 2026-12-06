@@ -12,15 +12,15 @@ runtime.
   reason and the discussion behind each rank. Reading, replying and threads work in both.
 - **Optional model analysis.** Off by default. You add OpenAI-compatible endpoints, choose
   which model extracts topics, extracts actions and scores importance, and decide for each
-  endpoint whether it may see direct messages, channels or both. Without a model, channels
-  are ranked by mentions, requests, unread activity and recency.
-- **Fewer processes at startup.** The server dropdown, downloads dropdown and downloads
+  endpoint whether it may see direct messages, channels or both. A model can also read what
+  is asked of you and by when, in any language. Without a model, channels are ranked by
+  mentions, requests (English wording only), unread activity and recency.
+- **One server, no tabs.** Upstream's multi-server and tab code is removed.
+- **Fewer processes at startup.** The downloads dropdown and downloads
   menu renderers are created when needed (starting as the pointer reaches their button) and
   freed a minute after close, instead of living from launch.
 - **Quiet when idle.** The text cursor stops blinking after 10 seconds without input, so an
   idle window stops drawing frames.
-- **Deferred server loading.** Only the current server loads at startup. Others load
-  right after it, or when you switch to them.
 - **Modern build targets.** Bundles are compiled for the Electron and Node versions
   actually shipped.
 

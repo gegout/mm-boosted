@@ -6,7 +6,6 @@
 import {
     VIEW_CREATED,
     VIEW_TITLE_UPDATED,
-    VIEW_PRIMARY_UPDATED,
     VIEW_REMOVED,
     SERVER_ADDED,
     SERVER_REMOVED,
@@ -48,40 +47,47 @@ describe('ViewManager', () => {
         ServerManager.getServer.mockReturnValue(mockServer);
     });
 
-    describe('getPrimaryView', () => {
+    afterEach(() => {
+        // Every ViewManager listens to the same ServerManager: a test must not reach the views of another
+        ServerManager.mockServerManager.removeAllListeners();
+    });
+
+    describe('getMainView', () => {
         const viewManager = new ViewManager();
-        it('should return primary view for server', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
-            const view2 = viewManager.createView(mockServer, ViewType.TAB);
-            const result = viewManager.getPrimaryView(mockServer.id);
-            expect(result).toBe(view);
-            viewManager.setPrimaryView(view2.id);
-            const result2 = viewManager.getPrimaryView(mockServer.id);
-            expect(result2).toBe(view2);
+
+        it('should return undefined before a server is configured', () => {
+            expect(viewManager.getMainView()).toBeUndefined();
+        });
+
+        it('should return the view of the main window', () => {
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
+            viewManager.createView(mockServer, ViewType.WINDOW);
+
+            expect(viewManager.getMainView()).toBe(view);
         });
     });
 
-    describe('isPrimaryView', () => {
+    describe('isMainView', () => {
         let viewManager;
         beforeEach(() => {
             viewManager = new ViewManager();
         });
 
         it('should return false for non-existent view', () => {
-            const result = viewManager.isPrimaryView('non-existent-id');
+            const result = viewManager.isMainView('non-existent-id');
             expect(result).toBe(false);
         });
 
-        it('should return false for non-primary view', () => {
-            viewManager.createView(mockServer, ViewType.TAB);
-            const view2 = viewManager.createView(mockServer, ViewType.TAB);
-            const result = viewManager.isPrimaryView(view2.id);
+        it('should return false for a view of another window', () => {
+            viewManager.createView(mockServer, ViewType.MAIN);
+            const view2 = viewManager.createView(mockServer, ViewType.WINDOW);
+            const result = viewManager.isMainView(view2.id);
             expect(result).toBe(false);
         });
 
-        it('should return true for primary view', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
-            const result = viewManager.isPrimaryView(view.id);
+        it('should return true for the main view', () => {
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
+            const result = viewManager.isMainView(view.id);
             expect(result).toBe(true);
         });
     });
@@ -90,14 +96,40 @@ describe('ViewManager', () => {
         const viewManager = new ViewManager();
         it('should create a new view', () => {
             const emitSpy = jest.spyOn(viewManager, 'emit');
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
 
             expect(view).toBeDefined();
             expect(view.serverId).toBe(mockServer.id);
-            expect(view.type).toBe(ViewType.TAB);
+            expect(view.type).toBe(ViewType.MAIN);
             expect(view.title).toStrictEqual({serverName: mockServer.name});
             expect(viewManager.views.get(view.id)).toBe(view);
             expect(emitSpy).toHaveBeenCalledWith(VIEW_CREATED, view.id);
+        });
+
+        it('should refuse a second main view', () => {
+            const viewManager = new ViewManager();
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
+            const emitSpy = jest.spyOn(viewManager, 'emit');
+
+            const second = viewManager.createView(mockServer, ViewType.MAIN);
+
+            expect(second).toBeUndefined();
+            expect(viewManager.getMainView()).toBe(view);
+            expect(viewManager.views.size).toBe(1);
+            expect(emitSpy).not.toHaveBeenCalled();
+        });
+
+        it('should create views of other windows next to the main view', () => {
+            const viewManager = new ViewManager();
+            const mainView = viewManager.createView(mockServer, ViewType.MAIN);
+
+            const window1 = viewManager.createView(mockServer, ViewType.WINDOW);
+            const window2 = viewManager.createView(mockServer, ViewType.WINDOW);
+
+            expect(window1).toBeDefined();
+            expect(window2).toBeDefined();
+            expect(viewManager.getViewsByServerId(mockServer.id)).toEqual([mainView, window1, window2]);
+            expect(viewManager.getMainView()).toBe(mainView);
         });
 
         it('should respect viewLimit when creating new views', () => {
@@ -111,58 +143,37 @@ describe('ViewManager', () => {
 
             // Set the viewLimit for this test
             const Config = require('common/config');
+            const originalViewLimit = Config.viewLimit;
             Config.viewLimit = 2;
 
-            // Create up to the limit
-            const view1 = viewManager.createView(mockServer, ViewType.TAB);
-            const view2 = viewManager.createView(mockServer, ViewType.TAB);
+            try {
+                // Create up to the limit
+                const view1 = viewManager.createView(mockServer, ViewType.MAIN);
+                const view2 = viewManager.createView(mockServer, ViewType.WINDOW);
 
-            expect(view1).toBeDefined();
-            expect(view2).toBeDefined();
+                expect(view1).toBeDefined();
+                expect(view2).toBeDefined();
 
-            // Try to create a third view, which should fail due to the limit
-            const view3 = viewManager.createView(mockServer, ViewType.TAB);
+                // Try to create a third view, which should fail due to the limit
+                const view3 = viewManager.createView(mockServer, ViewType.WINDOW);
 
-            expect(view3).toBeUndefined();
+                expect(view3).toBeUndefined();
+            } finally {
+                Config.viewLimit = originalViewLimit;
+            }
         });
     });
 
     describe('updateViewTitle', () => {
         const viewManager = new ViewManager();
         it('should update view title and emit event', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
             const emitSpy = jest.spyOn(viewManager, 'emit');
 
             viewManager.updateViewTitle(view.id, 'New Title');
 
             expect(view.title).toEqual({serverName: mockServer.name, channelName: 'New Title'});
             expect(emitSpy).toHaveBeenCalledWith(VIEW_TITLE_UPDATED, view.id);
-        });
-    });
-
-    describe('setPrimaryView', () => {
-        let viewManager;
-        beforeEach(() => {
-            viewManager = new ViewManager();
-        });
-
-        it('should set view as primary and emit event', () => {
-            const view1 = viewManager.createView(mockServer, ViewType.TAB);
-            const view2 = viewManager.createView(mockServer, ViewType.TAB);
-            const emitSpy = jest.spyOn(viewManager, 'emit');
-
-            expect(viewManager.serverPrimaryViews.get(mockServer.id)).toBe(view1.id);
-            viewManager.setPrimaryView(view2.id);
-            expect(viewManager.serverPrimaryViews.get(mockServer.id)).toBe(view2.id);
-            expect(emitSpy).toHaveBeenCalledWith(VIEW_PRIMARY_UPDATED, mockServer.id, view2.id);
-        });
-
-        it('should not set non-existent view as primary', () => {
-            const emitSpy = jest.spyOn(viewManager, 'emit');
-
-            viewManager.setPrimaryView('non-existent-id');
-
-            expect(emitSpy).not.toHaveBeenCalled();
         });
     });
 
@@ -173,7 +184,7 @@ describe('ViewManager', () => {
         });
 
         it('should remove view and emit event', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.WINDOW);
             const emitSpy = jest.spyOn(viewManager, 'emit');
 
             viewManager.removeView(view.id);
@@ -182,23 +193,45 @@ describe('ViewManager', () => {
             expect(emitSpy).toHaveBeenCalledWith(VIEW_REMOVED, view.id, mockServer.id);
         });
 
-        it('should set new primary view when removing primary view', () => {
-            const view1 = viewManager.createView(mockServer, ViewType.TAB);
-            const view2 = viewManager.createView(mockServer, ViewType.TAB);
-            const setPrimaryViewSpy = jest.spyOn(viewManager, 'setPrimaryView');
+        it('should leave no main view when removing the main view', () => {
+            const view1 = viewManager.createView(mockServer, ViewType.MAIN);
+            const view2 = viewManager.createView(mockServer, ViewType.WINDOW, undefined, view1.id);
 
             viewManager.removeView(view1.id);
 
-            expect(setPrimaryViewSpy).toHaveBeenCalledWith(view2.id);
+            expect(viewManager.getMainView()).toBeUndefined();
+            expect(viewManager.isMainView(view1.id)).toBe(false);
+            expect(viewManager.isMainView(view2.id)).toBe(false);
+            expect(view2.parentViewId).toBeUndefined();
         });
 
-        it('should not set new primary view when removing non-primary view', () => {
-            const view2 = viewManager.createView(mockServer, ViewType.TAB);
-            const setPrimaryViewSpy = jest.spyOn(viewManager, 'setPrimaryView');
+        it('should allow a new main view once the main view was removed', () => {
+            const view1 = viewManager.createView(mockServer, ViewType.MAIN);
+            viewManager.removeView(view1.id);
+
+            const view2 = viewManager.createView(mockServer, ViewType.MAIN);
+
+            expect(view2).toBeDefined();
+            expect(viewManager.getMainView()).toBe(view2);
+        });
+
+        it('should keep the main view when removing another view', () => {
+            const view1 = viewManager.createView(mockServer, ViewType.MAIN);
+            const view2 = viewManager.createView(mockServer, ViewType.WINDOW);
 
             viewManager.removeView(view2.id);
 
-            expect(setPrimaryViewSpy).not.toHaveBeenCalled();
+            expect(viewManager.getMainView()).toBe(view1);
+        });
+
+        it('should hand the children of a removed view to the main view', () => {
+            const mainView = viewManager.createView(mockServer, ViewType.MAIN);
+            const parent = viewManager.createView(mockServer, ViewType.WINDOW);
+            const child = viewManager.createView(mockServer, ViewType.WINDOW, undefined, parent.id);
+
+            viewManager.removeView(parent.id);
+
+            expect(child.parentViewId).toBe(mainView.id);
         });
 
         it('should not remove non-existent view', () => {
@@ -211,10 +244,10 @@ describe('ViewManager', () => {
     });
 
     describe('handleServerWasRemoved', () => {
-        const viewManager = new ViewManager();
         it('should remove all views for the server', () => {
-            const view1 = viewManager.createView(mockServer, ViewType.TAB);
-            const view2 = viewManager.createView(mockServer, ViewType.TAB);
+            const viewManager = new ViewManager();
+            const view1 = viewManager.createView(mockServer, ViewType.MAIN);
+            const view2 = viewManager.createView(mockServer, ViewType.WINDOW);
             const removeViewSpy = jest.spyOn(viewManager, 'removeView');
 
             ServerManager.mockServerManager.emit(SERVER_REMOVED, mockServer);
@@ -222,17 +255,19 @@ describe('ViewManager', () => {
             expect(removeViewSpy).toHaveBeenCalledWith(view1.id);
             expect(removeViewSpy).toHaveBeenCalledWith(view2.id);
             expect(viewManager.views.size).toBe(0);
+            expect(viewManager.getMainView()).toBeUndefined();
         });
 
         it('should not remove views for other servers', () => {
+            const viewManager = new ViewManager();
             const otherServer = {
                 id: 'other-server-id',
                 name: 'Other Server',
                 url: new URL('https://other.com'),
                 initialLoadURL: new URL('https://other.com'),
             };
-            const view1 = viewManager.createView(mockServer, ViewType.TAB);
-            const view2 = viewManager.createView(otherServer, ViewType.TAB);
+            const view1 = viewManager.createView(mockServer, ViewType.WINDOW);
+            const view2 = viewManager.createView(otherServer, ViewType.WINDOW);
             const removeViewSpy = jest.spyOn(viewManager, 'removeView');
 
             ServerManager.mockServerManager.emit(SERVER_REMOVED, mockServer);
@@ -244,21 +279,44 @@ describe('ViewManager', () => {
     });
 
     describe('handleServerWasAdded', () => {
-        const viewManager = new ViewManager();
-        it('should create initial tab view for new server', () => {
+        it('should create the main view for the server', () => {
+            const viewManager = new ViewManager();
             const createViewSpy = jest.spyOn(viewManager, 'createView');
 
-            ServerManager.mockServerManager.emit(SERVER_ADDED, mockServer.id, true);
+            ServerManager.mockServerManager.emit(SERVER_ADDED, mockServer.id);
 
-            expect(createViewSpy).toHaveBeenCalledWith(mockServer, ViewType.TAB);
+            expect(createViewSpy).toHaveBeenCalledWith(mockServer, ViewType.MAIN);
+            expect(viewManager.getMainView().serverId).toBe(mockServer.id);
+        });
+
+        it('should create a new main view when the server is replaced', () => {
+            const viewManager = new ViewManager();
+            ServerManager.mockServerManager.emit(SERVER_ADDED, mockServer.id);
+            const firstMainView = viewManager.getMainView();
+
+            ServerManager.mockServerManager.emit(SERVER_REMOVED, mockServer);
+            ServerManager.mockServerManager.emit(SERVER_ADDED, mockServer.id);
+
+            expect(viewManager.getMainView()).toBeDefined();
+            expect(viewManager.getMainView()).not.toBe(firstMainView);
+            expect(viewManager.views.size).toBe(1);
+        });
+
+        it('should do nothing when the server is not known', () => {
+            const viewManager = new ViewManager();
+            ServerManager.getServer.mockReturnValueOnce(undefined);
+
+            ServerManager.mockServerManager.emit(SERVER_ADDED, 'unknown-id');
+
+            expect(viewManager.getMainView()).toBeUndefined();
         });
     });
 
     describe('handleServerNameChanged', () => {
         it('should update serverName on all views for that server', () => {
             const viewManager = new ViewManager();
-            const view1 = viewManager.createView(mockServer, ViewType.TAB);
-            const view2 = viewManager.createView(mockServer, ViewType.TAB);
+            const view1 = viewManager.createView(mockServer, ViewType.MAIN);
+            const view2 = viewManager.createView(mockServer, ViewType.WINDOW);
             viewManager.updateViewTitle(view1.id, 'Channel 1', 'Team 1');
 
             ServerManager.getServer.mockReturnValue({...mockServer, name: 'Renamed Server'});
@@ -284,8 +342,8 @@ describe('ViewManager', () => {
                 url: new URL('https://other.com'),
                 initialLoadURL: new URL('https://other.com'),
             };
-            const view1 = viewManager.createView(mockServer, ViewType.TAB);
-            const view2 = viewManager.createView(otherServer, ViewType.TAB);
+            const view1 = viewManager.createView(mockServer, ViewType.WINDOW);
+            const view2 = viewManager.createView(otherServer, ViewType.WINDOW);
 
             ServerManager.getServer.mockReturnValue({...mockServer, name: 'Renamed Server'});
             const emitSpy = jest.spyOn(viewManager, 'emit');
@@ -319,7 +377,7 @@ describe('ViewManager', () => {
         });
 
         it('should create props if they do not exist', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
             expect(view.props).toBeUndefined();
 
             viewManager.updateViewTitleTemplate(view.id, '{channelName}');
@@ -370,7 +428,7 @@ describe('ViewManager', () => {
         });
 
         it('should use titleTemplate when available', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
             view.props = {
                 titleTemplate: '{channelName} - {teamName} - {serverName}',
             };
@@ -381,7 +439,7 @@ describe('ViewManager', () => {
         });
 
         it('should handle titleTemplate with missing values', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
             view.props = {
                 titleTemplate: '{channelName} - {teamName} - {serverName}',
             };
@@ -394,7 +452,7 @@ describe('ViewManager', () => {
         });
 
         it('should return channelName when only channelName is set', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
             viewManager.updateViewTitle(view.id, 'Test Channel');
 
             const result = viewManager.getViewTitle(view.id);
@@ -402,7 +460,7 @@ describe('ViewManager', () => {
         });
 
         it('should return teamName when only teamName is set', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
             viewManager.updateViewTitle(view.id, undefined, 'Test Team');
 
             const result = viewManager.getViewTitle(view.id);
@@ -410,14 +468,14 @@ describe('ViewManager', () => {
         });
 
         it('should return serverName when neither channelName nor teamName is set', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
 
             const result = viewManager.getViewTitle(view.id);
             expect(result).toBe('Test Server');
         });
 
         it('should return channelName when channelName and teamName are set but no duplicates exist', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
             viewManager.updateViewTitle(view.id, 'Test Channel', 'Test Team');
 
             const result = viewManager.getViewTitle(view.id);
@@ -425,8 +483,8 @@ describe('ViewManager', () => {
         });
 
         it('should return channelName - teamName when duplicate channelNames exist across views (intended behavior)', () => {
-            const view1 = viewManager.createView(mockServer, ViewType.TAB);
-            const view2 = viewManager.createView(otherServer, ViewType.TAB);
+            const view1 = viewManager.createView(mockServer, ViewType.MAIN);
+            const view2 = viewManager.createView(otherServer, ViewType.WINDOW);
 
             viewManager.updateViewTitle(view1.id, 'Test Channel', 'Team A');
             viewManager.updateViewTitle(view2.id, 'Test Channel', 'Team B');
@@ -434,11 +492,11 @@ describe('ViewManager', () => {
             const result1 = viewManager.getViewTitle(view1.id);
             const result2 = viewManager.getViewTitle(view2.id);
             expect(result1).toBe('Test Channel - Team A');
-            expect(result2).toBe('Test Channel - Team B');
+            expect(result2).toBe('Other Server - Test Channel - Team B');
         });
 
         it('should not consider duplicate channelNames within the same view', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
             viewManager.updateViewTitle(view.id, 'Test Channel', 'Test Team');
 
             const result = viewManager.getViewTitle(view.id);
@@ -469,7 +527,7 @@ describe('ViewManager', () => {
         });
 
         it('should handle complex titleTemplate with all placeholders', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
             view.props = {
                 titleTemplate: '[{serverName}] {teamName} > {channelName}',
             };
@@ -480,7 +538,7 @@ describe('ViewManager', () => {
         });
 
         it('should handle titleTemplate with no placeholders', () => {
-            const view = viewManager.createView(mockServer, ViewType.TAB);
+            const view = viewManager.createView(mockServer, ViewType.MAIN);
             view.props = {
                 titleTemplate: 'Static Title',
             };

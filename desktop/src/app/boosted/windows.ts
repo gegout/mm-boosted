@@ -48,7 +48,8 @@ type ListKind = Exclude<BoostedWindowKind, 'main'>;
 type PanelKind = 'profile' | 'settings';
 type PanelHost = {
     setEmbedded: (rect?: Electron.Rectangle) => boolean;
-    getCurrentActiveTabView: () => MattermostWebContentsView | undefined;
+    getWebContentsView: () => MattermostWebContentsView | undefined;
+    reload: () => void;
 };
 
 // How the web app's panels are reached. These depend on element ids of the Mattermost web app.
@@ -88,14 +89,13 @@ export class BoostedWindows {
 
     constructor() {
         this.service = new BoostedService(() => {
-            const id = ServerManager.getCurrentServerId();
-            const server = id ? ServerManager.getServer(id) : undefined;
+            const server = ServerManager.getCurrentServer();
             return server ? {url: server.url, name: server.name} : undefined;
         });
     }
 
-    // The tab manager owns the server view of the main window. It is handed in at start-up
-    // because importing it here would be circular.
+    // The server view of the main window. It is handed in at start-up because importing it
+    // here would be circular.
     private host?: PanelHost;
 
     /** Whether the person is at the machine, for the server (see BoostedService.reportUserActivity). */
@@ -151,7 +151,7 @@ export class BoostedWindows {
             await this.service.logout();
 
             // The web app notices on reload that the session is gone and shows the login page.
-            this.host?.getCurrentActiveTabView()?.reload();
+            this.host?.reload();
             return true;
         });
         handle(BOOSTED_SEARCH, (kind: unknown, query: unknown) => this.service.search(kind, query));
@@ -173,8 +173,7 @@ export class BoostedWindows {
         ServerManager.on(SERVER_LOGGED_IN_CHANGED, this.handleLoggedInChanged);
         ViewManager.on(VIEW_REMOVED, this.handleViewRemoved);
 
-        const current = ServerManager.getCurrentServerId();
-        if (current && ServerManager.getServer(current)?.isLoggedIn) {
+        if (ServerManager.getCurrentServer()?.isLoggedIn) {
             this.service.start();
         }
     };
@@ -193,10 +192,7 @@ export class BoostedWindows {
         });
     };
 
-    private handleLoggedInChanged = (serverId: string, loggedIn: boolean) => {
-        if (serverId !== ServerManager.getCurrentServerId()) {
-            return;
-        }
+    private handleLoggedInChanged = (_serverId: string, loggedIn: boolean) => {
         if (loggedIn) {
             this.service.start();
         } else {
@@ -214,7 +210,7 @@ export class BoostedWindows {
         }
         log.info('the session ended on the server');
         ServerManager.setLoggedIn(serverId, false);
-        this.host?.getCurrentActiveTabView()?.reload();
+        this.host?.reload();
     };
 
     private handleViewRemoved = (viewId: string) => {
@@ -266,7 +262,7 @@ export class BoostedWindows {
             throw new Error('Invalid rectangle');
         }
         const bounds = {x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height)};
-        const view = this.host?.getCurrentActiveTabView();
+        const view = this.host?.getWebContentsView();
         const contents = view?.getWebContentsView().webContents;
         IdleFreezer.wake(contents);
         if (!contents || !this.host?.setEmbedded(bounds)) {
@@ -305,7 +301,7 @@ export class BoostedWindows {
         this.panel = undefined;
         if (panel) {
             clearInterval(panel.timer);
-            const contents = this.host?.getCurrentActiveTabView()?.getWebContentsView().webContents;
+            const contents = this.host?.getWebContentsView()?.getWebContentsView().webContents;
             IdleFreezer.wake(contents);
             if (contents && !contents.isDestroyed()) {
                 await contents.executeJavaScript(PANEL_DISMISS).catch(() => {});
@@ -329,8 +325,7 @@ export class BoostedWindows {
         if (kind !== 'dms' && kind !== 'channels') {
             throw new Error('Unknown window');
         }
-        const serverId = ServerManager.getCurrentServerId();
-        const server = serverId ? ServerManager.getServer(serverId) : undefined;
+        const server = ServerManager.getCurrentServer();
         if (!server?.isLoggedIn) {
             MainWindow.show();
             throw new Error('Sign in first');
@@ -395,7 +390,12 @@ export class BoostedWindows {
             return;
         }
         const parts = pathname.split('/');
-        const shown: ListKind | null = parts[2] === 'messages' ? 'dms' : parts[2] === 'channels' ? 'channels' : null;
+        let shown: ListKind | null = null;
+        if (parts[2] === 'messages') {
+            shown = 'dms';
+        } else if (parts[2] === 'channels') {
+            shown = 'channels';
+        }
         if (!shown) {
             return; // a permalink, a thread, a system page: it settles on a conversation next
         }
@@ -473,6 +473,29 @@ export class BoostedWindows {
         const target = await this.service.resolveTarget(request ?? {});
         this.service.setSelected(target.kind, target.channelId);
         return this.openWindow(target.kind, target.path);
+    };
+
+    /**
+     * Shows a page of the server, given by its path, in the window it belongs to: a direct
+     * conversation in Direct messages, a message in the window of its conversation, anything
+     * else in Channels.
+     */
+    openPath = async (path: string): Promise<boolean> => {
+        let parts: string[];
+        try {
+            parts = decodeURIComponent(path.split(/[?#]/)[0]).split('/');
+        } catch {
+            throw new Error('Invalid link');
+        }
+        if (parts[2] === 'pl' && parts[3]) {
+            return this.openLink({postId: parts[3]});
+        }
+        const kind: ListKind = parts[2] === 'messages' ? 'dms' : 'channels';
+        const channelId = this.service.channelIdForPath(parts.slice(0, 4).join('/'));
+        if (channelId) {
+            this.service.setSelected(kind, channelId);
+        }
+        return this.openWindow(kind, path);
     };
 }
 

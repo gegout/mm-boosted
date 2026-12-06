@@ -56,12 +56,12 @@ describe('common/boosted/analysis', () => {
             tasks: {topics: 'a', actions: 'a', importance: 'b'},
         });
         it('groups tasks per endpoint for a channel', () => {
-            expect([...tasksByEndpoint(settings, 'O')]).toEqual([['a', ['topics', 'actions']], ['b', ['importance', 'sentiment']]]);
+            expect([...tasksByEndpoint(settings, 'O')]).toEqual([['a', ['topics', 'actions']], ['b', ['importance', 'sentiment', 'requests']]]);
         });
         it('never sends a direct message to an endpoint that is not allowed to see it', () => {
-            // Sentiment, new in these settings, follows the importance model.
-            expect([...tasksByEndpoint(settings, 'D')]).toEqual([['b', ['importance', 'sentiment']]]);
-            expect([...tasksByEndpoint(settings, 'G')]).toEqual([['b', ['importance', 'sentiment']]]);
+            // Sentiment and requests, new in these settings, follow the importance model.
+            expect([...tasksByEndpoint(settings, 'D')]).toEqual([['b', ['importance', 'sentiment', 'requests']]]);
+            expect([...tasksByEndpoint(settings, 'G')]).toEqual([['b', ['importance', 'sentiment', 'requests']]]);
         });
         it('sends nothing when analysis is off', () => {
             expect(tasksByEndpoint({...settings, analysisEnabled: false}, 'O').size).toBe(0);
@@ -207,6 +207,66 @@ describe('common/boosted/analysis', () => {
         });
     });
 
+    describe('requests and deadlines read by a model', () => {
+        const french = post('Rita, peux-tu valider le budget avant jeudi ?');
+        const request = buildModelRequest({me, conversationName: 'finance', conversationType: 'O', posts: [french], context: [], users, tasks: ['requests'], now: NOW});
+        const understood = (items, at = NOW) => ({topics: [], actions: [], importance: null, requests: items, requestsAt: at});
+
+        it('asks for them in any language and keeps only what points at a message', () => {
+            expect(JSON.parse(request.messages[1].content).reply_schema).toMatch(/"requests".*whatever language/);
+            const parsed = parseModelReply(JSON.stringify({requests: [
+                {kind: 'request', summary: 'Validate the budget', due: null, refs: ['m1']},
+                {kind: 'deadline', summary: 'Budget validation', due: '2026-12-10', refs: ['m1']},
+                {kind: 'deadline', summary: 'Impossible date', due: '2026-99-99', refs: ['m1']},
+                {kind: 'request', summary: 'Ungrounded', due: null, refs: ['m999']},
+            ]}), request, ['requests'], 'c1');
+            expect(parsed.requests.map((r) => [r.kind, r.due])).toEqual([['request', null], ['deadline', '2026-12-10'], ['deadline', null]]);
+            expect(parsed.requests[0].sources).toEqual([{postId: french.id, channelId: 'c1'}]);
+        });
+        it('tells a reply that found none from a reply that says nothing', () => {
+            expect(parseModelReply('{"requests": []}', request, ['requests'], 'c1').requests).toEqual([]);
+            expect(parseModelReply('{}', request, ['requests'], 'c1').requests).toBeUndefined();
+            expect(parseModelReply('{"requests": [{"summary": "x", "refs": ["m1"]}]}', request, ['topics'], 'c1').requests).toBeUndefined();
+        });
+        it('counts what the model found where the patterns see nothing', () => {
+            const alone = channelFeatures(channel('a'), undefined, [french], me, NOW);
+            expect(alone).toMatchObject({requests: 0, deadlines: 0, requestsFromModel: false});
+            const read = channelFeatures(channel('a'), undefined, [french], me, NOW, understood([
+                {kind: 'request', summary: 'Validate the budget', due: null, sources: [{postId: french.id, channelId: 'a'}]},
+                {kind: 'deadline', summary: 'Budget validation', due: '2026-12-10', sources: [{postId: french.id, channelId: 'a'}]},
+            ]));
+            expect(read).toMatchObject({requests: 1, deadlines: 1, requestsFromModel: true, driverPostId: french.id});
+            expect(read.score).toBeGreaterThan(alone.score);
+            expect(read.reasons).toEqual(expect.arrayContaining(['1 request to you', '1 deadline', 'asked of you: Validate the budget', 'deadline 2026-12-10: Budget validation']));
+        });
+        it('lets the model overrule the patterns on the messages it read', () => {
+            const polite = post('@rita thanks, could you believe it? please enjoy the weekend');
+            expect(channelFeatures(channel('a'), undefined, [polite], me, NOW).requests).toBe(1);
+            expect(channelFeatures(channel('a'), undefined, [polite], me, NOW, understood([]))).toMatchObject({requests: 0, requestsFromModel: true});
+        });
+        it('falls back to the patterns for messages newer than the model\'s reading', () => {
+            const old = post('@rita could you believe it?');
+            const fresh = post('@rita can you review this by friday?');
+            const f = channelFeatures(channel('a'), undefined, [old, fresh], me, NOW, understood([], old.create_at));
+            expect(f).toMatchObject({requests: 1, deadlines: 1});
+        });
+        it('ignores a finding whose message is gone or was written by the user', () => {
+            const mine = post('can someone review this?', {user_id: me.id});
+            const f = channelFeatures(channel('a'), undefined, [mine], me, NOW, understood([
+                {kind: 'request', summary: 'Own question', due: null, sources: [{postId: mine.id, channelId: 'a'}]},
+                {kind: 'request', summary: 'Deleted', due: null, sources: [{postId: 'gone', channelId: 'a'}]},
+            ]));
+            expect(f).toMatchObject({requests: 0, deadlines: 0});
+        });
+        it('marks a channel ranked with it as read by a model, and gives older settings the importance model', () => {
+            const entry = rankChannels([input(channel('a'), [french], undefined, understood([{kind: 'request', summary: 'Validate the budget', due: null, sources: [{postId: french.id, channelId: 'a'}]}]))], me, 5, NOW)[0];
+            expect(entry).toMatchObject({fromModel: true, driver: {postId: french.id}});
+            const endpoints = [{id: 'e1', name: 'm', url: 'https://example.com/v1', model: 'x'}];
+            expect(validateSettings({endpoints, tasks: {topics: null, actions: null, importance: 'e1', sentiment: null}}).tasks.requests).toBe('e1');
+            expect(validateSettings({endpoints, tasks: {topics: null, actions: null, importance: 'e1', sentiment: null, requests: null}}).tasks.requests).toBeNull();
+        });
+    });
+
     describe('direct messages', () => {
         const old = input(channel('old', {type: 'D', last_post_at: NOW - (5 * HOUR)}), [], undefined, {topics: [], actions: [], importance: {score: 99, reason: 'Urgent', sources: [{postId: 'p', channelId: 'old'}]}});
         const recent = input(channel('new', {type: 'D', last_post_at: NOW - HOUR}));
@@ -216,6 +276,12 @@ describe('common/boosted/analysis', () => {
             expect(list.map((e) => e.channelId)).toEqual(['new', 'grp', 'old']);
             expect(list[2]).toMatchObject({important: true, reasons: ['Urgent']});
             expect(list[1]).toMatchObject({unread: 3, important: false, reasons: []});
+        });
+        it('says what a model found asked of the user, without flagging or reordering', () => {
+            const ask = post('peux-tu me rappeler ?', {channel_id: 'new'});
+            const asked = input(channel('new', {type: 'D', last_post_at: NOW - HOUR}), [ask], undefined, {topics: [], actions: [], importance: null, requests: [{kind: 'request', summary: 'Call back', due: null, sources: [{postId: ask.id, channelId: 'new'}]}], requestsAt: NOW});
+            const list = listDirectMessages([old, asked], 10);
+            expect(list[0]).toMatchObject({channelId: 'new', important: false, reasons: ['asked of you: Call back'], fromModel: true});
         });
         it('keeps the N most recent', () => {
             expect(listDirectMessages([old, group, recent], 2).map((e) => e.channelId)).toEqual(['new', 'grp']);

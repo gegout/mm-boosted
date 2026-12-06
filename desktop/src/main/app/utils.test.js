@@ -4,11 +4,13 @@
 import {screen} from 'electron';
 
 import MainWindow from 'app/mainWindow/mainWindow';
+import NavigationManager from 'app/navigationManager';
+import {MAIN_WINDOW_CREATED} from 'common/communication';
 import {MattermostServer} from 'common/servers/MattermostServer';
 import ServerManager from 'common/servers/serverManager';
 import {ServerInfo} from 'main/server/serverInfo';
 
-import {getDeeplinkingURL, resizeScreen, updateServerInfos} from './utils';
+import {getDeeplinkingURL, openDeepLink, resizeScreen, updateServerInfos} from './utils';
 
 jest.mock('fs', () => ({
     readFileSync: jest.fn(),
@@ -58,6 +60,7 @@ jest.mock('app/views/webContentsManager', () => ({
 jest.mock('app/mainWindow/mainWindow', () => ({
     get: jest.fn(),
     getSize: jest.fn(),
+    show: jest.fn(),
     on: jest.fn(),
 }));
 jest.mock('app/mainWindow/modals/messageModal', () => ({
@@ -68,12 +71,8 @@ jest.mock('app/mainWindow/modals/messageModal', () => ({
     },
 }));
 
-jest.mock('app/tabs/tabManager', () => ({
-    focusCurrentTab: jest.fn(),
-}));
-
 jest.mock('app/navigationManager', () => ({
-    openLinkInPrimaryTab: jest.fn(),
+    openLink: jest.fn(),
 }));
 
 jest.mock('./initialize', () => ({
@@ -108,6 +107,36 @@ describe('main/app/utils', () => {
 
         it('should return url if deeplinking URL is valid', () => {
             expect(getDeeplinkingURL(['mattermost', 'mm-boosted://server-1.com'])).toBe('mm-boosted://server-1.com');
+        });
+    });
+
+    describe('openDeepLink', () => {
+        afterEach(() => {
+            MainWindow.get.mockReset();
+            MainWindow.show.mockReset();
+            MainWindow.on.mockReset();
+            NavigationManager.openLink.mockReset();
+        });
+
+        it('should show the main window and open the link', () => {
+            MainWindow.get.mockReturnValue({});
+
+            openDeepLink('mm-boosted://server-1.com/team/channels/town-square');
+
+            expect(MainWindow.show).toHaveBeenCalled();
+            expect(NavigationManager.openLink).toHaveBeenCalledWith('mm-boosted://server-1.com/team/channels/town-square');
+        });
+
+        it('should open the link once the main window is created when there is none yet', () => {
+            MainWindow.get.mockReturnValue(undefined);
+
+            openDeepLink('mm-boosted://server-1.com/team/channels/town-square');
+
+            expect(NavigationManager.openLink).not.toHaveBeenCalled();
+            expect(MainWindow.on).toHaveBeenCalledWith(MAIN_WINDOW_CREATED, expect.any(Function));
+
+            MainWindow.on.mock.calls[0][1]();
+            expect(NavigationManager.openLink).toHaveBeenCalledWith('mm-boosted://server-1.com/team/channels/town-square');
         });
     });
 

@@ -8,7 +8,6 @@ import type {
     WebContentsDidStartNavigationEventParams,
 } from 'electron';
 
-import MainWindow from 'app/mainWindow/mainWindow';
 import NavigationManager from 'app/navigationManager';
 import {generateHandleConsoleMessage, generateWillFrameNavigate, isCustomProtocol, showInvalidLinkModal} from 'app/views/webContentEventsCommon';
 import WebContentsManager from 'app/views/webContentsManager';
@@ -90,9 +89,7 @@ export class PluginsPopUpsManager {
 
             // We allow internal (i.e., same server) links to be routed as expected.
             if (server && isTeamUrl(server.url, parsedURL, true)) {
-                ServerManager.updateCurrentServer(server.id);
-                MainWindow.get()?.focus();
-                NavigationManager.openLinkInNewTab(parsedURL);
+                NavigationManager.openLink(parsedURL);
             } else {
                 // We allow to open external links through browser.
                 openExternalSafely(parsedURL.toString(), showInvalidLinkModal);

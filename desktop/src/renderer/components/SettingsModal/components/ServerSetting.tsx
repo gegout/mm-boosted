@@ -118,10 +118,10 @@ export default function ServerSetting() {
                     <h3>
                         <FormattedMessage
                             id='renderer.components.settingsPage.serverSetting.title'
-                            defaultMessage='Servers'
+                            defaultMessage='Server'
                         />
                     </h3>
-                    {enableServerManagement &&
+                    {enableServerManagement && servers.length === 0 &&
                         <button
                             onClick={showAddServerModal}
                             className='ServerSetting__addServer btn btn-sm btn-tertiary'
@@ -140,7 +140,7 @@ export default function ServerSetting() {
                         <div className='ServerSetting__noServersTitle'>
                             <FormattedMessage
                                 id='renderer.components.settingsPage.serverSetting.noServers'
-                                defaultMessage='No servers added'
+                                defaultMessage='No server added'
                             />
                         </div>
                         {enableServerManagement && <div className='ServerSetting__noServersDescription'>

@@ -5,6 +5,8 @@ import path from 'path';
 
 import {app, session} from 'electron';
 
+import BoostedWindows from 'app/boosted/windows';
+import MainView from 'app/mainWindow/mainView';
 import NavigationManager from 'app/navigationManager';
 import Config from 'common/config';
 import parseArgs from 'main/ParseArgs';
@@ -190,6 +192,10 @@ jest.mock('app/boosted/windows', () => ({
     init: jest.fn(),
     isShowing: jest.fn(() => false),
     openLink: jest.fn(() => Promise.reject(new Error('not available'))),
+    openPath: jest.fn(),
+}));
+jest.mock('app/mainWindow/mainView', () => ({
+    on: jest.fn(),
 }));
 jest.mock('app/mainWindow/mainWindow', () => ({
     get: jest.fn(),
@@ -213,12 +219,9 @@ jest.mock('app/views/webContentsManager', () => ({
 
 jest.mock('app/navigationManager', () => ({
     on: jest.fn(),
-    openLinkInPrimaryTab: jest.fn(),
+    openLink: jest.fn(),
+    setSignedInOpener: jest.fn(),
     init: jest.fn(),
-}));
-
-jest.mock('app/tabs/tabManager', () => ({
-    on: jest.fn(),
 }));
 
 jest.mock('app/windows/popoutManager', () => ({
@@ -235,7 +238,7 @@ jest.mock('common/servers/serverManager', () => ({
     init: jest.fn(),
     on: jest.fn(),
     off: jest.fn(),
-    getAllServers: jest.fn(() => []),
+    getCurrentServer: jest.fn(),
 }));
 
 jest.mock('common/views/viewManager', () => ({
@@ -344,6 +347,12 @@ describe('main/app/initialize', () => {
             });
         }
 
+        it('should give the main view to the boosted windows and open signed-in links through them', async () => {
+            await initialize();
+            expect(BoostedWindows.init).toHaveBeenCalledWith(MainView);
+            expect(NavigationManager.setSignedInOpener).toHaveBeenCalledWith(BoostedWindows.openPath);
+        });
+
         it('should clear app cache if last version opened was older', async () => {
             wasUpdated.mockReturnValue(true);
             await initialize();
@@ -365,7 +374,7 @@ describe('main/app/initialize', () => {
                 value: originalPlatform,
             });
 
-            expect(NavigationManager.openLinkInPrimaryTab).toHaveBeenCalledWith('mattermost://server-1.com');
+            expect(NavigationManager.openLink).toHaveBeenCalledWith('mattermost://server-1.com');
         });
 
         describe('local network request filter (onBeforeRequest)', () => {
@@ -374,7 +383,7 @@ describe('main/app/initialize', () => {
             const getRegisteredHandler = async () => {
                 const ServerManager = jest.requireMock('common/servers/serverManager');
                 const mockedLocalNetworkAccessManager = jest.mocked(LocalNetworkAccessManager);
-                ServerManager.getAllServers.mockReturnValue([{url: new URL('http://127.0.0.1:8065')}]);
+                ServerManager.getCurrentServer.mockReturnValue({url: new URL('http://127.0.0.1:8065')});
                 mockedLocalNetworkAccessManager.clear();
                 mockedLocalNetworkAccessManager.registerWebContents({id: SERVER_WEBCONTENTS_ID});
                 await initialize();

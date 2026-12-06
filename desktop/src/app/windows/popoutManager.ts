@@ -7,6 +7,7 @@ import Joi from 'joi';
 
 import type {PopoutViewProps} from '@mattermost/desktop-api';
 
+import {SIDEBAR_CSS, SIDEBAR_SCRIPT} from 'app/boosted/sidebarHider';
 import CallsWidgetWindow from 'app/callsWidgetWindow';
 import MainWindow from 'app/mainWindow/mainWindow';
 import MenuManager from 'app/menus';
@@ -27,8 +28,6 @@ import {
     VIEW_CREATED,
     VIEW_REMOVED,
     VIEW_TITLE_UPDATED,
-    VIEW_TYPE_ADDED,
-    VIEW_TYPE_REMOVED,
     CAN_USE_POPOUT_OPTION,
     SEND_TO_PARENT,
     MESSAGE_FROM_PARENT,
@@ -60,7 +59,8 @@ const log = new Logger('PopoutManager');
 const BOOSTED_CLOSE_PLUGIN_PANEL = "(() => { const rhs = document.getElementById('sidebar-right'); if (rhs && rhs.querySelector('[id^=\"playbooks-rhs\"]')) { const b = rhs.querySelector('button[aria-label=\"Close\"], #rhsCloseButton, .sidebar--right__close'); if (b) { b.click(); } } return true; })()";
 
 const BOOSTED_EMBED_CSS = [
-    '#SidebarContainer, #sidebar-left, .team-sidebar, #team_sidebar, #CustomizeYourExperienceTour, #product_switch_menu, [class*="ProductMenu"], [class*="ProductBranding"] { display: none !important; }',
+    SIDEBAR_CSS,
+    '#CustomizeYourExperienceTour, #product_switch_menu, [class*="ProductMenu"], [class*="ProductBranding"] { display: none !important; }',
 
     // The bar carries the application's colours instead of the server theme's: the black of
     // the logo at the top left turning into its electric orange at the bottom right.
@@ -109,8 +109,6 @@ export class PopoutManager {
         ViewManager.on(VIEW_CREATED, this.handleViewCreated);
         ViewManager.on(VIEW_REMOVED, this.handleViewRemoved);
         ViewManager.on(VIEW_TITLE_UPDATED, this.handleViewUpdated);
-        ViewManager.on(VIEW_TYPE_REMOVED, this.handleViewTypeRemoved);
-        ViewManager.on(VIEW_TYPE_ADDED, this.handleViewTypeAdded);
 
         ServerManager.on(SERVER_LOGGED_IN_CHANGED, this.handleServerLoggedInChanged);
     }
@@ -215,6 +213,7 @@ export class PopoutManager {
             // The window's own list replaces the web app's sidebars.
             webContentsView.webContents.on('dom-ready', () => {
                 webContentsView.webContents.insertCSS(BOOSTED_EMBED_CSS).catch(() => {});
+                webContentsView.webContents.executeJavaScript(SIDEBAR_SCRIPT).catch(() => {});
             });
 
             // A Playbooks panel left open in an earlier session would keep its space reserved
@@ -330,35 +329,8 @@ export class PopoutManager {
         }
     };
 
-    private handleViewTypeRemoved = (viewId: string, type: ViewType) => {
-        if (type === ViewType.WINDOW) {
-            this.popoutListeners.get(viewId)?.();
-            this.popoutListeners.delete(viewId);
-            const window = this.popoutWindows.get(viewId);
-            if (window) {
-                window.browserWindow?.close();
-                this.popoutWindows.delete(viewId);
-            }
-        }
-    };
-
-    private handleViewTypeAdded = (viewId: string, type: ViewType) => {
-        if (type === ViewType.WINDOW) {
-            const view = ViewManager.getView(viewId);
-            if (view) {
-                const window = this.createPopoutWindow(view);
-                const mattermostWebContentsView = WebContentsManager.getView(viewId);
-                if (mattermostWebContentsView) {
-                    mattermostWebContentsView.updateParentWindow(window.browserWindow);
-                    this.setupView(viewId, window, mattermostWebContentsView);
-                }
-                this.startPopoutWindow(viewId, window);
-            }
-        }
-    };
-
     private handleCreateNewWindow = (serverId: string) => {
-        log.debug('handleCreateNewTab', {serverId});
+        log.debug('handleCreateNewWindow', {serverId});
 
         const server = ServerManager.getServer(serverId);
         if (!server) {

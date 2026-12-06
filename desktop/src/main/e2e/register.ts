@@ -3,11 +3,11 @@
 
 import {ipcMain} from 'electron';
 
+import MainView from 'app/mainWindow/mainView';
 import MainWindow from 'app/mainWindow/mainWindow';
 import createTrayMenu from 'app/menus/tray';
 import {setBadgeTestRecorder, setUnreadBadgeSetting} from 'app/system/badge';
 import Tray from 'app/system/tray/tray';
-import TabManager from 'app/tabs/tabManager';
 import WebContentsManager from 'app/views/webContentsManager';
 import PopoutManager from 'app/windows/popoutManager';
 import AppState from 'common/appState';
@@ -47,7 +47,7 @@ export function maybeRegisterE2eHooks(): void {
             MainWindow,
             NotificationManager: notificationManager,
             ServerManager,
-            TabManager,
+            MainView,
             ViewManager,
             WebContentsManager,
             Config,

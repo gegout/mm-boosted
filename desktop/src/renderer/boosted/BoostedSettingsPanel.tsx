@@ -13,6 +13,7 @@ const TASK_LABELS: Record<AnalysisTask, string> = {
     actions: 'Action extraction',
     importance: 'Importance scoring',
     sentiment: 'Conversation tone (sentiment)',
+    requests: 'Requests and deadlines addressed to you',
 };
 
 const PROMPT_LABELS: Record<keyof Prompts, string> = {
@@ -21,6 +22,7 @@ const PROMPT_LABELS: Record<keyof Prompts, string> = {
     actions: 'Actions: what to extract',
     importance: 'Importance: how to score',
     sentiment: 'Conversation tone: how to read the mood',
+    requests: 'Requests and deadlines: what counts',
 };
 
 type Note = {kind: 'ok' | 'error'; text: string};

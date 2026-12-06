@@ -7,7 +7,6 @@ import {getDoNotDisturb as getDarwinDoNotDisturb} from 'macos-notification-state
 
 import BoostedWindows from 'app/boosted/windows';
 import MainWindow from 'app/mainWindow/mainWindow';
-import TabManager from 'app/tabs/tabManager';
 import WebContentsManager from 'app/views/webContentsManager';
 import {PLAY_SOUND, NOTIFICATION_CLICKED, BROWSER_HISTORY_PUSH, OPEN_NOTIFICATION_PREFERENCES} from 'common/communication';
 import Config from 'common/config';
@@ -97,7 +96,7 @@ class NotificationManager {
             return {status: 'error', reason: 'missing_server'};
         }
         const serverName = server.name;
-        if (!viewManager.isPrimaryView(view.id)) {
+        if (!viewManager.isMainView(view.id)) {
             log.debug('should not notify for this view', {webcontentsId: webcontents.id});
             return {status: 'not_sent', reason: 'view_should_not_notify'};
         }
@@ -139,7 +138,6 @@ class NotificationManager {
             // being called before the current channel has updated
             const focus = () => {
                 MainWindow.show();
-                TabManager.switchToTab(view.id);
                 ipcMain.off(BROWSER_HISTORY_PUSH, focus);
             };
             ipcMain.on(BROWSER_HISTORY_PUSH, focus);
@@ -261,7 +259,7 @@ class NotificationManager {
         const notificationKey = `serverModal-${serverId}`;
         const notification = new Notification({
             title: localizeMessage('main.notifications.serverModal.title', '{serverName} needs your attention', {serverName: server.name}),
-            body: localizeMessage('main.notifications.serverModal.body', 'Switch to this server to respond.'),
+            body: localizeMessage('main.notifications.serverModal.body', 'Open the main window to respond.'),
             silent: false,
         });
         this.allActiveNotifications?.set(notificationKey, notification);
@@ -272,9 +270,6 @@ class NotificationManager {
 
         notification.on('click', () => {
             MainWindow.show();
-            if (ServerManager.getServer(serverId)) {
-                ServerManager.updateCurrentServer(serverId);
-            }
             this.allActiveNotifications?.delete(notificationKey);
         });
 

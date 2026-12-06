@@ -14,17 +14,14 @@ import {localizeMessage} from 'main/i18nManager';
 import {getLocalPreload} from 'main/utils';
 
 export default function createTrayMenu() {
-    const servers = ServerManager.getOrderedServers();
+    const server = ServerManager.getCurrentServer();
     const template: MenuItemConstructorOptions[] = [
-        ...servers.slice(0, 9).map((server) => {
-            return {
-                label: server.name.length > 50 ? `${server.name.slice(0, 50)}...` : server.name,
-                click: () => {
-                    MainWindow.show();
-                    ServerManager.updateCurrentServer(server.id);
-                },
-            };
-        }), {
+        ...(server ? [{
+            label: server.name.length > 50 ? `${server.name.slice(0, 50)}...` : server.name,
+            click: () => {
+                MainWindow.show();
+            },
+        }] : []), {
             type: 'separator',
         }, {
             label: process.platform === 'darwin' ? localizeMessage('main.menus.tray.preferences', 'Preferences...') : localizeMessage('main.menus.tray.settings', 'Settings'),

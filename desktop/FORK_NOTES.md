@@ -16,14 +16,15 @@ service.
 
 | Window | What it is | Code |
 | --- | --- | --- |
-| Main | The application's main window. Signed out, it shows the server's login page as before. Signed in, the server view is detached (it keeps running for notifications and unread counts) and the window shows the dashboard, the profile form and the settings. | `src/renderer/boosted/BoostedMain.tsx`, `BoostedSettingsPanel.tsx`, `src/app/tabs/tabManager.ts` (`isCovered`) |
+| Main | The application's main window. Signed out, it shows the server's login page as before. Signed in, the server view is detached (it keeps running for notifications and unread counts) and the window shows the dashboard, the profile form and the settings. | `src/renderer/boosted/BoostedMain.tsx`, `BoostedSettingsPanel.tsx`, `src/app/mainWindow/mainView.ts` (`isCovered`) |
 | Direct messages | The N most recent direct and group conversations, newest first, next to a Mattermost view. A model may flag one as important and say why; that never changes the order. | `src/renderer/boosted.tsx`, `src/app/windows/popoutManager.ts` |
 | Channels | The M most relevant channels with the reasons for each rank and a link to the discussion behind it, next to a Mattermost view. | same |
 
 - The two list windows are built on upstream's pop-out windows (`ViewType.WINDOW` with a
   `boostedKind`), so login state, permissions, downloads and link handling are upstream's.
   They are created on demand, one per kind (`src/app/boosted/windows.ts`); asking again
-  focuses the existing one. The web app's own sidebars are hidden in them by one CSS rule.
+  focuses the existing one. The web app's own sidebars are hidden in them (see "Sidebars of
+  the web app" below).
 - Links (dashboard items, "Open the discussion", notification clicks) go through
   `BoostedWindows.openLink`: the service resolves the message or conversation id to the
   window it belongs to and a route (`/team/pl/<post id>`), and the Mattermost view navigates
@@ -84,15 +85,80 @@ Settings live in `boosted.json` in the data folder. Known limits:
 
 - Three Mattermost views run when all windows are open (background, direct messages,
   channels). Reducing that is optimisation work for a later phase.
-- Hiding the web app's sidebars depends on its element ids (`SidebarContainer`,
-  `sidebar-left`, `team-sidebar`).
-- Request and deadline detection without a model is English-only pattern matching.
+- Request and deadline detection without a model is English-only pattern matching. With a
+  model assigned to "Requests and deadlines" it holds in any language (see below).
+- The web app's settings and profile dialogs shown in Main → Settings are still opened through
+  element ids of the web app (`PANEL_OPEN` in `src/app/boosted/windows.ts`).
 - Notifications are suppressed for the conversation selected through a list or link in a
   focused window; navigation inside the Mattermost view itself is not tracked.
 - The profile form edits names, nickname, position and username. Email and password
   changes need the current password and stay in Mattermost.
-- Upstream's tab strip is hidden while signed in; multi-server and tab features are still
-  in the code but have no interface in this design.
+- mm-boosted is built and tested for Ubuntu only. The macOS and Windows icon files and the
+  tray icons are upstream's and are not maintained.
+
+### One server, no tabs
+
+Upstream is built around several servers, each with several tabs. mm-boosted has one server
+and three windows, and the code for the rest is gone:
+
+- `ServerManager` (`src/common/servers/serverManager.ts`) holds one server. There is no server
+  list, order or switch, no server dropdown, no "Sign in to Another Server", and no deferred
+  loading of other servers. Setting a server replaces the one before it. A configuration file
+  written by a version with several servers is reduced, at the first start, to the server that
+  was last in use: the others are removed from the file.
+- The server is set on the welcome screen. Afterwards it can be edited or removed in
+  Settings (upstream's settings dialog); "Add a server" is offered only when there is none.
+- The tab manager, the tab bar, tab menus and shortcuts, and moving a view between the main
+  window and a window of its own are removed. The main window has one server view
+  (`ViewType.MAIN`, owned by `src/app/mainWindow/mainView.ts`); every other view has its own
+  window (`ViewType.WINDOW`).
+- Links to the server (`mm-boosted://` links, links clicked in a view, in the calls widget or
+  in a plugin window) go through `NavigationManager.openLink`. Signed in, the conversation
+  opens in the list window it belongs to (`BoostedWindows.openPath`); signed out, the main
+  window loads the link behind the login page. A link to another server is refused with a
+  message, except when no server is configured yet: it then starts the set-up with that address.
+- The server id is still passed around inside the main process (views, permissions, session
+  state are keyed by it). It names the one server; nothing chooses between several.
+
+### Sidebars of the web app
+
+The list windows hide the web app's channel sidebar and team sidebar
+(`src/app/boosted/sidebarHider.ts`), in two ways:
+
+1. a style rule on the names the web app uses today (`#SidebarContainer`, `#sidebar-left`,
+   `.team-sidebar`, `#team_sidebar`), which applies before anything is drawn;
+2. a check that runs in the page every 2.5 seconds and uses no name. It looks for a tall,
+   narrow column at the left edge that holds at least two links to conversations
+   (`/<team>/channels/<name>`, `/<team>/messages/<name>`) or to teams (`/<team>`), has nothing
+   to write in, and is not made of messages. Such a column is marked and hidden.
+
+So a web app that renames its elements shows its sidebar for at most a few seconds after a
+page load, then loses it again. `bench/e2e/sidebarprobe.mjs` renames every id and class inside
+the sidebars of the running web app and checks that they are hidden again and that the
+conversation stays where it was. The check does depend on the web app's routes, which the
+application relies on anyway to open conversations.
+
+### Requests and deadlines read by a model
+
+A fifth analysis task, "Requests and deadlines addressed to you" (`requests`), sits next to
+topics, actions, importance and tone. The model reports the messages that ask the user for
+something and the dates set for them, in whatever language they are written, each with the
+messages it rests on. The same checks apply as for the other tasks: a finding without a
+message we sent is dropped, a due date must be a real date.
+
+- In the Channels ranking the findings replace the English patterns for the messages the
+  model has read: they are what "requests to you" and "deadlines" count, the latest two are
+  quoted in the reasons ("asked of you: …", "deadline 2026-12-10: …"), and the latest
+  one is the discussion the entry links to. A finding whose message was written by the user
+  or no longer exists is ignored.
+- Messages newer than the model's last reading, and every message when no model is assigned,
+  are still matched against the patterns, so nothing waits for a model.
+- In Direct messages the findings are shown as a note under the conversation. They never
+  flag or reorder it.
+- Settings saved before this task existed give it the model that scores importance: that
+  model already receives the same conversations, so nothing new leaves the machine. It can
+  be unassigned in Main → Settings like any other task. Tasks that share a model share one
+  request per conversation, so this adds no request in that case.
 
 ### Separate application identity
 
@@ -117,7 +183,8 @@ registered with the system.
 
 Upstream creates three extra Chromium renderer processes at startup, one each for
 the server dropdown, the downloads dropdown and the downloads context menu. They
-sat idle most of the time.
+sat idle most of the time. The server dropdown no longer exists (one server); the two
+downloads renderers are created on demand.
 
 Now (`src/app/mainWindow/*DropdownView.ts`):
 
@@ -125,20 +192,12 @@ Now (`src/app/mainWindow/*DropdownView.ts`):
 - it is destroyed 60 seconds after it was last closed (`DROPDOWN_IDLE_DESTROY_MS`).
 
 The renderer is also created as soon as the pointer or keyboard focus reaches the
-dropdown's button (`prepareServersDropdown` / `prepareDownloadsDropdown`), so the page is
+dropdown's button (`prepareDownloadsDropdown`), so the page is
 normally loaded by the time the button is pressed. A prepared renderer that is never opened
 is freed after 15 seconds (`DROPDOWN_PREPARED_DESTROY_MS`).
 
 Cost: opening a dropdown without first resting the pointer on its button, for example from
 a keyboard shortcut after a quiet period, still waits for the page to load (about 150 ms).
-
-### Deferred loading of other servers
-
-Only the current server's view loads at startup. Views for other servers are created
-empty and load when you switch to them, or one second after the current server has finished
-loading (`DEFERRED_SERVER_LOAD_AFTER_CURRENT_MS` in `src/app/tabs/tabManager.ts`), or after
-20 seconds if the current server never finishes. Their unread badges catch up as soon as
-they load. With a single server this path is never used.
 
 ### Text cursor stops blinking when idle
 

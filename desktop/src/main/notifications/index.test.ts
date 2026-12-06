@@ -10,7 +10,6 @@ import {getDoNotDisturb as notMockedGetDarwinDoNotDisturb} from 'macos-notificat
 import {getFocusAssist as notMockedGetFocusAssist, isPriority as notMockedIsPriority} from 'windows-focus-assist';
 
 import notMockedMainWindow from 'app/mainWindow/mainWindow';
-import TabManager from 'app/tabs/tabManager';
 import notMockedWebContentsManager from 'app/views/webContentsManager';
 import {PLAY_SOUND, NOTIFICATION_CLICKED} from 'common/communication';
 import notMockedConfig from 'common/config';
@@ -103,7 +102,7 @@ jest.mock('macos-notification-state', () => ({
 jest.mock('common/views/viewManager', () => ({
     getViewByWebContentsId: jest.fn(),
     showById: jest.fn(),
-    isPrimaryView: jest.fn(),
+    isMainView: jest.fn(),
 }));
 jest.mock('app/boosted/windows', () => ({
     init: jest.fn(),
@@ -126,18 +125,12 @@ jest.mock('main/security/permissionsManager', () => ({
     doPermissionRequest: jest.fn(),
 }));
 
-jest.mock('app/tabs/tabManager', () => ({
-    on: jest.fn(),
-    switchToTab: jest.fn(),
-}));
-
 jest.mock('app/views/webContentsManager', () => ({
     getViewByWebContentsId: jest.fn(),
 }));
 
 jest.mock('common/servers/serverManager', () => ({
     getServer: jest.fn(),
-    updateCurrentServer: jest.fn(),
 }));
 
 jest.mock('main/security/permissionsManager', () => ({
@@ -181,7 +174,7 @@ describe('main/notifications', () => {
 
             WebContentsManager.getViewByWebContentsId.mockReturnValue(mockView);
             ServerManager.getServer.mockReturnValue(mockServer);
-            ViewManager.isPrimaryView.mockReturnValue(true);
+            ViewManager.isMainView.mockReturnValue(true);
         });
 
         afterEach(() => {
@@ -365,7 +358,7 @@ describe('main/notifications', () => {
             });
         });
 
-        it('should switch view when clicking on notification, but after the navigation has happened', async () => {
+        it('should show the main window when clicking on notification, but after the navigation has happened', async () => {
             let listener: (event: IpcMainEvent, ...args: any[]) => void;
             ipcMain.on.mockImplementation((channel: string, cb: (event: IpcMainEvent, ...args: any[]) => void): IpcMain => {
                 listener = cb;
@@ -384,13 +377,11 @@ describe('main/notifications', () => {
             const mention = mentions.find((m) => m.body === 'mention_click_body');
             mention?.value.click();
             expect(MainWindow.show).not.toHaveBeenCalled();
-            expect(TabManager.switchToTab).not.toHaveBeenCalledWith('view-1');
 
             // @ts-expect-error "Set by the click handler"
             listener?.({} as unknown as IpcMainEvent);
 
             expect(MainWindow.show).toHaveBeenCalled();
-            expect(TabManager.switchToTab).toHaveBeenCalledWith('view-1');
         });
 
         it('linux/windows - should not flash frame when config item is not set', async () => {
@@ -488,7 +479,7 @@ describe('main/notifications', () => {
         });
 
         it('should not send notification when view is not primary', async () => {
-            ViewManager.isPrimaryView.mockReturnValue(false);
+            ViewManager.isMainView.mockReturnValue(false);
 
             const result = await NotificationManager.displayMention(
                 'test',
@@ -846,19 +837,23 @@ describe('main/notifications', () => {
             expect(mockNotificationConstruct).not.toHaveBeenCalled();
         });
 
-        it('should show the window and switch to the server when clicked', async () => {
+        it('should tell the user to open the main window', async () => {
+            localizeMessage.mockImplementation((_: string, defaultMessage?: string) => defaultMessage ?? '');
+            await NotificationManager.displayServerModal('server-1');
+            expect(mentions[0].body).toBe('Open the main window to respond.');
+        });
+
+        it('should show the main window when clicked', async () => {
             await NotificationManager.displayServerModal('server-1');
             mentions[0].value.callbackMap.get('click')?.();
             expect(MainWindow.show).toHaveBeenCalled();
-            expect(ServerManager.updateCurrentServer).toHaveBeenCalledWith('server-1');
         });
 
-        it('should not switch to the server when clicked after it was removed', async () => {
+        it('should still show the main window when clicked after the server was removed', async () => {
             await NotificationManager.displayServerModal('server-1');
             ServerManager.getServer.mockReturnValue(undefined);
             mentions[0].value.callbackMap.get('click')?.();
             expect(MainWindow.show).toHaveBeenCalled();
-            expect(ServerManager.updateCurrentServer).not.toHaveBeenCalled();
         });
     });
 

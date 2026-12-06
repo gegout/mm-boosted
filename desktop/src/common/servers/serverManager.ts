@@ -10,9 +10,7 @@ import {
     SERVER_REMOVED,
     SERVER_URL_CHANGED,
     SERVER_NAME_CHANGED,
-    SERVER_SWITCHED,
     SERVER_LOGGED_IN_CHANGED,
-    SERVER_ORDER_UPDATED,
     SERVER_PRE_AUTH_SECRET_CHANGED,
     SERVER_THEME_CHANGED,
 } from 'common/communication';
@@ -21,43 +19,33 @@ import {Logger} from 'common/log';
 import {MattermostServer} from 'common/servers/MattermostServer';
 import {getFormattedPathName, isInternalURL, isValidURL, parseURL} from 'common/utils/url';
 
-import type {ConfigServer, Server} from 'types/config';
+import type {Server} from 'types/config';
 import type {RemoteInfo} from 'types/server';
 
 const log = new Logger('ServerManager');
 
+/**
+ * mm-boosted works with one server. This class holds it (or nothing, before the first
+ * server is configured) together with what the server reported about itself.
+ */
 export class ServerManager extends EventEmitter {
-    private servers: Map<string, MattermostServer>;
-    private remoteInfo: Map<string, RemoteInfo>;
-    private serverOrder: string[];
-    private currentServerId?: string;
+    private server?: MattermostServer;
+    private remoteInfo?: RemoteInfo;
 
-    constructor() {
-        super();
-
-        this.servers = new Map();
-        this.remoteInfo = new Map();
-        this.serverOrder = [];
-    }
-
-    hasServers = () => {
-        return Boolean(this.servers.size);
+    hasServer = () => {
+        return Boolean(this.server);
     };
 
     getServer = (id: string) => {
-        return this.servers.get(id);
+        return this.server?.id === id ? this.server : undefined;
     };
 
-    getAllServers = () => {
-        return [...this.servers.values()];
-    };
-
-    getOrderedServers = () => {
-        return this.serverOrder.map((id) => this.servers.get(id)!);
+    getCurrentServer = () => {
+        return this.server;
     };
 
     getCurrentServerId = () => {
-        return this.currentServerId;
+        return this.server?.id;
     };
 
     getServerLog = (serverId: string, ...additionalPrefixes: string[]) => {
@@ -69,32 +57,38 @@ export class ServerManager extends EventEmitter {
     };
 
     getRemoteInfo = (serverId: string) => {
-        return this.remoteInfo.get(serverId);
+        return this.server?.id === serverId ? this.remoteInfo : undefined;
     };
 
     lookupServerByURL = (inputURL: URL | string, ignoreScheme = false, allowWebSocketProtocol = false) => {
         log.silly('lookupViewByURL', {ignoreScheme});
 
         const parsedURL = parseURL(inputURL);
-        if (!parsedURL) {
+        const server = this.server;
+        if (!parsedURL || !server) {
             return undefined;
         }
-        return this.getAllServers().find((server) => {
-            return isInternalURL(parsedURL, server.url, ignoreScheme, allowWebSocketProtocol) &&
-                getFormattedPathName(parsedURL.pathname).startsWith(getFormattedPathName(server.url.pathname));
-        });
+        const matches = isInternalURL(parsedURL, server.url, ignoreScheme, allowWebSocketProtocol) &&
+            getFormattedPathName(parsedURL.pathname).startsWith(getFormattedPathName(server.url.pathname));
+        return matches ? server : undefined;
     };
 
-    addServer = (server: Server, initialLoadURL?: URL) => {
-        log.debug('addServer');
+    /**
+     * Makes this the server of the application. A server configured before is removed first.
+     */
+    setServer = (server: Server, initialLoadURL?: URL) => {
+        log.debug('setServer');
 
-        const mattermostServer = this.createServer(server, false, initialLoadURL);
-        this.addServerToMap(mattermostServer, true);
+        if (this.server) {
+            this.removeServer(this.server.id, false);
+        }
+        const mattermostServer = new MattermostServer(server, false, initialLoadURL);
+        this.attach(mattermostServer, true);
         return mattermostServer;
     };
 
     setLoggedIn = (serverId: string, loggedIn: boolean) => {
-        const server = this.servers.get(serverId);
+        const server = this.getServer(serverId);
         if (!server) {
             return;
         }
@@ -105,43 +99,30 @@ export class ServerManager extends EventEmitter {
             server.theme = undefined;
         }
         server.isLoggedIn = loggedIn;
-        this.servers.set(serverId, server);
         this.emit(SERVER_LOGGED_IN_CHANGED, serverId, loggedIn);
         if (!loggedIn) {
             this.emit(SERVER_THEME_CHANGED, serverId);
         }
     };
 
-    private createServer = (server: Server, isPredefined: boolean, initialLoadURL?: URL) => {
-        let newServer = new MattermostServer(server, isPredefined, initialLoadURL);
-        while (this.servers.has(newServer.id)) {
-            newServer = new MattermostServer(server, isPredefined, initialLoadURL);
-        }
-        return newServer;
-    };
-
-    private addServerToMap = (newServer: MattermostServer, setAsCurrentServer: boolean, persist: boolean = true) => {
+    private attach = (newServer: MattermostServer, persist: boolean) => {
         // This is the only place where we log the server name
-        log.debug('addServerToMap', newServer.id, newServer.name);
+        log.debug('attach', newServer.id, newServer.name);
 
-        this.servers.set(newServer.id, newServer);
-        this.serverOrder.push(newServer.id);
-
-        if (setAsCurrentServer) {
-            this.currentServerId = newServer.id;
-        }
+        this.server = newServer;
+        this.remoteInfo = undefined;
 
         if (persist) {
-            this.persistServers();
+            this.persistServer();
         }
-        this.emit(SERVER_ADDED, newServer.id, setAsCurrentServer);
+        this.emit(SERVER_ADDED, newServer.id);
         return newServer;
     };
 
     editServer = (serverId: string, server: Server) => {
         log.debug('editServer', {serverId});
 
-        const existingServer = this.servers.get(serverId);
+        const existingServer = this.getServer(serverId);
         if (!existingServer) {
             log.warn('Server not found', {serverId});
             return undefined;
@@ -163,9 +144,8 @@ export class ServerManager extends EventEmitter {
 
         existingServer.name = server.name;
         existingServer.updateURL(server.url);
-        this.servers.set(serverId, existingServer);
 
-        this.persistServers();
+        this.persistServer();
         events.forEach((event) => this.emit(event, serverId));
         return existingServer;
     };
@@ -173,36 +153,34 @@ export class ServerManager extends EventEmitter {
     updateRemoteInfo = (serverId: string, remoteInfo: RemoteInfo, isSiteURLValidated?: boolean) => {
         log.debug('updateRemoteInfo', {serverId});
 
-        const server = this.servers.get(serverId);
+        const server = this.getServer(serverId);
         if (!server) {
             return;
         }
 
-        this.remoteInfo.set(serverId, remoteInfo);
+        this.remoteInfo = remoteInfo;
 
         const siteURL = remoteInfo.siteURL && isValidURL(remoteInfo.siteURL) ? parseURL(remoteInfo.siteURL) : undefined;
         if (siteURL && server.url.toString() !== siteURL.toString() && isSiteURLValidated) {
             server.updateURL(siteURL);
-            this.servers.set(serverId, server);
             this.emit(SERVER_URL_CHANGED, serverId);
-            this.persistServers();
+            this.persistServer();
         }
     };
 
     updatePreAuthSecret = (serverId: string, preAuthSecret: string) => {
         log.debug('updatePreAuthSecret', {serverId});
-        const server = this.servers.get(serverId);
+        const server = this.getServer(serverId);
         if (!server) {
             return;
         }
         server.preAuthSecret = preAuthSecret;
-        this.servers.set(serverId, server);
         this.emit(SERVER_PRE_AUTH_SECRET_CHANGED, serverId);
     };
 
     updateTheme = (serverId: string, theme: Theme) => {
         log.debug('updateTheme', {theme});
-        const server = this.servers.get(serverId);
+        const server = this.getServer(serverId);
         if (!server) {
             return;
         }
@@ -213,173 +191,76 @@ export class ServerManager extends EventEmitter {
             ...theme,
             isUsingSystemTheme: theme.isUsingSystemTheme ?? server.theme?.isUsingSystemTheme,
         };
-        this.servers.set(serverId, server);
         this.emit(SERVER_THEME_CHANGED, serverId);
-    };
-
-    updateServerOrder = (serverOrder: string[], persist = true) => {
-        log.debug('updateServerOrder', {serverOrder});
-
-        this.serverOrder = serverOrder;
-        if (persist) {
-            this.persistServers();
-        }
-        this.emit(SERVER_ORDER_UPDATED, serverOrder);
-    };
-
-    // Remove setCurrentServer method since we only need to persist changes when switching or removing servers
-    updateCurrentServer = (serverId: string, persist = true) => {
-        log.debug('updateCurrentServer', {serverId});
-
-        if (this.currentServerId === serverId) {
-            return;
-        }
-
-        this.currentServerId = serverId;
-        this.emit(SERVER_SWITCHED, serverId);
-        if (persist) {
-            this.persistServers();
-        }
     };
 
     removeServer = (serverId: string, persist = true) => {
         log.debug('removeServer', {serverId});
 
-        const server = this.servers.get(serverId);
+        const server = this.getServer(serverId);
         if (!server) {
             return;
         }
 
-        let nextServer;
-        if (this.currentServerId === serverId) {
-            const orderedServers = this.getOrderedServers();
-            const currentIndex = orderedServers.findIndex((server) => server.id === serverId);
-            nextServer = orderedServers[currentIndex - 1]?.id || orderedServers[currentIndex + 1]?.id || orderedServers[0]?.id;
-        }
-
-        const index = this.serverOrder.findIndex((id) => id === serverId);
-        if (index !== -1) {
-            this.serverOrder.splice(index, 1);
-        }
-        this.remoteInfo.delete(serverId);
-        this.servers.delete(serverId);
-
-        if (nextServer) {
-            this.updateCurrentServer(nextServer, persist);
-        }
+        this.server = undefined;
+        this.remoteInfo = undefined;
 
         this.emit(SERVER_REMOVED, server);
         if (persist) {
-            this.persistServers();
+            this.persistServer();
         }
     };
 
+    /**
+     * Takes the server away and puts it back, so that everything built on it (its views, its
+     * session state) starts again. Nothing changes on disk.
+     */
     reloadServer = (serverId: string) => {
         log.debug('reloadServer', {serverId});
 
-        const server = this.servers.get(serverId);
+        const server = this.getServer(serverId);
         if (!server) {
             return;
         }
-        const wasCurrent = this.currentServerId === serverId;
-        const originalIndex = this.serverOrder.findIndex((id) => id === serverId);
-
-        // A reload is remove-then-re-add of the same server, so none of the
-        // intermediate steps should reach disk.
         this.removeServer(serverId, false);
-        const newServer = this.addServerToMap(server, wasCurrent, false);
-        if (wasCurrent) {
-            this.updateCurrentServer(newServer.id, false);
-        }
-
-        // Move the serverId back to its original position in serverOrder using updateServerOrder
-        const newIdx = this.serverOrder.findIndex((id) => id === newServer.id);
-        if (newIdx !== -1 && newIdx !== originalIndex) {
-            const newOrder = [...this.serverOrder];
-            newOrder.splice(newIdx, 1);
-            newOrder.splice(originalIndex, 0, newServer.id);
-            this.updateServerOrder(newOrder, false);
-        }
-
-        this.persistServers();
+        this.attach(server, false);
     };
 
     init = () => {
-        this.servers.clear();
-        this.remoteInfo.clear();
-        this.serverOrder = [];
-        this.currentServerId = undefined;
+        this.server = undefined;
+        this.remoteInfo = undefined;
 
-        // Add the servers from the config
-        let initialServers: MattermostServer[] = [];
-
-        // Add the unordered predefined servers first
-        const unorderedPredefinedServers = Config.predefinedServers.filter((server) =>
-            !Config.localServers.some((localServer) =>
-                localServer.isPredefined && parseURL(localServer.url)?.toString() === parseURL(server.url)?.toString()));
-
-        // Then add the rest of the servers, sorted by order
-        const restOfServers: ConfigServer[] = [];
-        if (Config.enableServerManagement) {
-            restOfServers.push(...Config.localServers.filter((server) => !server.isPredefined));
-        }
-        restOfServers.push(
-            ...Config.localServers.map((server) => {
-                if (!server.isPredefined) {
-                    return undefined;
-                }
-                const predefinedServer = Config.predefinedServers.find((predefinedServer) =>
-                    parseURL(predefinedServer.url)?.toString() === parseURL(server.url)?.toString());
-                if (!predefinedServer) {
-                    return undefined;
-                }
-                return {
-                    ...server,
-                    name: predefinedServer.name,
-                };
-            }).filter((server): server is ConfigServer => server !== undefined),
-        );
-        restOfServers.sort((a, b) => a.order - b.order);
-
-        unorderedPredefinedServers.forEach((server) => {
-            initialServers.push(this.createServer(server, true));
-        });
-        restOfServers.forEach((server) => {
-            initialServers.push(this.createServer(server, server.isPredefined ?? false));
-        });
-
-        initialServers = this.filterOutDuplicateServers(initialServers);
-
-        // Set the current server based on config if the user last used a local server
-        // Otherwise, just use the first server
-        let currentServerIndex = Config.lastActiveServer ?? 0;
-        if (currentServerIndex > initialServers.length - 1) {
-            currentServerIndex = initialServers.length - 1;
-        }
-
-        initialServers.forEach((server, index) => this.addServerToMap(server, currentServerIndex === index, false));
-        this.persistServers();
-    };
-
-    private filterOutDuplicateServers = (servers: MattermostServer[]) => {
-        const uniqueServers = new Map<string, MattermostServer>();
-        servers.forEach((server) => {
-            if (!uniqueServers.has(`${server.url.toString()}`) || server.isPredefined) {
-                uniqueServers.set(`${server.url.toString()}`, server);
+        // A server set by the build or by policy comes first. Otherwise the server of the
+        // configuration file is used; a file written by a version with several servers may
+        // hold more than one, and the one last in use is kept.
+        const predefined = Config.predefinedServers[0];
+        let initial: MattermostServer | undefined;
+        if (predefined) {
+            initial = new MattermostServer(predefined, true);
+        } else if (Config.enableServerManagement) {
+            const local = Config.localServers.
+                filter((server) => !server.isPredefined).
+                sort((a, b) => a.order - b.order);
+            const chosen = local[Math.max(0, Math.min(Config.lastActiveServerOfOlderVersions ?? 0, local.length - 1))];
+            if (chosen) {
+                initial = new MattermostServer(chosen, false);
             }
-        });
-        return [...uniqueServers.values()];
+        }
+
+        if (initial) {
+            this.attach(initial, false);
+        }
+        this.persistServer();
     };
 
-    private persistServers = () => {
-        const localServers = [...this.servers.values()].
-            map((srv) => ({
-                name: srv.name,
-                url: srv.url.toString(),
-                isPredefined: srv.isPredefined,
-                order: this.serverOrder.indexOf(srv.id),
-            }));
-        Config.setServers(localServers, this.currentServerId ? this.getOrderedServers().findIndex((server) => server.id === this.currentServerId) : undefined);
+    private persistServer = () => {
+        const server = this.server;
+        Config.setServers(server ? [{
+            name: server.name,
+            url: server.url.toString(),
+            isPredefined: server.isPredefined,
+            order: 0,
+        }] : []);
     };
 }
 

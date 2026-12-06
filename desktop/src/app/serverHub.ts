@@ -4,23 +4,14 @@
 import type {IpcMainEvent, IpcMainInvokeEvent} from 'electron';
 import {ipcMain, session} from 'electron';
 
-import MainWindow from 'app/mainWindow/mainWindow';
 import ModalManager from 'app/mainWindow/modals/modalManager';
 import {
-    GET_ORDERED_SERVERS,
-    SHOW_EDIT_SERVER_MODAL,
-    SHOW_NEW_SERVER_MODAL,
-    SHOW_REMOVE_SERVER_MODAL,
-    TOGGLE_SECURE_INPUT,
-    UPDATE_SERVER_ORDER,
     UPDATE_SHORTCUT_MENU,
     VALIDATE_SERVER_URL,
     GET_UNIQUE_SERVERS_WITH_PERMISSIONS,
     ADD_SERVER,
     EDIT_SERVER,
     REMOVE_SERVER,
-    GET_LAST_ACTIVE,
-    SERVER_SWITCHED,
     GET_CURRENT_SERVER,
     SERVER_ADDED,
     SERVER_REMOVED,
@@ -34,31 +25,22 @@ import {URLValidationStatus} from 'common/utils/constants';
 import {isMagicLinkUrl, isServerHostname, isValidURI, isValidURL, parseURL} from 'common/utils/url';
 import PermissionsManager from 'main/security/permissionsManager';
 import {ServerInfo} from 'main/server/serverInfo';
-import {getLocalPreload} from 'main/utils';
 
 import type {Server, UniqueServer} from 'types/config';
-import type {Permissions, UniqueServerWithPermissions} from 'types/permissions';
+import type {Permissions} from 'types/permissions';
 import type {ErrorReason, ServerTestResult, URLValidationResult} from 'types/server';
 
 const log = new Logger('App', 'ServerHub');
 
 export class ServerHub {
     constructor() {
-        ipcMain.on(SHOW_NEW_SERVER_MODAL, this.handleShowNewServerModal);
-        ipcMain.on(SHOW_EDIT_SERVER_MODAL, this.showEditServerModal);
-        ipcMain.on(SHOW_REMOVE_SERVER_MODAL, this.showRemoveServerModal);
-
         ipcMain.handle(VALIDATE_SERVER_URL, this.handleServerURLValidation);
-        ipcMain.handle(GET_ORDERED_SERVERS, this.handleGetOrderedServers);
-        ipcMain.on(UPDATE_SERVER_ORDER, this.updateServerOrder);
-        ipcMain.handle(GET_LAST_ACTIVE, this.handleGetLastActive);
         ipcMain.handle(GET_UNIQUE_SERVERS_WITH_PERMISSIONS, this.getUniqueServersWithPermissions);
         ipcMain.on(ADD_SERVER, this.handleAddServer);
         ipcMain.on(EDIT_SERVER, this.handleEditServer);
         ipcMain.on(REMOVE_SERVER, this.handleRemoveServer);
         ipcMain.handle(GET_CURRENT_SERVER, this.handleGetCurrentServer);
 
-        ServerManager.on(SERVER_SWITCHED, this.handleServerCurrentChanged);
         ServerManager.on(SERVER_REMOVED, this.handleServerCleanup);
         ServerManager.on(SERVER_URL_CHANGED, this.updateAuthServerAllowlist);
         ServerManager.on(SERVER_ADDED, this.handleServerAdded);
@@ -68,143 +50,11 @@ export class ServerHub {
         ModalManager.removeModal(ModalConstants.WELCOME_SCREEN_MODAL);
 
         this.updateAuthServerAllowlist();
-    };
-
-    // TODO: Move me somewhere else later
-    handleServerCurrentChanged = () => {
-        ipcMain.emit(TOGGLE_SECURE_INPUT, null, false);
         ipcMain.emit(UPDATE_SHORTCUT_MENU);
     };
 
     private handleGetCurrentServer = () => {
-        const serverId = ServerManager.getCurrentServerId();
-        if (!serverId) {
-            return {server: undefined, view: undefined};
-        }
-        const server = ServerManager.getServer(serverId);
-        if (!server) {
-            return {server: undefined, view: undefined};
-        }
-        return server.toUniqueServer();
-    };
-
-    /**
-     * Server Modals
-     */
-
-    showNewServerModal = (prefillURL?: string) => {
-        log.debug('showNewServerModal');
-
-        const mainWindow = MainWindow.get();
-        if (!mainWindow) {
-            return;
-        }
-
-        const modalPromise = ModalManager.addModal<{prefillURL?: string}, Server>(
-            ModalConstants.NEW_SERVER_MODAL,
-            'mattermost-desktop://renderer/newServer.html',
-            getLocalPreload('internalAPI.js'),
-            {prefillURL},
-            mainWindow,
-            !ServerManager.hasServers(),
-        );
-
-        modalPromise.then(async (data) => {
-            if (!data?.url || !isValidURL(data.url)) {
-                return;
-            }
-
-            let initialLoadURL;
-            if (prefillURL) {
-                const parsedServerURL = parseURL(data.url);
-                if (parsedServerURL) {
-                    initialLoadURL = parseURL(`${parsedServerURL.origin}${prefillURL.substring(prefillURL.indexOf('/'))}`);
-                }
-            }
-
-            ServerManager.addServer(data, initialLoadURL);
-        }).catch((e) => {
-            // e is undefined for user cancellation
-            if (e) {
-                log.error(`there was an error in the new server modal: ${e}`);
-            }
-        });
-    };
-
-    private handleShowNewServerModal = () => this.showNewServerModal();
-
-    private showEditServerModal = (e: IpcMainEvent, id: string) => {
-        log.debug('showEditServerModal', {id});
-
-        const mainWindow = MainWindow.get();
-        if (!mainWindow) {
-            return;
-        }
-        const server = ServerManager.getServer(id);
-        if (!server) {
-            return;
-        }
-
-        ServerManager.updateCurrentServer(id);
-        const modalPromise = ModalManager.addPriorityModal<UniqueServerWithPermissions, {server: Server; permissions: Permissions}>(
-            `${ModalConstants.EDIT_SERVER_MODAL}-${id}`,
-            'mattermost-desktop://renderer/editServer.html',
-            getLocalPreload('internalAPI.js'),
-            {server: server.toUniqueServer(), permissions: PermissionsManager.getForServer(server) ?? {}},
-            mainWindow,
-            false,
-            id,
-        );
-
-        modalPromise.then(async (data) => {
-            if (!server.isPredefined) {
-                if (!data.server?.url || !isValidURL(data.server.url)) {
-                    return;
-                }
-                ServerManager.editServer(id, data.server);
-            }
-            PermissionsManager.setForServer(server, data.permissions);
-        }).catch((e) => {
-            // e is undefined for user cancellation
-            if (e) {
-                log.error(`there was an error in the edit server modal: ${e}`);
-            }
-        });
-    };
-
-    private showRemoveServerModal = (e: IpcMainEvent, id: string) => {
-        log.debug('handleRemoveServerModal', {id});
-
-        const mainWindow = MainWindow.get();
-        if (!mainWindow) {
-            return;
-        }
-        const server = ServerManager.getServer(id);
-        if (!server) {
-            return;
-        }
-
-        ServerManager.updateCurrentServer(id);
-        const modalPromise = ModalManager.addPriorityModal<null, boolean>(
-            `${ModalConstants.REMOVE_SERVER_MODAL}-${id}`,
-            'mattermost-desktop://renderer/removeServer.html',
-            getLocalPreload('internalAPI.js'),
-            null,
-            mainWindow,
-            false,
-            id,
-        );
-
-        modalPromise.then(async (remove) => {
-            if (remove) {
-                ServerManager.removeServer(server.id);
-            }
-        }).catch((e) => {
-            // e is undefined for user cancellation
-            if (e) {
-                log.error(`there was an error in the edit server modal: ${e}`);
-            }
-        });
+        return ServerManager.getCurrentServer()?.toUniqueServer();
     };
 
     /**
@@ -463,8 +313,6 @@ export class ServerHub {
         };
     };
 
-    private handleGetOrderedServers = () => ServerManager.getOrderedServers().map((srv) => srv.toUniqueServer());
-
     /**
      * Helper functions
      */
@@ -485,11 +333,11 @@ export class ServerHub {
     };
 
     private getUniqueServersWithPermissions = () => {
-        return ServerManager.getAllServers().
-            map((server) => ({
-                server: server.toUniqueServer(),
-                permissions: PermissionsManager.getForServer(server) ?? {},
-            }));
+        const server = ServerManager.getCurrentServer();
+        return server ? [{
+            server: server.toUniqueServer(),
+            permissions: PermissionsManager.getForServer(server) ?? {},
+        }] : [];
     };
 
     private handleAddServer = async (event: IpcMainEvent, server: Server) => {
@@ -499,7 +347,13 @@ export class ServerHub {
             return;
         }
 
-        ServerManager.addServer(server);
+        // The application works with one server: another one is not added next to it.
+        if (ServerManager.hasServer()) {
+            log.warn('handleAddServer: a server is already configured');
+            return;
+        }
+
+        ServerManager.setServer(server);
     };
 
     private handleEditServer = async (event: IpcMainEvent, server: UniqueServer, permissions?: Permissions) => {
@@ -540,24 +394,9 @@ export class ServerHub {
     };
 
     private updateAuthServerAllowlist = () => {
-        const hostnames = ServerManager.getAllServers().
-            map((server) => server.url.hostname).
-            filter((hostname) => isServerHostname(hostname));
-        session.defaultSession.allowNTLMCredentialsForDomains(hostnames.join(','));
+        const hostname = ServerManager.getCurrentServer()?.url.hostname;
+        session.defaultSession.allowNTLMCredentialsForDomains(hostname && isServerHostname(hostname) ? hostname : '');
     };
-
-    private handleGetLastActive = () => {
-        const serverId = ServerManager.getCurrentServerId();
-        if (!serverId) {
-            return {server: undefined, view: undefined};
-        }
-        const server = ServerManager.getServer(serverId);
-        if (!server) {
-            return {server: undefined, view: undefined};
-        }
-        return {server: server.id, view: server.id};
-    };
-    private updateServerOrder = (event: IpcMainEvent, serverOrder: string[]) => ServerManager.updateServerOrder(serverOrder);
 }
 
 const serverHub = new ServerHub();

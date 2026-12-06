@@ -754,6 +754,10 @@ export class BoostedService extends EventEmitter {
                     cached.tasks[task] = {digest: job.digest, by: `${batch.endpoint.id}:${batch.endpoint.model}:${promptVersion(prompts, task)}`, at: Date.now()};
                     if (task === 'sentiment') {
                         cached.value.sentiment = parsed.sentiment ?? null;
+                    } else if (task === 'requests') {
+                        // The newest message the model was given: later ones are not covered.
+                        cached.value.requests = parsed.requests ?? null;
+                        cached.value.requestsAt = items.find((item) => item.channelId === job.channelId)?.posts.reduce((latest, post) => Math.max(latest, post.create_at), 0) ?? 0;
                     } else if (task === 'topics') {
                         cached.value.topics = parsed.topics;
                     } else if (task === 'actions') {
@@ -791,6 +795,7 @@ export class BoostedService extends EventEmitter {
         if (!cached) {
             return undefined;
         }
+
         // A task that no model may run on this conversation any more (model unassigned, or
         // permission withdrawn) shows nothing: what an earlier model said is not kept on screen.
         const channel = this.channels.get(channelId);
@@ -800,11 +805,14 @@ export class BoostedService extends EventEmitter {
         const actions = assigned.has('actions') ? cached.value.actions.map((a) => ({...a, sources: alive(a.sources)})).filter((a) => a.sources.length) : [];
         const sources = cached.value.importance && assigned.has('importance') ? alive(cached.value.importance.sources) : [];
         const moodSources = cached.value.sentiment && assigned.has('sentiment') ? alive(cached.value.sentiment.sources) : [];
+        const requests = assigned.has('requests') && Array.isArray(cached.value.requests) ? cached.value.requests.map((r) => ({...r, sources: alive(r.sources)})).filter((r) => r.sources.length) : null;
         return {
             topics,
             actions,
             importance: sources.length ? {...cached.value.importance!, sources} : null,
             sentiment: moodSources.length ? {...cached.value.sentiment!, sources: moodSources} : null,
+            requests,
+            requestsAt: requests ? cached.value.requestsAt : undefined,
         };
     };
 
@@ -901,7 +909,7 @@ export class BoostedService extends EventEmitter {
         // N (or M) other conversations, so pinning one never pushes another out.
         const favDms = new Set(settings.favorites.dms);
         const favChannels = new Set(settings.favorites.channels);
-        const allDms = listDirectMessages(inputs, Infinity, true);
+        const allDms = listDirectMessages(inputs, Infinity, true, this.me?.id);
         const allChannels = rankChannels(inputs, this.me, Infinity, now);
         base.favorites = {
             dms: allDms.filter((e) => favDms.has(e.channelId)).map((e) => ({...e, favorite: true})),
@@ -978,7 +986,7 @@ export class BoostedService extends EventEmitter {
             path: this.conversationPath(channel),
             name: this.conversationName(channel),
         }));
-        const all = kind === 'dms' ? listDirectMessages(inputs, Infinity, true) : rankChannels(inputs, this.me, Infinity, Date.now());
+        const all = kind === 'dms' ? listDirectMessages(inputs, Infinity, true, this.me?.id) : rankChannels(inputs, this.me, Infinity, Date.now());
         const matches = (entry: ListEntry) => entry.name.toLowerCase().includes(query) || entry.path.toLowerCase().includes(query);
         const found = all.filter(matches).slice(0, 30).map((e) => ({...e, favorite: favorites.has(e.channelId)}));
         if (kind === 'dms') {

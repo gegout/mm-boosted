@@ -7,7 +7,6 @@ import {app, BrowserWindow, Menu} from 'electron';
 import MainWindow from 'app/mainWindow/mainWindow';
 import MessageModal from 'app/mainWindow/modals/messageModal';
 import ModalManager from 'app/mainWindow/modals/modalManager';
-import ServerViewState from 'app/serverHub';
 import {APP_MENU_WILL_CLOSE} from 'common/communication';
 import {ModalConstants} from 'common/constants';
 import {Logger} from 'common/log';
@@ -37,8 +36,8 @@ export function handleQuit(e: IpcMainEvent, reason: string, stack: string) {
     app.quit();
 }
 
-function handleShowOnboardingScreens(showWelcomeScreen: boolean, showNewServerModal: boolean, mainWindowIsVisible: boolean) {
-    log.debug('handleShowOnboardingScreens', {showWelcomeScreen, showNewServerModal, mainWindowIsVisible});
+function handleShowOnboardingScreens(showWelcomeScreen: boolean, mainWindowIsVisible: boolean) {
+    log.debug('handleShowOnboardingScreens', {showWelcomeScreen, mainWindowIsVisible});
 
     if (showWelcomeScreen) {
         const welcomeScreen = ModalManager.modalQueue.find((modal) => modal.key === 'welcomeScreen');
@@ -58,33 +57,25 @@ function handleShowOnboardingScreens(showWelcomeScreen: boolean, showNewServerMo
                 app.emit('e2e-app-loaded');
             }
         }
-
-        return;
-    }
-    if (showNewServerModal) {
-        ServerViewState.showNewServerModal();
     }
 }
 
 export function handleMainWindowIsShown() {
-    // eslint-disable-next-line no-undef
-    // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-    // @ts-ignore
-    const showWelcomeScreen = () => !(Boolean(__SKIP_ONBOARDING_SCREENS__) || ServerManager.hasServers());
-    const showNewServerModal = () => !ServerManager.hasServers();
+    // Without a server the welcome screen is the only way forward: it is where the server is set.
+    const showWelcomeScreen = () => !ServerManager.hasServer();
 
     /**
-     * The 2 lines above need to be functions, otherwise the mainWindow.once() callback from previous
-     * calls of this function will notification re-evaluate the booleans passed to "handleShowOnboardingScreens".
+     * The line above needs to be a function, otherwise the mainWindow.once() callback from previous
+     * calls of this function will not re-evaluate the boolean passed to "handleShowOnboardingScreens".
     */
 
     const mainWindow = MainWindow.get();
-    log.debug('handleMainWindowIsShown', {showWelcomeScreen, showNewServerModal, mainWindow: Boolean(mainWindow)});
+    log.debug('handleMainWindowIsShown', {mainWindow: Boolean(mainWindow)});
     if (mainWindow?.isVisible()) {
-        handleShowOnboardingScreens(showWelcomeScreen(), showNewServerModal(), true);
+        handleShowOnboardingScreens(showWelcomeScreen(), true);
     } else {
         mainWindow?.once('show', () => {
-            handleShowOnboardingScreens(showWelcomeScreen(), showNewServerModal(), false);
+            handleShowOnboardingScreens(showWelcomeScreen(), false);
         });
     }
 }
@@ -100,7 +91,7 @@ export function handleWelcomeScreenModal(prefillURL?: string) {
     if (!mainWindow) {
         return;
     }
-    const modalPromise = ModalManager.addModal<{prefillURL?: string}, UniqueServer>(ModalConstants.WELCOME_SCREEN_MODAL, html, preload, {prefillURL}, mainWindow, !ServerManager.hasServers());
+    const modalPromise = ModalManager.addModal<{prefillURL?: string}, UniqueServer>(ModalConstants.WELCOME_SCREEN_MODAL, html, preload, {prefillURL}, mainWindow, !ServerManager.hasServer());
     if (modalPromise) {
         modalPromise.then(async (data) => {
             if (!data?.url || !isValidURL(data.url)) {
@@ -115,7 +106,7 @@ export function handleWelcomeScreenModal(prefillURL?: string) {
                 }
             }
 
-            ServerManager.addServer(data, initialLoadURL);
+            ServerManager.setServer(data, initialLoadURL);
         }).catch((e) => {
             // e is undefined for user cancellation
             if (e) {

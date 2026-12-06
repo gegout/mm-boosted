@@ -67,7 +67,8 @@ export class LocalNetworkAccessManager {
             return false;
         }
 
-        const serverURLs = ServerManager.getAllServers().map((server) => server.url);
+        const server = ServerManager.getCurrentServer();
+        const serverURLs = server ? [server.url] : [];
         return this.shouldBlockLocalNetworkRequest(details.url, serverURLs, lookup);
     };
 

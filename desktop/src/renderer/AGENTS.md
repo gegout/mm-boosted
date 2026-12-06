@@ -13,7 +13,7 @@ React UI for all internal views. Each UI surface is a separate webpack entry poi
 
 ## Component conventions
 
-**Functional components with hooks** are the standard. Some legacy class components exist (`MainPage`, `TabBar`, `NewServerModal`); new components should always be functional.
+**Functional components with hooks** are the standard. Some legacy class components exist (`MainPage`, `NewServerModal`); new components should always be functional.
 
 ### File organization
 

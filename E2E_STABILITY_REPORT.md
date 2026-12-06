@@ -18,6 +18,21 @@ described after them.
 
 Foreground idle CPU held at every checkpoint (0.56–0.62%).
 
+**After the end of Phase 2 (2026-12-06): multi-server and tab code removed, sidebar hiding by
+structure, requests and deadlines read by a model.** Run on that build:
+
+- unit tests, types and lint (`npm run check`): 86 suites, 1,787 tests, all pass;
+- redesign acceptance (`bench/redesign.mjs`): 35 of 35, with a new check that a request
+  written in French is found by the model and explained in the Channels list; the live test
+  against a real model (gpt-5.4-mini) passed in a separate run of the same build;
+- UI suite (`bench/e2e/ui100.mjs`, headless labwc): 142 of 142;
+- `bench/e2e/sidebarprobe.mjs` (new): with every id and class inside the web app's sidebar
+  renamed, both list windows hide it again and the conversation does not move. The fixture
+  user belongs to one team, so the team sidebar was not exercised.
+
+The full campaign with its 75-minute soak was **not** run again on this build, and the UI
+suite was not run again on the real desktop session. The figures below are those of `10965a8`.
+
 **Full campaign on the last build (`10965a8`, `campaign-final6.json`, 2026-12-05): 41 of 42 pass.**
 
 - K1 fails on idle CPU while minimised only (1.93% under the headless compositor, deferred).

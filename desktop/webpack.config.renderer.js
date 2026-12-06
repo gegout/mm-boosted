@@ -14,13 +14,9 @@ module.exports = merge(base, {
     entry: {
         index: './src/renderer/index.tsx',
         settings: './src/renderer/modals/settings/settings.tsx',
-        dropdown: './src/renderer/dropdown.tsx',
         downloadsDropdownMenu: './src/renderer/downloadsDropdownMenu.tsx',
         downloadsDropdown: './src/renderer/downloadsDropdown.tsx',
         urlView: './src/renderer/modals/urlView/urlView.tsx',
-        newServer: './src/renderer/modals/newServer/newServer.tsx',
-        editServer: './src/renderer/modals/editServer/editServer.tsx',
-        removeServer: './src/renderer/modals/removeServer/removeServer.tsx',
         loginModal: './src/renderer/modals/login/login.tsx',
         certificateModal: './src/renderer/modals/certificate/certificate.tsx',
         preAuthHeaderModal: './src/renderer/modals/preAuthHeader/preAuthHeader.tsx',
@@ -60,12 +56,6 @@ module.exports = merge(base, {
             filename: 'settings.html',
         }),
         new HtmlWebpackPlugin({
-            title: 'Mattermost Desktop Settings',
-            template: 'src/renderer/index.html',
-            chunks: ['dropdown'],
-            filename: 'dropdown.html',
-        }),
-        new HtmlWebpackPlugin({
             title: 'Mattermost Desktop Downloads',
             template: 'src/renderer/index.html',
             chunks: ['downloadsDropdown'],
@@ -82,24 +72,6 @@ module.exports = merge(base, {
             template: 'src/renderer/index.html',
             chunks: ['urlView'],
             filename: 'urlView.html',
-        }),
-        new HtmlWebpackPlugin({
-            title: 'Mattermost Desktop Settings',
-            template: 'src/renderer/index.html',
-            chunks: ['newServer'],
-            filename: 'newServer.html',
-        }),
-        new HtmlWebpackPlugin({
-            title: 'Mattermost Desktop Settings',
-            template: 'src/renderer/index.html',
-            chunks: ['editServer'],
-            filename: 'editServer.html',
-        }),
-        new HtmlWebpackPlugin({
-            title: 'Mattermost Desktop Settings',
-            template: 'src/renderer/index.html',
-            chunks: ['removeServer'],
-            filename: 'removeServer.html',
         }),
         new HtmlWebpackPlugin({
             title: 'Mattermost Desktop Settings',

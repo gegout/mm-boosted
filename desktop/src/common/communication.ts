@@ -3,9 +3,6 @@
 
 export const GET_APP_INFO = 'get-app-info';
 
-export const SWITCH_SERVER = 'switch-server';
-export const SWITCH_TAB = 'switch-tab';
-export const SET_ACTIVE_VIEW = 'set-active-view';
 export const HISTORY = 'history';
 
 export const QUIT = 'quit';
@@ -34,10 +31,6 @@ export const MAXIMIZE_CHANGE = 'maximized_change';
 
 export const DOUBLE_CLICK_ON_WINDOW = 'double_click';
 
-export const SHOW_NEW_SERVER_MODAL = 'show_new_server_modal';
-export const SHOW_EDIT_SERVER_MODAL = 'show-edit-server-modal';
-export const SHOW_REMOVE_SERVER_MODAL = 'show-remove-server-modal';
-
 export const RETRIEVE_MODAL_INFO = 'retrieve-modal-info';
 export const MODAL_CANCEL = 'modal-cancel';
 export const MODAL_RESULT = 'modal-result';
@@ -65,18 +58,9 @@ export const SHOW_SETTINGS_WINDOW = 'show-settings-window';
 export const LOADING_SCREEN_ANIMATION_FINISHED = 'loading-screen-animation-finished';
 export const TOGGLE_LOADING_SCREEN_VISIBILITY = 'toggle-loading-screen-visibility';
 
-export const SELECT_NEXT_TAB = 'select-next-tab';
-export const SELECT_PREVIOUS_TAB = 'select-previous-tab';
 export const FOCUS_THREE_DOT_MENU = 'focus-three-dot-menu';
 
 export const LOADSCREEN_END = 'loadscreen-end';
-
-export const OPEN_SERVERS_DROPDOWN = 'open-servers-dropdown';
-export const PREPARE_SERVERS_DROPDOWN = 'prepare-servers-dropdown';
-export const CLOSE_SERVERS_DROPDOWN = 'close-servers-dropdown';
-export const UPDATE_SERVERS_DROPDOWN = 'update-servers-dropdown';
-export const REQUEST_SERVERS_DROPDOWN_INFO = 'request-servers-dropdown-info';
-export const RECEIVE_DROPDOWN_MENU_SIZE = 'receive-dropdown-menu-size';
 
 export const UPDATE_AVAILABLE = 'update-available';
 export const CHECK_FOR_UPDATES = 'check-for-updates';
@@ -152,12 +136,6 @@ export const DOWNLOADS_DROPDOWN_MENU_CLEAR_FILE = 'downloads-dropdown-menu-clear
 export const DOWNLOADS_DROPDOWN_MENU_OPEN_FILE = 'downloads-dropdown-menu-open-file';
 export const DOWNLOADS_DROPDOWN_MENU_SHOW_FILE_IN_FOLDER = 'downloads-dropdown-menu-show-file-in-folder';
 
-export const UPDATE_SERVER_ORDER = 'update-server-order';
-export const UPDATE_TAB_ORDER = 'update-tab-order';
-export const GET_LAST_ACTIVE = 'get-last-active';
-export const GET_ORDERED_SERVERS = 'get-ordered-servers';
-export const GET_ORDERED_TABS_FOR_SERVER = 'get-ordered-tabs-for-server';
-
 export const UPDATE_APPSTATE = 'update-appstate';
 export const UPDATE_APPSTATE_TOTALS = 'update-appstate-totals';
 export const UPDATE_APPSTATE_FOR_VIEW_ID = 'update-appstate-for-view-id';
@@ -208,31 +186,20 @@ export const SERVER_ADDED = 'server-added';
 export const SERVER_REMOVED = 'server-removed';
 export const SERVER_URL_CHANGED = 'server-url-changed';
 export const SERVER_NAME_CHANGED = 'server-name-changed';
-export const SERVER_SWITCHED = 'server-switched';
 export const SERVER_LOGGED_IN_CHANGED = 'server-logged-in-changed';
-export const SERVER_ORDER_UPDATED = 'server-order-updated';
 export const SERVER_PRE_AUTH_SECRET_CHANGED = 'server-pre-auth-secret-changed';
 
 // View Manager Events
 export const VIEW_CREATED = 'view-created';
 export const VIEW_TITLE_UPDATED = 'view-title-updated';
-export const VIEW_TYPE_REMOVED = 'view-type-removed';
-export const VIEW_TYPE_ADDED = 'view-type-added';
-export const VIEW_PRIMARY_UPDATED = 'view-primary-updated';
 export const VIEW_REMOVED = 'view-removed';
 
-// Tab Manager Events
-export const ACTIVE_TAB_CHANGED = 'active-tab-changed';
-export const TAB_ORDER_UPDATED = 'tab-order-updated';
-export const TAB_ADDED = 'tab-added';
-export const TAB_REMOVED = 'tab-removed';
+// Main view
+export const MAIN_VIEW_CHANGED = 'main-view-changed';
+export const GET_MAIN_VIEW = 'get-main-view';
 
-// Front-end tab management
+// Front-end server information
 export const GET_CURRENT_SERVER = 'get-current-server';
-export const GET_ACTIVE_TAB_FOR_SERVER = 'get-active-tab-for-server';
-export const UPDATE_TAB_TITLE = 'update-tab-title';
-export const CREATE_NEW_TAB = 'create-new-tab';
-export const CLOSE_TAB = 'close-tab';
 
 // Popout Manager Events
 export const CREATE_NEW_WINDOW = 'create-new-window';

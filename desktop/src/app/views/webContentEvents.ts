@@ -162,7 +162,7 @@ export class WebContentsEventManager {
 
             // Check for mattermost protocol - handle internally
             if (isMattermostProtocol(parsedURL)) {
-                NavigationManager.openLinkInNewTab(parsedURL);
+                NavigationManager.openLink(parsedURL);
                 return {action: 'deny'};
             }
 
@@ -210,7 +210,7 @@ export class WebContentsEventManager {
             }
 
             if (isTeamUrl(serverURL, parsedURL, true)) {
-                NavigationManager.openLinkInNewTab(parsedURL);
+                NavigationManager.openLink(parsedURL);
                 return {action: 'deny'};
             }
             if (isAdminUrl(serverURL, parsedURL)) {
@@ -285,12 +285,6 @@ export class WebContentsEventManager {
                     });
                 }
 
-                return {action: 'deny'};
-            }
-
-            const otherServerURL = ServerManager.lookupServerByURL(parsedURL);
-            if (otherServerURL && isTeamUrl(otherServerURL.url, parsedURL, true)) {
-                NavigationManager.openLinkInNewTab(parsedURL);
                 return {action: 'deny'};
             }
 

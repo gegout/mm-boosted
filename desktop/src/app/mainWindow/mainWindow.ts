@@ -3,20 +3,17 @@
 
 import fs from 'fs';
 
-import type {BrowserWindowConstructorOptions, Event, Input, BrowserWindow, IpcMainEvent} from 'electron';
+import type {BrowserWindowConstructorOptions, Event, BrowserWindow, IpcMainEvent} from 'electron';
 import {app, ipcMain, screen} from 'electron';
 import {EventEmitter} from 'events';
 
 import BaseWindow from 'app/windows/baseWindow';
 import AppState from 'common/appState';
 import {
-    SELECT_NEXT_TAB,
-    SELECT_PREVIOUS_TAB,
     SERVER_ADDED,
     SERVER_REMOVED,
     SERVER_URL_CHANGED,
     SERVER_NAME_CHANGED,
-    SERVER_SWITCHED,
     UPDATE_APPSTATE_FOR_VIEW_ID,
     UPDATE_MENTIONS,
     UPDATE_MENTIONS_FOR_SERVER,
@@ -68,7 +65,6 @@ export class MainWindow extends EventEmitter {
         ServerManager.on(SERVER_REMOVED, this.handleServerRemoved);
         ServerManager.on(SERVER_URL_CHANGED, this.handleServerUrlChanged);
         ServerManager.on(SERVER_NAME_CHANGED, this.handleServerNameChanged);
-        ServerManager.on(SERVER_SWITCHED, this.handleServerSwitched);
         ServerManager.on(SERVER_LOGGED_IN_CHANGED, this.handleServerLoggedInChanged);
 
         ViewManager.on(VIEW_CREATED, this.sendViewLimitUpdated);
@@ -112,7 +108,6 @@ export class MainWindow extends EventEmitter {
         this.win.browserWindow.on('focus', this.onFocus);
         this.win.browserWindow.on('blur', this.onBlur);
         this.win.browserWindow.contentView.on('bounds-changed', this.handleBoundsChanged);
-        this.win.browserWindow.webContents.on('before-input-event', this.onBeforeInputEvent);
         this.win.browserWindow.webContents.on('devtools-focused', this.emitShortcutMenuUpdate);
         this.win.browserWindow.webContents.on('devtools-closed', this.emitShortcutMenuUpdate);
 
@@ -242,21 +237,6 @@ export class MainWindow extends EventEmitter {
 
     private emitShortcutMenuUpdate = () => ipcMain.emit(UPDATE_SHORTCUT_MENU);
 
-    private onBeforeInputEvent = (event: Event, input: Input) => {
-        // Register keyboard shortcuts
-        // Add Alt+Cmd+(Right|Left) as alternative to switch between servers
-        if (this.win && process.platform === 'darwin') {
-            if (input.alt && input.meta) {
-                if (input.key === 'ArrowRight') {
-                    this.win.browserWindow.webContents.send(SELECT_NEXT_TAB);
-                }
-                if (input.key === 'ArrowLeft') {
-                    this.win.browserWindow.webContents.send(SELECT_PREVIOUS_TAB);
-                }
-            }
-        }
-    };
-
     private onFocus = () => {
         // Only add shortcuts when window is in focus
         if (process.platform === 'linux') {
@@ -363,8 +343,8 @@ export class MainWindow extends EventEmitter {
     /**
      * Server Manager atomic event handlers
      */
-    private handleServerAdded = (serverId: string, setAsCurrentServer: boolean) => {
-        this.sendToRenderer(SERVER_ADDED, serverId, setAsCurrentServer);
+    private handleServerAdded = (serverId: string) => {
+        this.sendToRenderer(SERVER_ADDED, serverId);
     };
 
     private handleServerRemoved = (server: MattermostServer) => {
@@ -377,10 +357,6 @@ export class MainWindow extends EventEmitter {
 
     private handleServerNameChanged = (serverId: string) => {
         this.sendToRenderer(SERVER_NAME_CHANGED, serverId);
-    };
-
-    private handleServerSwitched = (serverId: string) => {
-        this.sendToRenderer(SERVER_SWITCHED, serverId);
     };
 
     private handleServerLoggedInChanged = (serverId: string, loggedIn: boolean) => {

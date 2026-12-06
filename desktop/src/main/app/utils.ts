@@ -28,9 +28,9 @@ export function openDeepLink(deeplinkingUrl: string) {
     try {
         if (MainWindow.get()) {
             MainWindow.show();
-            NavigationManager.openLinkInPrimaryTab(deeplinkingUrl);
+            NavigationManager.openLink(deeplinkingUrl);
         } else {
-            MainWindow.on(MAIN_WINDOW_CREATED, () => NavigationManager.openLinkInPrimaryTab(deeplinkingUrl));
+            MainWindow.on(MAIN_WINDOW_CREATED, () => NavigationManager.openLink(deeplinkingUrl));
         }
     } catch (err) {
         log.error(`There was an error opening the deeplinking url: ${err}`);

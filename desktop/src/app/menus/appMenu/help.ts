@@ -28,8 +28,7 @@ export default function createHelpMenu(): MenuItemConstructorOptions {
         submenu.push({type: 'separator'});
     }
 
-    const serverId = ServerManager.getCurrentServerId();
-    const currentServer = serverId ? ServerManager.getServer(serverId) : undefined;
+    const currentServer = ServerManager.getCurrentServer();
     const currentRemoteInfo = currentServer ? ServerManager.getRemoteInfo(currentServer.id) : undefined;
     const helpLink = currentRemoteInfo?.helpLink ?? Config.helpLink;
     if (isHttpLink(helpLink)) {
@@ -111,7 +110,8 @@ export default function createHelpMenu(): MenuItemConstructorOptions {
         },
     });
 
-    ServerManager.getOrderedServers().forEach((server) => {
+    const server = ServerManager.getCurrentServer();
+    if (server) {
         submenu.push({
             label: server.name,
             enabled: false,
@@ -132,7 +132,7 @@ export default function createHelpMenu(): MenuItemConstructorOptions {
                 }
             },
         });
-    });
+    }
 
     return {id: 'help', label: localizeMessage('main.menus.app.help', 'Hel&p'), submenu};
 }

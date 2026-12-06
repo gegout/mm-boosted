@@ -2,7 +2,7 @@
 // See LICENSE.txt for license information.
 
 import WebContentsManager from 'app/views/webContentsManager';
-import TabManager from 'app/tabs/tabManager';
+import MainView from 'app/mainWindow/mainView';
 import {localizeMessage} from 'main/i18nManager';
 
 import createHistoryMenu from './history';
@@ -15,8 +15,8 @@ jest.mock('app/views/webContentsManager', () => ({
     getFocusedView: jest.fn(),
 }));
 
-jest.mock('app/tabs/tabManager', () => ({
-    getCurrentActiveTabView: jest.fn(),
+jest.mock('app/mainWindow/mainView', () => ({
+    getWebContentsView: jest.fn(),
 }));
 
 describe('app/menus/appMenu/history', () => {
@@ -26,7 +26,7 @@ describe('app/menus/appMenu/history', () => {
 
     beforeEach(() => {
         WebContentsManager.getFocusedView.mockReturnValue(mockView);
-        TabManager.getCurrentActiveTabView.mockReturnValue(undefined);
+        MainView.getWebContentsView.mockReturnValue(undefined);
         localizeMessage.mockImplementation((id) => {
             const translations = {
                 'main.menus.app.history': '&History',
@@ -125,7 +125,7 @@ describe('app/menus/appMenu/history', () => {
 
         it('should handle back click when no focused view is available', () => {
             WebContentsManager.getFocusedView.mockReturnValue(null);
-            TabManager.getCurrentActiveTabView.mockReturnValue(mockView);
+            MainView.getWebContentsView.mockReturnValue(mockView);
             const menu = createHistoryMenu();
             const backItem = menu.submenu.find((item) => item.label === 'Back');
 
@@ -135,7 +135,7 @@ describe('app/menus/appMenu/history', () => {
 
         it('should handle forward click when no focused view is available', () => {
             WebContentsManager.getFocusedView.mockReturnValue(null);
-            TabManager.getCurrentActiveTabView.mockReturnValue(mockView);
+            MainView.getWebContentsView.mockReturnValue(mockView);
             const menu = createHistoryMenu();
             const forwardItem = menu.submenu.find((item) => item.label === 'Forward');
 
@@ -145,7 +145,7 @@ describe('app/menus/appMenu/history', () => {
 
         it('should handle back click when no view is available', () => {
             WebContentsManager.getFocusedView.mockReturnValue(null);
-            TabManager.getCurrentActiveTabView.mockReturnValue(null);
+            MainView.getWebContentsView.mockReturnValue(null);
             const menu = createHistoryMenu();
             const backItem = menu.submenu.find((item) => item.label === 'Back');
 
@@ -154,7 +154,7 @@ describe('app/menus/appMenu/history', () => {
 
         it('should handle forward click when no view is available', () => {
             WebContentsManager.getFocusedView.mockReturnValue(null);
-            TabManager.getCurrentActiveTabView.mockReturnValue(null);
+            MainView.getWebContentsView.mockReturnValue(null);
             const menu = createHistoryMenu();
             const forwardItem = menu.submenu.find((item) => item.label === 'Forward');
 

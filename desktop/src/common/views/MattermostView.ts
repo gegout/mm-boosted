@@ -11,8 +11,11 @@ import {isInternalURL, parseURL} from 'common/utils/url';
 
 import type {UniqueView} from 'types/config';
 
+// MAIN is the one view of the main window: the login page while signed out, the background
+// view (notifications, unread counts, the web app's dialogs) while signed in.
+// WINDOW is a view with a window of its own.
 export enum ViewType {
-    TAB = 'tab',
+    MAIN = 'main',
     WINDOW = 'window',
 }
 

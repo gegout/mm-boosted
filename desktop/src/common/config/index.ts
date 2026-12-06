@@ -110,13 +110,14 @@ export class Config extends EventEmitter {
         this.saveLocalConfigData();
     };
 
-    setServers = (servers: ConfigServer[], lastActiveServer?: number) => {
+    setServers = (servers: ConfigServer[]) => {
         log.debug('setServers');
 
+        // mm-boosted keeps one server. The index of the server last in use, written by
+        // versions that had several, has no meaning once that list is rewritten.
         this.localConfigData = Object.assign({}, this.localConfigData, {
             servers,
-            lastActiveServer: lastActiveServer ?? this.localConfigData?.lastActiveServer,
-            viewLimit: this.localConfigData?.viewLimit ? Math.max(this.localConfigData.viewLimit, servers.length) : undefined,
+            lastActiveServer: 0,
         });
         this.regenerateCombinedConfigData();
         this.saveLocalConfigData();
@@ -211,7 +212,9 @@ export class Config extends EventEmitter {
     get minimizeToTray() {
         return this.combinedData?.minimizeToTray;
     }
-    get lastActiveServer() {
+
+    /** Which server of the list a version with several servers showed last. Read once, at start-up. */
+    get lastActiveServerOfOlderVersions() {
         return this.combinedData?.lastActiveServer;
     }
     get alwaysClose() {

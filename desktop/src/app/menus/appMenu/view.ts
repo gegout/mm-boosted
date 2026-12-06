@@ -4,8 +4,8 @@
 import {type MenuItemConstructorOptions} from 'electron';
 
 import CallsWidgetWindow from 'app/callsWidgetWindow';
+import MainView from 'app/mainWindow/mainView';
 import MainWindow from 'app/mainWindow/mainWindow';
-import TabManager from 'app/tabs/tabManager';
 import WebContentsManager from 'app/views/webContentsManager';
 import Config from 'common/config';
 import ServerManager from 'common/servers/serverManager';
@@ -14,7 +14,7 @@ import DeveloperMode from 'main/developerMode';
 import downloadsManager from 'main/downloadsManager';
 import {localizeMessage} from 'main/i18nManager';
 
-import {getFocusedOrActiveTabView} from './menuTargetView';
+import {getFocusedOrMainView} from './menuTargetView';
 
 export default function createViewMenu() {
     const devToolsSubMenu: MenuItemConstructorOptions[] = [
@@ -31,9 +31,9 @@ export default function createViewMenu() {
             },
         },
         {
-            label: localizeMessage('main.menus.app.view.devToolsCurrentTab', 'Developer Tools for Current Tab'),
+            label: localizeMessage('main.menus.app.view.devToolsServerView', 'Developer Tools for Server View'),
             click() {
-                TabManager.getCurrentActiveTabView()?.openDevTools();
+                MainView.getWebContentsView()?.openDevTools();
             },
             accelerator: 'f12',
         },
@@ -113,7 +113,7 @@ export default function createViewMenu() {
         label: localizeMessage('main.menus.app.view.reload', 'Reload'),
         accelerator: 'CmdOrCtrl+R',
         click() {
-            const view = getFocusedOrActiveTabView();
+            const view = getFocusedOrMainView();
             if (view) {
                 view.reload(view.currentURL);
             }
@@ -122,7 +122,7 @@ export default function createViewMenu() {
         label: localizeMessage('main.menus.app.view.clearCacheAndReload', 'Clear Cache and Reload'),
         accelerator: 'Shift+CmdOrCtrl+R',
         click() {
-            const view = getFocusedOrActiveTabView();
+            const view = getFocusedOrMainView();
             if (view) {
                 WebContentsManager.clearCacheAndReloadView(view.id);
             }
@@ -170,17 +170,13 @@ export default function createViewMenu() {
         },
     }, {type: 'separator'});
 
-    const currentServerId = ServerManager.getCurrentServerId();
-    if (currentServerId) {
+    const currentServer = ServerManager.getCurrentServer();
+    if (currentServer) {
         viewSubMenu.push({
             id: 'clear-data-for-server',
             label: localizeMessage('main.menus.app.view.clearDataForServer', 'Clear Data for Current Server'),
             async click() {
-                const server = ServerManager.getServer(currentServerId);
-                if (!server) {
-                    return;
-                }
-                clearDataForServer(server);
+                clearDataForServer(currentServer);
             },
         });
     }

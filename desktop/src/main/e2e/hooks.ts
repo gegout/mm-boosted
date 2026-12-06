@@ -20,7 +20,7 @@ export type E2eGlobalRefs = {
     MainWindow: typeof import('app/mainWindow/mainWindow').default;
     NotificationManager: typeof import('main/notifications').default;
     ServerManager: typeof import('common/servers/serverManager').default;
-    TabManager: typeof import('app/tabs/tabManager').default;
+    MainView: typeof import('app/mainWindow/mainView').default;
     ViewManager: typeof import('common/views/viewManager').default;
     WebContentsManager: typeof import('app/views/webContentsManager').default;
     Config: typeof import('common/config').default;

@@ -3,10 +3,10 @@
 
 'use strict';
 
+import MainView from 'app/mainWindow/mainView';
 import MainWindow from 'app/mainWindow/mainWindow';
-import TabManager from 'app/tabs/tabManager';
 import AppState from 'common/appState';
-import {MODAL_CLOSE, MODAL_OPEN} from 'common/communication';
+import {MODAL_CLOSE, MODAL_OPEN, SERVER_REMOVED} from 'common/communication';
 import ServerManager from 'common/servers/serverManager';
 import NotificationManager from 'main/notifications';
 
@@ -24,9 +24,8 @@ jest.mock('app/views/webContentEvents', () => ({
     addWebContentsEventListeners: jest.fn(),
 }));
 
-jest.mock('app/tabs/tabManager', () => ({
-    on: jest.fn(),
-    focusCurrentTab: jest.fn(),
+jest.mock('app/mainWindow/mainView', () => ({
+    focus: jest.fn(),
 }));
 
 jest.mock('app/views/webContentsManager', () => ({
@@ -46,7 +45,6 @@ jest.mock('app/mainWindow/mainWindow', () => ({
 }));
 jest.mock('common/servers/serverManager', () => ({
     on: jest.fn(),
-    getCurrentServerId: jest.fn(),
 }));
 jest.mock('common/appState', () => ({
     updatePendingModal: jest.fn(),
@@ -92,27 +90,32 @@ describe('main/views/modalManager', () => {
             expect(modalManager.showModal).toBeCalled();
         });
 
-        it('should not show a modal scoped to a server that is not current', () => {
-            ServerManager.getCurrentServerId.mockReturnValue('server-1');
-            modalManager.addModal('new_key', 'some_html', 'preload', {}, {}, false, 'server-2');
-            expect(modalManager.modalQueue.length).toBe(1);
-            expect(modalManager.showModal).not.toBeCalled();
-        });
-
-        it('should show a modal scoped to the current server', () => {
-            ServerManager.getCurrentServerId.mockReturnValue('server-1');
+        it('should show a server modal without notifying when the main window is focused', () => {
             MainWindow.get.mockReturnValue({isFocused: () => true});
             modalManager.addModal('new_key', 'some_html', 'preload', {}, {}, false, 'server-1');
+            expect(modalManager.modalQueue.length).toBe(1);
             expect(modalManager.showModal).toBeCalled();
             expect(NotificationManager.displayServerModal).not.toBeCalled();
         });
 
-        it('should notify for the current server when the app is in the background', () => {
-            ServerManager.getCurrentServerId.mockReturnValue('server-1');
+        it('should notify for a server modal when the main window is not focused', () => {
             MainWindow.get.mockReturnValue({isFocused: () => false});
             modalManager.addModal('new_key', 'some_html', 'preload', {}, {}, false, 'server-1');
             expect(modalManager.showModal).toBeCalled();
             expect(NotificationManager.displayServerModal).toBeCalledWith('server-1');
+        });
+
+        it('should notify for a server modal when there is no main window', () => {
+            MainWindow.get.mockReturnValue(undefined);
+            modalManager.addModal('new_key', 'some_html', 'preload', {}, {}, false, 'server-1');
+            expect(NotificationManager.displayServerModal).toBeCalledWith('server-1');
+        });
+
+        it('should queue a server modal behind the visible modal without showing it', () => {
+            modalManager.modalQueue.push({key: 'existing_key'});
+            modalManager.addModal('new_key', 'some_html', 'preload', {}, {}, false, 'server-1');
+            expect(modalManager.modalQueue.map((modal) => modal.key)).toEqual(['existing_key', 'new_key']);
+            expect(modalManager.showModal).not.toBeCalled();
         });
 
         it('should mark the server as having a pending modal', () => {
@@ -120,8 +123,8 @@ describe('main/views/modalManager', () => {
             expect(AppState.updatePendingModal).toBeCalledWith('server-2', true);
         });
 
-        it('should notify once when a server that is not current gets its first modal', () => {
-            ServerManager.getCurrentServerId.mockReturnValue('server-1');
+        it('should notify once when a server gets its first modal while the main window is not focused', () => {
+            MainWindow.get.mockReturnValue({isFocused: () => false});
             modalManager.addModal('first_key', 'some_html', 'preload', {}, {}, false, 'server-2');
             modalManager.addModal('second_key', 'some_html', 'preload', {}, {}, false, 'server-2');
             expect(NotificationManager.displayServerModal).toHaveBeenCalledTimes(1);
@@ -129,6 +132,7 @@ describe('main/views/modalManager', () => {
         });
 
         it('should not notify for global modals', () => {
+            MainWindow.get.mockReturnValue({isFocused: () => false});
             modalManager.addModal('new_key', 'some_html', 'preload', {}, {});
             expect(NotificationManager.displayServerModal).not.toBeCalled();
             expect(AppState.updatePendingModal).not.toBeCalled();
@@ -176,12 +180,11 @@ describe('main/views/modalManager', () => {
             expect(modalManager.showModal).toBeCalled();
         });
 
-        it('should not show a priority modal scoped to a server that is not current', () => {
-            ServerManager.getCurrentServerId.mockReturnValue('server-1');
+        it('should show a server-scoped priority modal ahead of the queue', () => {
             modalManager.modalQueue.push({key: 'existing_key'});
             modalManager.addPriorityModal('priority_key', 'some_html', 'preload', {}, {}, false, 'server-2');
             expect(modalManager.modalQueue[0].key).toBe('priority_key');
-            expect(modalManager.showModal).not.toBeCalled();
+            expect(modalManager.showModal).toBeCalled();
         });
 
         it('should work when queue is empty', () => {
@@ -222,14 +225,15 @@ describe('main/views/modalManager', () => {
             expect(modalView.show).toBeCalledWith(undefined, true);
         });
 
-        it('should show the first modal for the current server and suspend the others', () => {
-            ServerManager.getCurrentServerId.mockReturnValue('server-2');
-            const otherServerModal = {key: 'other', serverId: 'server-1', view: {webContents: {id: 3}}, show: jest.fn(), suspend: jest.fn()};
-            const currentServerModal = {key: 'current', serverId: 'server-2', view: {webContents: {id: 4}}, show: jest.fn(), suspend: jest.fn()};
-            modalManager.modalQueue = [otherServerModal, currentServerModal];
+        it('should show the first modal in the queue whatever its server and suspend the others', () => {
+            const firstModal = {key: 'first', serverId: 'server-1', view: {webContents: {id: 3}}, show: jest.fn(), suspend: jest.fn()};
+            const secondModal = {key: 'second', view: {webContents: {id: 4}}, show: jest.fn(), suspend: jest.fn()};
+            modalManager.modalQueue = [firstModal, secondModal];
             modalManager.showModal();
-            expect(otherServerModal.suspend).toBeCalled();
-            expect(currentServerModal.show).toBeCalled();
+            expect(firstModal.show).toBeCalled();
+            expect(firstModal.suspend).not.toBeCalled();
+            expect(secondModal.suspend).toBeCalled();
+            expect(secondModal.show).not.toBeCalled();
             expect(MainWindow.sendToRenderer).toBeCalledWith(MODAL_OPEN, true);
         });
 
@@ -239,9 +243,8 @@ describe('main/views/modalManager', () => {
         });
 
         it('should emit whether the shown modal is server-scoped', () => {
-            ServerManager.getCurrentServerId.mockReturnValue('server-2');
-            const currentServerModal = {key: 'current', serverId: 'server-2', view: {webContents: {id: 4}}, show: jest.fn(), suspend: jest.fn()};
-            modalManager.modalQueue = [currentServerModal];
+            const serverModal = {key: 'server', serverId: 'server-2', view: {webContents: {id: 4}}, show: jest.fn(), suspend: jest.fn()};
+            modalManager.modalQueue = [serverModal];
             const listener = jest.fn();
             modalManager.on(MODAL_OPEN, listener);
             modalManager.showModal();
@@ -249,15 +252,21 @@ describe('main/views/modalManager', () => {
             expect(listener).toBeCalledWith(true);
         });
 
-        it('should close the modal state when no modal belongs to the current server', () => {
-            ServerManager.getCurrentServerId.mockReturnValue('server-2');
-            const otherServerModal = {key: 'other', serverId: 'server-1', view: {webContents: {id: 3}}, show: jest.fn(), suspend: jest.fn()};
-            modalManager.modalQueue = [otherServerModal];
+        it('should close the modal state when the queue is empty', () => {
+            modalManager.modalQueue = [];
             modalManager.showModal();
-            expect(otherServerModal.suspend).toBeCalled();
-            expect(otherServerModal.show).not.toBeCalled();
             expect(MainWindow.sendToRenderer).toBeCalledWith(MODAL_CLOSE);
+            expect(MainWindow.sendToRenderer).not.toBeCalledWith(MODAL_OPEN, expect.anything());
             expect(modalManager.isModalDisplayed()).toBe(false);
+        });
+    });
+
+    describe('constructor', () => {
+        it('should listen for server removal only', () => {
+            ServerManager.on.mockClear();
+            const modalManager = new ModalManager();
+            expect(ServerManager.on).toHaveBeenCalledTimes(1);
+            expect(ServerManager.on).toBeCalledWith(SERVER_REMOVED, modalManager.handleServerRemoved);
         });
     });
 
@@ -266,10 +275,9 @@ describe('main/views/modalManager', () => {
 
         it('should reject and remove modals scoped to the removed server', () => {
             const removedServerModal = {key: 'removed', serverId: 'server-1', reject: jest.fn(), isActive: jest.fn(() => false)};
-            const otherModal = {key: 'other', serverId: 'server-2', reject: jest.fn(), isActive: jest.fn(() => true), suspend: jest.fn()};
+            const otherModal = {key: 'other', serverId: 'server-2', view: {webContents: {id: 2}}, reject: jest.fn(), isActive: jest.fn(() => true), show: jest.fn(), suspend: jest.fn()};
             modalManager.modalQueue = [removedServerModal, otherModal];
             modalManager.modalPromises = new Map([['removed', Promise.resolve()], ['other', Promise.resolve()]]);
-            ServerManager.getCurrentServerId.mockReturnValue('server-3');
 
             modalManager.handleServerRemoved({id: 'server-1'});
 
@@ -278,6 +286,7 @@ describe('main/views/modalManager', () => {
             expect(modalManager.modalQueue).toEqual([otherModal]);
             expect(modalManager.modalPromises.has('removed')).toBe(false);
             expect(modalManager.modalPromises.has('other')).toBe(true);
+            expect(otherModal.show).toBeCalled();
         });
     });
 
@@ -327,7 +336,12 @@ describe('main/views/modalManager', () => {
             modalManager.modalQueue.pop();
             modalManager.modalPromises.delete('test2');
             modalManager.handleModalFinished('resolve', {sender: {id: 1}}, 'something');
-            expect(TabManager.focusCurrentTab).toBeCalled();
+            expect(MainView.focus).toBeCalled();
+        });
+
+        it('should not focus the main view while another modal is still queued', () => {
+            modalManager.handleModalFinished('resolve', {sender: {id: 1}}, 'something');
+            expect(MainView.focus).not.toBeCalled();
         });
 
         it('should clear the pending modal state when the last modal for a server finishes', () => {
