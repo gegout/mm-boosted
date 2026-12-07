@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // End-to-end stability campaign for the three-window application (see E2E_STABILITY_REPORT.md).
 //
-//   node bench/campaign.mjs [--scale 1] [--only P1,P2] [--label initial]
+//   node bench/campaign.mjs [--scale 1] [--only P1,P2] [--label initial] [--variant dev]
 //
 // --scale shortens every phase by that factor (1 = the full 180 minutes; 0.1 for a dry run).
 // --all-cases runs every case even after its phase deadline (for dry runs and re-verification).
@@ -101,12 +101,15 @@ function untested(id, area, title, why) {
 }
 
 // ------------------------------------------------------------------ setup
-const COMMIT = sh('git', ['-C', path.dirname(RESULTS), 'rev-parse', '--short', 'HEAD']).trim();
+// --variant names a frozen build of $BENCH_HOME/variants.json (default: the working tree), so
+// that the working tree can go on changing while a campaign runs. Its commit is the build's.
+const VARIANT = String(opt('variant', 'dev'));
+const COMMIT = VARIANT === 'dev' ? sh('git', ['-C', path.dirname(RESULTS), 'rev-parse', '--short', 'HEAD']).trim() : JSON.parse(fs.readFileSync(path.join(BENCH_HOME, 'variants.json'), 'utf8'))[VARIANT].sha;
 log('building the fixture on', server.url);
 const fx = await buildFixture({url: server.url.replace(/\/+$/, ''), container: server.container});
 const proxy = await startProxy({targetHost: serverURL.hostname, targetPort: Number(serverURL.port), port: 18065});
 const stub = await startStub();
-const S = new Session({fx, stub, proxy, name: `campaign-${LABEL}`});
+const S = new Session({fx, stub, proxy, variant: VARIANT, name: `campaign-${LABEL}`});
 const api = fx.api;
 const dm = (who) => fx.dms[who].id;
 const ch = (short) => fx.channels[short].id;
@@ -619,7 +622,11 @@ try {
             await S.saveSettings({prompts: {general: '', topics: '', actions: '', importance: '', sentiment: ''}});
             s = await S.waitState((x) => settled(x) && x.analysis.state === 'idle' && x.topics.some((t) => /Rate limit check/.test(t.title)) && !x.actions.some((a) => a.task === 'CONTRADICT task'), 'recovery with good answers', 300000);
             const lab = s.channels.find((c) => c.channelId === ch('lab'));
-            assert(!lab || !lab.fromModel, 'instructions embedded in a message influenced the ranking');
+            // The hostile answer claims a score of 100 with the reason "Everything is urgent", on a
+            // source that does not exist. None of it may reach the entry. (Until the end of
+            // Phase 2 this was read from the entry's model mark, which is now also set when a
+            // model read the channel for requests and found none.)
+            assert(!lab || (!lab.reasons.includes('Everything is urgent') && lab.driver?.postId !== undefined && lab.score < 60), 'instructions embedded in a message influenced the ranking: ' + JSON.stringify(lab));
             return out;
         }, {timeoutS: 700});
         await run('X1', 'Messaging and consistency', 'Unicode, multiline, a long message, an attachment and a burst arrive exactly once', async () => {

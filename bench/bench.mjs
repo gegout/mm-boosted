@@ -121,17 +121,19 @@ async function run(scenario, o = {}) {
         }
         return null;
     }
-    case 'dropdown':
-        return S.dropdown({phase, variantNames, fixture: fx, sessions: Number(o.sessions || opt('sessions', quick ? 1 : 2))});
     case 'soak':
         return S.soak({phase, variantNames, fixture: fx, run: Number(o.run || opt('run', 0)), forkVariants, ...(quick ? {segments: 2, segmentS: 120, quietS: 30} : {})});
-    case 'functional': {
-        const F = await import('./functional.mjs');
-        return F.functional({phase, variantNames, forkVariants, fixture: fx});
-    }
+    // Rewritten for the three-window application: one build at a time, signed in through the
+    // login page, against the mock server with the model stub (bench/e2e/scenarios.mjs).
+    case 'functional':
+    case 'dropdown':
     case 'two': {
-        const F = await import('./functional.mjs');
-        return F.twoServers({phase, variantNames, forkVariants, reps: Number(o.reps || opt('reps', quick ? 1 : 5)), fixture: o.fixture || opt('fixture', 'two')});
+        const E = await import('./e2e/scenarios.mjs');
+        const result = await E[scenario]({label: String(opt('label', 'dev')), variant: String(opt('variant', 'dev'))});
+        if (result.failed) {
+            process.exitCode = 1;
+        }
+        return result;
     }
     case 'smoke': {
         const F = await import('./functional.mjs');
@@ -143,6 +145,9 @@ async function run(scenario, o = {}) {
 }
 
 // Ordered suites. Each step is resumable; rerunning a suite continues where it stopped.
+// They compare builds of the application as it was before the three-window redesign. The
+// scenarios functional, dropdown and two no longer take part: they were rewritten for the
+// current application and run one build at a time (`run functional --variant <name>`).
 const SUITES = {
     // Upstream vs the frozen starting fork. `fork0b` is the same build as `fork0` under a second
     // name: the baseline measured against itself, under the same conditions, to size the noise.
@@ -152,9 +157,6 @@ const SUITES = {
         const ab = {phase: 'baseline', variants: ['upstream', 'fork0'], fork: ['fork0']};
         await run('startup', aa);
         await run('interact', aa);
-        await run('two', ab);
-        await run('dropdown', ab);
-        await run('functional', ab);
         await run('idle', aa);
         await run('idle-bg', aa);
         await run('soak', aa);
@@ -166,14 +168,11 @@ const SUITES = {
         const phase = opt('phase', 'final');
         const all4 = {phase, variants: list('variants', 'upstream,fork0,fork0b,final'), fork: list('fork', 'fork0,fork0b,final')};
         const three = {phase, variants: all4.variants.filter((v) => v !== 'fork0b'), fork: all4.fork.filter((v) => v !== 'fork0b')};
-        await run('functional', three);
         await run('idle', all4);
         await run('soak', all4);
         await run('idle-bg', all4);
         await run('startup', {...all4, reps: 30});
         await run('interact2', {...all4, sessions: 10});
-        await run('two', three);
-        await run('dropdown', three);
         await run('idle-solo', three);
         await run('smoke', {...three, desktopVariants: ['final']});
     },
