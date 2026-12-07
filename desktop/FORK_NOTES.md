@@ -30,7 +30,9 @@ service.
   window it belongs to and a route (`/team/pl/<post id>`), and the Mattermost view navigates
   there. The lists are computed from service state only, so a destination outside N or M
   does not change them.
-- Only the background view raises notifications and feeds the unread badge.
+- One view speaks for the server (raises notifications, feeds the unread badge, reports the
+  end of the session): the background view while no list window is open, a list view
+  otherwise (see "One Mattermost page per list window").
 
 **The service** (`src/main/boosted/service.ts`) runs in the main process while the user is
 signed in. It reads the user's channels, memberships and the posts of the analysis window
@@ -83,8 +85,8 @@ same order.
 
 Settings live in `boosted.json` in the data folder. Known limits:
 
-- Three Mattermost views run when all windows are open (background, direct messages,
-  channels). Reducing that is optimisation work for a later phase.
+- Each Mattermost page still grows by a few MiB per period of activity (the web app's own
+  store of received messages); nothing in the application bounds that.
 - Request and deadline detection without a model is English-only pattern matching. With a
   model assigned to "Requests and deadlines" it holds in any language (see below).
 - The web app's settings and profile dialogs shown in Main → Settings are still opened through
@@ -179,6 +181,63 @@ administrator policy are still the upstream ones, and the in-process
 `mattermost-desktop://` scheme that serves the app's own pages is internal and never
 registered with the system.
 
+### One Mattermost page per list window (Phase 3)
+
+With both list windows open the application used to run three Mattermost pages for one
+account: the background view of the main window and one per list window, each with its own
+copy of the data and its own websocket. Now:
+
+- A list view that has loaded becomes the view that speaks for the server
+  (`ViewManager.getReportingView`), and five seconds later the background view is released
+  (`MainView.release`). Two list windows: two pages. One: one.
+- When the last list window closes, or on sign-out, its view is kept and becomes the
+  background view as it is (`PopoutManager.removeOrPromote`, `ViewManager.promoteToMain`):
+  no reload and no moment without a view to raise notifications.
+- Main → Settings → Profile and Mattermost settings need the web app's dialogs: the
+  background view is made again for them (`MainView.ensure`), which takes a second or two
+  the first time, and released again after they close.
+- `MM_BOOSTED_KEEP_BACKGROUND_VIEW=1` keeps the background view always.
+
+Measured (labwc, three windows idle): 702 MiB and 6 renderer processes before, 555 MiB and 3
+after, together with the next section.
+
+### The application's own pages share one renderer (Phase 3)
+
+The main page, the two list pages, the downloads dropdown and its menu, the loading screens
+and the link-address views are pages of the application. Each used to get a renderer process
+of its own. They are now opened by the page of the window they belong to
+(`src/app/views/internalView.ts`: the page calls `window.open`, the main process puts what
+was opened into a view or a window), so they live in that page's process; the list windows'
+pages are opened by the main window's page. A page that cannot be opened this way (its
+window's page is still loading or has crashed) gets its own process as before. Dialogs keep
+a process of their own: they carry credential prompts. `MM_BOOSTED_OWN_PROCESS_VIEWS=1`
+restores a process per page.
+
+### Quiet when minimised (Phase 3)
+
+On Wayland a compositor minimises a window without telling it. GNOME then tells the window
+it is suspended and the browser stops drawing. labwc (and other wlroots compositors) say
+nothing and stop acknowledging the window's frames; the next frame the window draws is never
+shown and the GPU process retries it at the refresh rate until the window is restored (0.5 to
+0.7% of a core). Two things deal with it:
+
+- the 15-second housekeeping repaint of a server view is only made by the active window
+  (`src/app/preload/externalAPI.ts`);
+- `src/app/windows/unshownGuard.ts` looks at a window that lost the focus (after 2 s, 5 s,
+  then every 15 s): when its page says it is visible and gets no animation frame twice in a
+  row, the window is mapped again and minimised by the application, which leaves it minimised
+  in the task bar and lets the browser know. `MM_BOOSTED_NO_UNSHOWN_GUARD=1` switches it off.
+
+### Memory given back when idle (Phase 3)
+
+- Once every view has been asleep for twenty seconds the main process collects its garbage
+  once (`src/app/boosted/idleFreezer.ts`). Much of what it handles for the views are small
+  objects that hold memory outside the JavaScript heap, which nothing collected while it sat
+  idle (about 20 MiB after half an hour of activity). `MM_BOOSTED_NO_IDLE_COLLECTION=1`
+  switches it off.
+- The debugging interface the freezer uses to follow a page's requests no longer keeps a copy
+  of what the page received and sent (`MM_BOOSTED_NETWORK_BUFFERS=1` for the default).
+
 ### Lazy dropdown renderers
 
 Upstream creates three extra Chromium renderer processes at startup, one each for
@@ -188,7 +247,7 @@ downloads renderers are created on demand.
 
 Now (`src/app/mainWindow/*DropdownView.ts`):
 
-- the renderer is created on first open,
+- the view is created on first open (since Phase 3 inside the main page's renderer),
 - it is destroyed 60 seconds after it was last closed (`DROPDOWN_IDLE_DESTROY_MS`).
 
 The renderer is also created as soon as the pointer or keyboard focus reaches the

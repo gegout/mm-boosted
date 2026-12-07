@@ -1,0 +1,117 @@
+{
+ "label": "p3-final3",
+ "at": "2026-12-07T17:10:40.097Z",
+ "commit": "84385f9+changes",
+ "scale": 1,
+ "elapsedS": 17,
+ "counts": {
+  "PASS": 4,
+  "FAIL": 0,
+  "BLOCKED": 0,
+  "UNTESTED": 0
+ },
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "perf": {
+  "startMs": [],
+  "openFirstMs": [
+   43,
+   45
+  ],
+  "openAgainMs": [
+   4,
+   4,
+   4,
+   5
+  ],
+  "switchMs": [],
+  "linkMs": [],
+  "sendMs": [],
+  "dashboardMs": [],
+  "idle": {},
+  "soak": {},
+  "startStats": {
+   "n": 0
+  },
+  "openFirst": {
+   "n": 2,
+   "median": 44,
+   "p95": 45,
+   "min": 43,
+   "max": 45
+  },
+  "openAgain": {
+   "n": 4,
+   "median": 4,
+   "p95": 5,
+   "min": 4,
+   "max": 5
+  },
+  "switch": {
+   "n": 0
+  },
+  "link": {
+   "n": 0
+  },
+  "send": {
+   "n": 0
+  },
+  "dashboard": {
+   "n": 0
+  }
+ },
+ "modelRequests": 0,
+ "results": [
+  {
+   "id": "L1",
+   "area": "Login and session",
+   "title": "A wrong password is refused and nothing private is shown",
+   "status": "PASS",
+   "detail": {},
+   "atS": 1,
+   "seconds": 4.5
+  },
+  {
+   "id": "L2",
+   "area": "Login and session",
+   "title": "Login as tester through the normal login page; identity and first sync",
+   "status": "PASS",
+   "detail": {
+    "loginToSyncMs": 706,
+    "dms": 10,
+    "channels": 10
+   },
+   "atS": 5,
+   "seconds": 0.7
+  },
+  {
+   "id": "W1",
+   "area": "Window lifecycle",
+   "title": "All six navigation paths; one native window per view",
+   "status": "PASS",
+   "detail": {
+    "paths": 6
+   },
+   "atS": 6,
+   "seconds": 5.4
+  },
+  {
+   "id": "W2",
+   "area": "Window lifecycle",
+   "title": "Opening the same view at the same moment from two windows creates one window",
+   "status": "PASS",
+   "detail": {},
+   "atS": 12,
+   "seconds": 5.3
+  }
+ ]
+}

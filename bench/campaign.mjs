@@ -1032,6 +1032,10 @@ try {
                 const up = proxy.bytesUp;
                 soak[name] = await S.measure(minutes * unit * 0.8);
                 soak[name].modelRequests = stub.requests.length - reqs;
+                if (soak[name].modelRequests) {
+                    // What was asked of a model while nothing was happening: kept, to tell why
+                    soak[name].modelRequestDetails = stub.requests.slice(reqs).map((r) => ({at: new Date(r.at).toISOString(), model: r.model, tasks: (r.payload?.reply_schema || '').match(/"(topics|actions|importance|sentiment|requests)"/g), conversations: (r.payload?.conversations || []).map((c) => [c.name, (c.messages || []).length, (c.messages || []).at(-1)?.at])}));
+                }
                 soak[name].kBToServer = Math.round((proxy.bytesUp - up) / 1024);
                 soak[name].windows = (await S.openWindows()).map((w) => `${w.kind}:${w.state}`).sort();
                 soak[name].pages = await S.pages().catch((e) => String(e.message));

@@ -4,6 +4,10 @@
 import {EventEmitter} from 'events';
 
 import {UnshownGuard} from 'app/windows/unshownGuard';
+import {Logger} from 'common/log';
+
+// The loggers of the tests share their functions: this one stands for the guard's own.
+const log = new Logger('UnshownGuard');
 
 function makeWindow() {
     const win = new EventEmitter();
@@ -51,9 +55,15 @@ describe('app/windows/unshownGuard', () => {
         }
     };
 
+    // A window that reports the minimise it was asked for, as it does when all goes well
+    const minimises = () => win.minimize.mockImplementation(() => {
+        win.state.minimized = true;
+    });
+
     beforeEach(() => {
         jest.useFakeTimers();
         delete process.env.MM_BOOSTED_NO_UNSHOWN_GUARD;
+        delete process.env.MM_BOOSTED_GUARD_TRACE;
         win = makeWindow();
         probes = () => win.webContents.executeJavaScript.mock.calls.length;
     });
@@ -63,6 +73,7 @@ describe('app/windows/unshownGuard', () => {
         jest.clearAllTimers();
         jest.useRealTimers();
         delete process.env.MM_BOOSTED_NO_UNSHOWN_GUARD;
+        delete process.env.MM_BOOSTED_GUARD_TRACE;
     });
 
     describe('switched off', () => {
@@ -78,14 +89,17 @@ describe('app/windows/unshownGuard', () => {
             expect(jest.getTimerCount()).toBe(0);
         });
 
-        it('registers blur, focus and closed otherwise', () => {
+        it('registers blur, focus (twice), restore, show and closed otherwise, and plans a first look', () => {
             const guard = new UnshownGuard(win);
             expect(guard).toBeDefined();
-            expect(win.on).toHaveBeenCalledTimes(3);
+            expect(win.on).toHaveBeenCalledTimes(6);
+            expect(win.on.mock.calls.filter(([event]) => event === 'focus')).toHaveLength(2);
             expect(win.on).toHaveBeenCalledWith('blur', expect.any(Function));
             expect(win.on).toHaveBeenCalledWith('focus', expect.any(Function));
+            expect(win.on).toHaveBeenCalledWith('restore', expect.any(Function));
+            expect(win.on).toHaveBeenCalledWith('show', expect.any(Function));
             expect(win.on).toHaveBeenCalledWith('closed', expect.any(Function));
-            expect(jest.getTimerCount()).toBe(0);
+            expect(jest.getTimerCount()).toBe(1);
         });
     });
 
@@ -94,10 +108,29 @@ describe('app/windows/unshownGuard', () => {
             new UnshownGuard(win); // eslint-disable-line no-new
         });
 
+        it('looks at a window every 15 s from its creation, without any blur', async () => {
+            await pass(14950);
+            expect(probes()).toBe(0);
+            await pass(50);
+            expect(probes()).toBe(1); // 15 s
+            expect(win.webContents.executeJavaScript).toHaveBeenCalledWith(expect.stringContaining('requestAnimationFrame'), true);
+
+            await pass(14950);
+            expect(probes()).toBe(1);
+            await pass(50);
+            expect(probes()).toBe(2); // 30 s
+
+            await pass(14950);
+            expect(probes()).toBe(2);
+            await pass(50);
+            expect(probes()).toBe(3); // 45 s
+        });
+
         it('looks at the window 2 s and 5 s after a blur, then every 15 s', async () => {
             await pass(10000);
-            expect(probes()).toBe(0); // nothing before a blur
+            expect(probes()).toBe(0);
 
+            // The look that was planned 15 s after the creation gives way to the quick ones
             win.emit('blur');
             await pass(1950);
             expect(probes()).toBe(0);
@@ -142,21 +175,54 @@ describe('app/windows/unshownGuard', () => {
             expect(probes()).toBe(4);
         });
 
-        it('stops at a focus', async () => {
+        it('goes on at a focus, without starting over', async () => {
             win.emit('blur');
             await pass(2000);
             expect(probes()).toBe(1);
 
+            await pass(1000);
             win.state.focused = true;
             win.emit('focus');
-            await pass(60000);
+            await pass(3950);
             expect(probes()).toBe(1);
+            await pass(50);
+            expect(probes()).toBe(2); // 5 s after the first look, whatever the focus
+
+            await pass(14950);
+            expect(probes()).toBe(2);
+            await pass(50);
+            expect(probes()).toBe(3);
         });
 
-        it('stops at a focus that comes before the first look', async () => {
+        it('goes on at a focus that comes before the first look', async () => {
             win.emit('blur');
             await pass(1000);
+            win.state.focused = true;
             win.emit('focus');
+            await pass(950);
+            expect(probes()).toBe(0);
+            await pass(50);
+            expect(probes()).toBe(1);
+            await pass(5000);
+            expect(probes()).toBe(2);
+        });
+
+        it.each(['focus', 'restore', 'show'])('does not start over at a %s of a window that was not settled', async (event) => {
+            await pass(10000);
+            win.emit(event);
+            await pass(4950);
+            expect(probes()).toBe(0);
+            await pass(50);
+            expect(probes()).toBe(1); // 15 s after the creation
+            await pass(15000);
+            expect(probes()).toBe(2);
+        });
+
+        it('stops at a close that comes before the first look', async () => {
+            await pass(10000);
+            win.state.destroyed = true;
+            win.emit('closed');
+            expect(jest.getTimerCount()).toBe(0);
             await pass(60000);
             expect(probes()).toBe(0);
         });
@@ -168,8 +234,116 @@ describe('app/windows/unshownGuard', () => {
 
             win.state.destroyed = true;
             win.emit('closed');
+            expect(jest.getTimerCount()).toBe(0);
             await pass(60000);
             expect(probes()).toBe(1);
+        });
+    });
+
+    describe('trace', () => {
+        beforeEach(() => {
+            new UnshownGuard(win); // eslint-disable-line no-new
+        });
+
+        it('tells each look quietly', async () => {
+            answers('frame', 'hidden');
+            win.emit('blur');
+            await pass(2000);
+            expect(log.silly).toHaveBeenCalledTimes(1);
+            expect(log.silly).toHaveBeenLastCalledWith('looked at a window', {title: 'A window', answer: 'frame'});
+
+            await pass(5000);
+            expect(log.silly).toHaveBeenCalledTimes(2);
+            expect(log.silly).toHaveBeenLastCalledWith('looked at a window', {title: 'A window', answer: 'hidden'});
+            expect(log.info).not.toHaveBeenCalled();
+        });
+
+        it('tells each look aloud with MM_BOOSTED_GUARD_TRACE', async () => {
+            process.env.MM_BOOSTED_GUARD_TRACE = '1';
+            answers('frame', 'none', 'frame');
+            win.emit('blur');
+            await pass(2000);
+            expect(log.info).toHaveBeenCalledTimes(1);
+            expect(log.info).toHaveBeenLastCalledWith('looked at a window', {title: 'A window', answer: 'frame'});
+
+            await pass(5000);
+            expect(log.info).toHaveBeenCalledTimes(2);
+            expect(log.info).toHaveBeenLastCalledWith('looked at a window', {title: 'A window', answer: 'none'});
+
+            // The confirmation is told as well
+            await pass(2000);
+            expect(log.info).toHaveBeenCalledTimes(3);
+            expect(log.info).toHaveBeenLastCalledWith('looked again', {title: 'A window', answer: 'frame'});
+            expect(log.silly).not.toHaveBeenCalled();
+        });
+
+        it('tells the confirmation with its answer', async () => {
+            answers('none', 'hidden');
+            win.emit('blur');
+            await pass(2000);
+            expect(log.silly).toHaveBeenCalledTimes(1);
+            expect(log.silly).toHaveBeenLastCalledWith('looked at a window', {title: 'A window', answer: 'none'});
+
+            await pass(1950);
+            expect(log.silly).toHaveBeenCalledTimes(1);
+            await pass(50);
+            expect(log.silly).toHaveBeenCalledTimes(2);
+            expect(log.silly).toHaveBeenLastCalledWith('looked again', {title: 'A window', answer: 'hidden'});
+            expect(log.info).not.toHaveBeenCalled();
+        });
+
+        it('tells a confirmation that never came as unknown', async () => {
+            win.webContents.executeJavaScript.mockResolvedValueOnce('none').mockReturnValueOnce(new Promise(() => {}));
+            win.emit('blur');
+            await pass(4000 + 3950);
+            expect(log.silly).toHaveBeenCalledTimes(1);
+            await pass(50);
+            expect(log.silly).toHaveBeenCalledTimes(2);
+            expect(log.silly).toHaveBeenLastCalledWith('looked again', {title: 'A window', answer: 'unknown'});
+        });
+
+        it.each([
+            ['minimised', 'minimized', true],
+            ['hidden', 'visible', false],
+            ['loading', 'loading', true],
+        ])('tells that a window that is %s meanwhile was not asked again', async (_, key, value) => {
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(2000);
+            expect(log.silly).toHaveBeenCalledTimes(1);
+
+            win.state[key] = value;
+            await pass(2000);
+            expect(probes()).toBe(1);
+            expect(log.silly).toHaveBeenCalledTimes(2);
+            expect(log.silly).toHaveBeenLastCalledWith('looked again', {title: 'A window', answer: 'not asked'});
+            expect(log.info).not.toHaveBeenCalled();
+        });
+
+        it('tells the confirmation that settles a window, then the settling aloud', async () => {
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(4000);
+            expect(log.silly).toHaveBeenCalledTimes(2);
+            expect(log.silly).toHaveBeenLastCalledWith('looked again', {title: 'A window', answer: 'none'});
+            expect(log.info).toHaveBeenCalledTimes(1);
+            expect(log.info).toHaveBeenCalledWith(expect.stringContaining('mapped again and minimised'), {title: 'A window'});
+        });
+
+        it('tells an answer that never came as unknown', async () => {
+            win.webContents.executeJavaScript.mockReturnValueOnce(new Promise(() => {}));
+            win.emit('blur');
+            await pass(2000 + 3950);
+            expect(log.silly).not.toHaveBeenCalled();
+            await pass(50);
+            expect(log.silly).toHaveBeenCalledWith('looked at a window', {title: 'A window', answer: 'unknown'});
+        });
+
+        it('tells nothing of a window that is not looked at', async () => {
+            win.state.minimized = true;
+            await pass(60000);
+            expect(log.silly).not.toHaveBeenCalled();
+            expect(log.info).not.toHaveBeenCalled();
         });
     });
 
@@ -221,15 +395,20 @@ describe('app/windows/unshownGuard', () => {
             expect(probes()).toBe(3);
         });
 
-        it('does not ask for a confirmation from a window that got the focus meanwhile', async () => {
+        it.each([
+            ['minimised', 'minimized', true],
+            ['hidden', 'visible', false],
+            ['loading', 'loading', true],
+        ])('does not ask for a confirmation from a window that is %s meanwhile', async (_, key, value) => {
             answers('none', 'none');
             win.emit('blur');
             await pass(2000);
             expect(probes()).toBe(1);
 
-            win.state.focused = true;
-            win.emit('focus');
-            await pass(60000);
+            win.state[key] = value;
+            await pass(2000);
+            expect(probes()).toBe(1);
+            await pass(4950);
             expect(probes()).toBe(1);
             expect(win.hide).not.toHaveBeenCalled();
             expect(win.minimize).not.toHaveBeenCalled();
@@ -347,6 +526,35 @@ describe('app/windows/unshownGuard', () => {
             expect(win.showInactive).toHaveBeenCalledTimes(1);
         });
 
+        it('settles a window that has the focus and never lost it', async () => {
+            win.state.focused = true;
+            win.webContents.executeJavaScript.mockResolvedValue('none');
+            await pass(15000);
+            expect(probes()).toBe(1);
+            expect(win.hide).not.toHaveBeenCalled();
+
+            await pass(2000);
+            expect(probes()).toBe(2);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+            expect(win.showInactive).toHaveBeenCalledTimes(1);
+            await pass(150);
+            expect(win.minimize).toHaveBeenCalledTimes(1);
+        });
+
+        it('settles a window that got the focus between the look and its confirmation', async () => {
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(2000);
+            expect(probes()).toBe(1);
+
+            win.state.focused = true;
+            win.emit('focus');
+            await pass(2000);
+            expect(probes()).toBe(2);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+            expect(win.showInactive).toHaveBeenCalledTimes(1);
+        });
+
         it('asks for the minimise at most 10 times', async () => {
             answers('none', 'none');
             win.emit('blur');
@@ -389,16 +597,225 @@ describe('app/windows/unshownGuard', () => {
             win.emit('closed');
             await pass(3000);
             expect(win.minimize).toHaveBeenCalledTimes(1);
+
+            // And it is not watched again when the 3 s are over
+            expect(jest.getTimerCount()).toBe(0);
+            await pass(60000);
+            expect(probes()).toBe(2);
         });
 
-        it('does not probe again after settling, until the next blur', async () => {
+        it('plans nothing after settling', async () => {
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(4000);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+
+            win.state.minimized = true;
+            await pass(3000);
+            expect(jest.getTimerCount()).toBe(0);
+        });
+
+        it('does not watch again a window that is minimised when the 3 s are over', async () => {
+            minimises();
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(4000);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+            await pass(150);
+            expect(win.minimize).toHaveBeenCalledTimes(1);
+
+            await pass(2850);
+            expect(jest.getTimerCount()).toBe(0);
+
+            // Even shown again it would not be looked at, as long as it does not say so
+            win.state.minimized = false;
+            await pass(120000);
+            expect(probes()).toBe(2);
+            expect(win.minimize).toHaveBeenCalledTimes(1);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+        });
+
+        it('watches again, every 15 s, a window that is not minimised when the 3 s are over', async () => {
             answers('none', 'none');
             win.emit('blur');
             await pass(4000);
             expect(win.hide).toHaveBeenCalledTimes(1);
             expect(probes()).toBe(2);
 
-            // The minimise is never reported here: the window stays in question but for being settled
+            // The minimise is never reported here
+            await pass(2950);
+            expect(jest.getTimerCount()).toBe(1); // the end of the 3 s
+            await pass(50);
+            expect(jest.getTimerCount()).toBe(1); // the next look
+            expect(win.minimize).toHaveBeenCalledTimes(10);
+
+            await pass(14950);
+            expect(probes()).toBe(2); // no quick looks
+            await pass(50);
+            expect(probes()).toBe(3);
+            await pass(14950);
+            expect(probes()).toBe(3);
+            await pass(50);
+            expect(probes()).toBe(4);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+        });
+
+        it('watches again a window that was minimised, then brought back unnoticed during the 3 s', async () => {
+            minimises();
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(4000 + 1000);
+            expect(win.minimize).toHaveBeenCalledTimes(1);
+
+            // Its events are taken for the guard's own doing
+            win.state.minimized = false;
+            win.emit('restore');
+            win.emit('show');
+            win.emit('focus');
+            await pass(2000);
+            expect(jest.getTimerCount()).toBe(1);
+            expect(win.minimize).toHaveBeenCalledTimes(1); // and it is not minimised again
+
+            await pass(14950);
+            expect(probes()).toBe(2);
+            await pass(50);
+            expect(probes()).toBe(3); // 15 s after the end of the 3 s
+        });
+
+        it('settles again a window that is watched again and found unshown once more', async () => {
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(4000 + 3000);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+            expect(win.minimize).toHaveBeenCalledTimes(10);
+
+            minimises();
+            answers('none', 'none');
+            await pass(15000);
+            expect(probes()).toBe(3);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+            await pass(2000);
+            expect(probes()).toBe(4);
+            expect(win.hide).toHaveBeenCalledTimes(2);
+            expect(win.showInactive).toHaveBeenCalledTimes(2);
+
+            await pass(150);
+            expect(win.minimize).toHaveBeenCalledTimes(11);
+            await pass(2850);
+            expect(jest.getTimerCount()).toBe(0); // minimised this time: left alone
+        });
+
+        it.each(['focus', 'restore', 'show'])('looks again every 15 s after a %s of a settled window', async (event) => {
+            minimises();
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(4000);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+            expect(probes()).toBe(2);
+
+            await pass(60000);
+            expect(probes()).toBe(2);
+            expect(jest.getTimerCount()).toBe(0);
+
+            win.state.minimized = false;
+            win.emit(event);
+            await pass(14950);
+            expect(probes()).toBe(2); // no quick looks
+            await pass(50);
+            expect(probes()).toBe(3);
+            await pass(14950);
+            expect(probes()).toBe(3);
+            await pass(50);
+            expect(probes()).toBe(4);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+        });
+
+        it('plans one look only when a settled window says that it is restored, shown and focused', async () => {
+            minimises();
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(4000 + 3000);
+            expect(jest.getTimerCount()).toBe(0);
+
+            win.state.minimized = false;
+            win.emit('restore');
+            win.emit('show');
+            await pass(1000);
+            win.emit('focus');
+            expect(jest.getTimerCount()).toBe(1);
+            await pass(13950);
+            expect(probes()).toBe(2);
+            await pass(50);
+            expect(probes()).toBe(3); // 15 s after the first of them
+        });
+
+        it('settles again a window that came back and is found unshown once more', async () => {
+            minimises();
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(4000 + 3000);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+
+            answers('none', 'none');
+            win.state.minimized = false;
+            win.emit('restore');
+            await pass(15000 + 2000);
+            expect(probes()).toBe(4);
+            expect(win.hide).toHaveBeenCalledTimes(2);
+            expect(win.showInactive).toHaveBeenCalledTimes(2);
+        });
+
+        it.each(['blur', 'focus', 'restore', 'show'])('takes no notice of a %s during the 3 s after its own mapping', async (event) => {
+            minimises();
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(4000);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+
+            win.emit(event);
+            await pass(2900);
+            win.emit(event);
+            await pass(100);
+            expect(jest.getTimerCount()).toBe(0);
+
+            // Had the event been noticed, the window would be looked at once it is back
+            win.state.minimized = false;
+            await pass(120000);
+            expect(probes()).toBe(2);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+        });
+
+        it.each([
+            ['blur', 2000],
+            ['focus', 15000],
+            ['restore', 15000],
+            ['show', 15000],
+        ])('takes notice of a %s again once these 3 s are over', async (event, after) => {
+            minimises();
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(4000 + 3000);
+            expect(probes()).toBe(2);
+            expect(jest.getTimerCount()).toBe(0);
+
+            win.state.minimized = false;
+            win.emit(event);
+            await pass(after - 50);
+            expect(probes()).toBe(2);
+            await pass(50);
+            expect(probes()).toBe(3);
+        });
+
+        it('does not probe again after settling, until the next blur', async () => {
+            minimises();
+            answers('none', 'none');
+            win.emit('blur');
+            await pass(4000 + 3000);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+            expect(probes()).toBe(2);
+
+            // Shown again without a word: the window is in question but for being settled
+            win.state.minimized = false;
             await pass(120000);
             expect(probes()).toBe(2);
             expect(win.hide).toHaveBeenCalledTimes(1);
@@ -411,17 +828,183 @@ describe('app/windows/unshownGuard', () => {
         });
 
         it('settles a window again when it is found unshown after another blur', async () => {
+            minimises();
             answers('none', 'none');
             win.emit('blur');
-            await pass(4000 + 1500);
+            await pass(4000 + 3000);
             expect(win.hide).toHaveBeenCalledTimes(1);
 
             answers('none', 'none');
+            win.state.minimized = false;
             win.emit('blur');
             await pass(4000);
             expect(probes()).toBe(4);
             expect(win.hide).toHaveBeenCalledTimes(2);
             expect(win.showInactive).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('giving up', () => {
+        const WARNING = 'a window could not be settled; left as it is';
+
+        beforeEach(() => {
+            new UnshownGuard(win); // eslint-disable-line no-new
+        });
+
+        // A window that is never drawn and never reports the minimise it is asked for: settled
+        // 4 s after the blur, watched again 3 s later, settled 17 s after that, given up 3 s later
+        const givenUp = async () => {
+            win.webContents.executeJavaScript.mockResolvedValue('none');
+            win.emit('blur');
+            await pass(4000 + 3000);
+            await pass(15000 + 2000 + 3000);
+        };
+
+        it('settles a window that never reports the minimise twice in a row, then leaves it alone', async () => {
+            win.webContents.executeJavaScript.mockResolvedValue('none');
+            win.emit('blur');
+            await pass(4000);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+
+            // Not minimised when the 3 s are over: watched again, as before
+            await pass(3000);
+            expect(log.warn).not.toHaveBeenCalled();
+            expect(jest.getTimerCount()).toBe(1);
+
+            await pass(15000 + 2000);
+            expect(probes()).toBe(4);
+            expect(win.hide).toHaveBeenCalledTimes(2);
+            expect(win.showInactive).toHaveBeenCalledTimes(2);
+            expect(win.minimize).toHaveBeenCalledTimes(10);
+
+            // Not minimised the second time either: nothing is planned any more
+            await pass(2950);
+            expect(log.warn).not.toHaveBeenCalled();
+            await pass(50);
+            expect(log.warn).toHaveBeenCalledTimes(1);
+            expect(log.warn).toHaveBeenCalledWith(WARNING, {title: 'A window'});
+            expect(win.minimize).toHaveBeenCalledTimes(20);
+            expect(jest.getTimerCount()).toBe(0);
+
+            await pass(300000);
+            expect(probes()).toBe(4);
+            expect(win.hide).toHaveBeenCalledTimes(2);
+            expect(win.showInactive).toHaveBeenCalledTimes(2);
+            expect(win.minimize).toHaveBeenCalledTimes(20);
+            expect(log.warn).toHaveBeenCalledTimes(1);
+        });
+
+        it('watches and settles the window again, twice, after a focus', async () => {
+            await givenUp();
+            expect(win.hide).toHaveBeenCalledTimes(2);
+            expect(log.warn).toHaveBeenCalledTimes(1);
+
+            win.emit('focus');
+            expect(jest.getTimerCount()).toBe(1);
+            await pass(14950);
+            expect(probes()).toBe(4); // no quick looks
+            await pass(50);
+            expect(probes()).toBe(5);
+            await pass(2000);
+            expect(win.hide).toHaveBeenCalledTimes(3);
+
+            // The count started over: this one is the first again, and the window is watched again
+            await pass(3000);
+            expect(log.warn).toHaveBeenCalledTimes(1);
+            expect(jest.getTimerCount()).toBe(1);
+
+            await pass(15000 + 2000);
+            expect(win.hide).toHaveBeenCalledTimes(4);
+            await pass(3000);
+            expect(log.warn).toHaveBeenCalledTimes(2);
+            expect(jest.getTimerCount()).toBe(0);
+
+            await pass(120000);
+            expect(win.hide).toHaveBeenCalledTimes(4);
+            expect(win.showInactive).toHaveBeenCalledTimes(4);
+        });
+
+        it.each(['restore', 'show', 'blur'])('leaves the window alone after a %s without focus: no probe, no mapping again', async (event) => {
+            await givenUp();
+            expect(win.hide).toHaveBeenCalledTimes(2);
+            const asked = probes();
+
+            // The event un-settles it and the looks start over, but a window that could not be
+            // settled is not in question until it has been used again
+            win.emit(event);
+            expect(jest.getTimerCount()).toBe(1);
+            await pass(120000);
+            expect(probes()).toBe(asked);
+            expect(win.hide).toHaveBeenCalledTimes(2);
+            expect(log.warn).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not start the count over at a focus that comes during the 3 s', async () => {
+            win.webContents.executeJavaScript.mockResolvedValue('none');
+            win.emit('blur');
+            await pass(4000 + 3000);
+            await pass(15000 + 2000);
+            expect(win.hide).toHaveBeenCalledTimes(2);
+
+            // A compositor may give the focus to a window that is mapped
+            await pass(1000);
+            win.emit('focus');
+            await pass(2000);
+            expect(log.warn).toHaveBeenCalledTimes(1);
+            expect(jest.getTimerCount()).toBe(0);
+            await pass(120000);
+            expect(win.hide).toHaveBeenCalledTimes(2);
+        });
+
+        it('starts the count over at a focus between two settles', async () => {
+            win.webContents.executeJavaScript.mockResolvedValue('none');
+            win.emit('blur');
+            await pass(4000 + 3000);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+
+            // Watched already: the focus changes nothing to the looks
+            await pass(1000);
+            win.emit('focus');
+            await pass(14000 + 2000 + 3000);
+            expect(win.hide).toHaveBeenCalledTimes(2);
+            expect(log.warn).not.toHaveBeenCalled();
+            expect(jest.getTimerCount()).toBe(1);
+
+            await pass(15000 + 2000 + 3000);
+            expect(win.hide).toHaveBeenCalledTimes(3);
+            expect(log.warn).toHaveBeenCalledTimes(1);
+            expect(jest.getTimerCount()).toBe(0);
+        });
+
+        it('never gives up on a window that reports the minimise, however often it comes back', async () => {
+            minimises();
+            win.webContents.executeJavaScript.mockResolvedValue('none');
+            win.emit('blur');
+            await pass(4000 + 3000);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+
+            for (let i = 2; i <= 6; i++) {
+                expect(jest.getTimerCount()).toBe(0);
+                win.state.minimized = false;
+                win.emit('restore'); // without the focus
+                await pass(15000 + 2000 + 3000); // eslint-disable-line no-await-in-loop
+                expect(win.hide).toHaveBeenCalledTimes(i);
+                expect(win.showInactive).toHaveBeenCalledTimes(i);
+            }
+            expect(log.warn).not.toHaveBeenCalled();
+        });
+
+        it('does not warn about a window that is destroyed during the 3 s', async () => {
+            win.webContents.executeJavaScript.mockResolvedValue('none');
+            win.emit('blur');
+            await pass(4000 + 3000);
+            await pass(15000 + 2000);
+            expect(win.hide).toHaveBeenCalledTimes(2);
+
+            win.state.destroyed = true;
+            win.emit('closed');
+            await pass(60000);
+            expect(log.warn).not.toHaveBeenCalled();
         });
     });
 
@@ -433,7 +1016,6 @@ describe('app/windows/unshownGuard', () => {
         it.each([
             ['minimised', 'minimized', true],
             ['hidden', 'visible', false],
-            ['focused', 'focused', true],
             ['destroyed', 'destroyed', true],
             ['loading', 'loading', true],
         ])('does not probe a window that is %s', async (_, key, value) => {
@@ -443,6 +1025,29 @@ describe('app/windows/unshownGuard', () => {
             expect(probes()).toBe(0);
             expect(win.hide).not.toHaveBeenCalled();
             expect(win.minimize).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['minimised', 'minimized', true],
+            ['hidden', 'visible', false],
+            ['loading', 'loading', true],
+        ])('does not probe a window that is %s and never lost the focus', async (_, key, value) => {
+            win.state.focused = true;
+            win.state[key] = value;
+            await pass(60000);
+            expect(probes()).toBe(0);
+            expect(win.hide).not.toHaveBeenCalled();
+            expect(win.minimize).not.toHaveBeenCalled();
+        });
+
+        it('probes a window that has the focus like any other', async () => {
+            win.state.focused = true;
+            win.emit('blur');
+            await pass(2000);
+            expect(probes()).toBe(1);
+            await pass(5000);
+            expect(probes()).toBe(2);
+            expect(win.isFocused).not.toHaveBeenCalled();
         });
 
         it('does not probe a window whose page is destroyed', async () => {
@@ -477,19 +1082,38 @@ describe('app/windows/unshownGuard', () => {
         });
 
         it.each([
+            ['minimised', 'minimized', true, false],
             ['hidden', 'visible', false, true],
-            ['focused', 'focused', true, false],
-        ])('gives up on a window that is %s until the next blur', async (_, key, value, back) => {
+            ['loading', 'loading', true, false],
+        ])('looks every 15 s at a window that is %s, and probes it once it is back', async (_, key, value, back) => {
             win.state[key] = value;
             win.emit('blur');
-            await pass(2000);
+            await pass(2000 + 5000 + 15000);
+            expect(probes()).toBe(0);
+            expect(jest.getTimerCount()).toBe(1);
 
             win.state[key] = back;
-            await pass(60000);
+            await pass(14950);
+            expect(probes()).toBe(0);
+            await pass(50);
+            expect(probes()).toBe(1);
+            await pass(15000);
+            expect(probes()).toBe(2);
+        });
+
+        it.each([
+            ['minimised', 'minimized', true, false],
+            ['hidden', 'visible', false, true],
+            ['loading', 'loading', true, false],
+        ])('does the same for a window that is %s and never lost the focus', async (_, key, value, back) => {
+            win.state[key] = value;
+            await pass(30000);
             expect(probes()).toBe(0);
 
-            win.emit('blur');
-            await pass(2000);
+            win.state[key] = back;
+            await pass(14950);
+            expect(probes()).toBe(0);
+            await pass(50);
             expect(probes()).toBe(1);
         });
     });

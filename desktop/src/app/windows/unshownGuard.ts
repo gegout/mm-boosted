@@ -6,6 +6,7 @@ import type {BrowserWindow} from 'electron';
 import {Logger} from 'common/log';
 
 const log = new Logger('UnshownGuard');
+const trace = (message: string, data?: unknown) => (process.env.MM_BOOSTED_GUARD_TRACE ? log.info(message, data) : log.silly(message, data));
 
 // After a window lost the focus it is looked at twice soon (a window is usually minimised
 // right after it was used), then at a slow pace for as long as it stays in the background.
@@ -15,6 +16,8 @@ const CONFIRM_AFTER_MS = 2000;
 const ANSWER_WITHIN_MS = 4000;
 const MINIMISE_RETRY_MS = 150;
 const MINIMISE_ATTEMPTS = 10;
+const SETTLING_MS = 3000;
+const MAX_SETTLES_IN_A_ROW = 2;
 
 // Asked of the window's own page: is it being drawn? A page that is on screen gets a frame
 // within milliseconds. 'hidden' means the page already knows it is not shown.
@@ -50,21 +53,51 @@ export class UnshownGuard {
     private timer?: NodeJS.Timeout;
     private checks = 0;
     private settled = false;
+    private attempts = 0; // settles in a row that did not leave the window minimised
+    private settling = false;
 
     constructor(private win: BrowserWindow) {
         if (process.env.MM_BOOSTED_NO_UNSHOWN_GUARD === '1') {
             return;
         }
+
+        // A window is looked at for as long as it lives, whether or not it has the focus: a
+        // compositor that minimises the window in use does not always take the focus away
+        // first. Losing the focus brings the next looks forward, since that is when a window is
+        // usually minimised.
         win.on('blur', this.watch);
-        win.on('focus', this.stop);
+        win.on('focus', this.used);
+        win.on('focus', this.unsettle);
+        win.on('restore', this.unsettle);
+        win.on('show', this.unsettle);
         win.on('closed', this.stop);
+        this.checks = CHECK_AFTER_MS.length;
+        this.schedule();
     }
 
     private watch = () => {
+        if (this.settling) {
+            return;
+        }
         this.stop();
         this.checks = 0;
         this.settled = false;
         this.schedule();
+    };
+
+    private used = () => {
+        if (!this.settling) {
+            this.attempts = 0;
+        }
+    };
+
+    // The window is back in use: it may be minimised behind our back again later.
+    private unsettle = () => {
+        if (this.settled && !this.settling) {
+            this.settled = false;
+            this.checks = CHECK_AFTER_MS.length;
+            this.schedule();
+        }
     };
 
     private stop = () => {
@@ -78,8 +111,9 @@ export class UnshownGuard {
         this.timer.unref?.();
     };
 
-    // Only a window that the application believes to be on screen, in the background, is in question.
-    private inQuestion = () => !this.win.isDestroyed() && !this.settled && this.win.isVisible() && !this.win.isMinimized() && !this.win.isFocused() && !this.win.webContents.isDestroyed() && !this.win.webContents.isLoading();
+    // Only a window that the application believes to be on screen is in question, and not one
+    // that could not be settled before (until it has been used again).
+    private inQuestion = () => !this.win.isDestroyed() && !this.settled && this.attempts < MAX_SETTLES_IN_A_ROW && this.win.isVisible() && !this.win.isMinimized() && !this.win.webContents.isDestroyed() && !this.win.webContents.isLoading();
 
     private probe = async (): Promise<string> => {
         let answer: Promise<string>;
@@ -97,29 +131,57 @@ export class UnshownGuard {
     };
 
     private check = async () => {
-        if (!this.inQuestion()) {
-            if (!this.win.isDestroyed() && !this.settled && !this.win.isFocused() && this.win.isVisible()) {
-                this.checks++;
-                this.schedule(); // loading, say: look again later
-            }
+        if (this.win.isDestroyed()) {
             return;
         }
         this.checks++;
-        if (await this.probe() === 'none') {
-            await new Promise((resolve) => setTimeout(resolve, CONFIRM_AFTER_MS).unref?.());
-            if (this.inQuestion() && await this.probe() === 'none' && this.inQuestion()) {
-                this.settle();
-                return;
+        if (this.inQuestion()) {
+            const first = await this.probe();
+            trace('looked at a window', {title: this.title(), answer: first});
+            if (first === 'none') {
+                await new Promise((resolve) => setTimeout(resolve, CONFIRM_AFTER_MS).unref?.());
+                const second = this.inQuestion() ? await this.probe() : 'not asked';
+                trace('looked again', {title: this.title(), answer: second});
+                if (second === 'none' && this.inQuestion()) {
+                    this.settle();
+                }
             }
         }
-        if (!this.win.isDestroyed() && !this.win.isFocused()) {
-            this.schedule();
+        if (!this.win.isDestroyed() && !this.settled) {
+            this.schedule(); // hidden, minimised or loading windows are looked at again later too
         }
     };
 
+    private title = () => (this.win.isDestroyed() ? '' : this.win.getTitle());
+
     private settle = () => {
-        log.info('a window is not shown although it was not told so: mapped again and minimised', {title: this.win.getTitle()});
+        log.info('a window is not shown although it was not told so: mapped again and minimised', {title: this.title()});
         this.settled = true;
+
+        // Mapping the window again makes it say that it is shown, and maybe focused: that is
+        // our doing, not somebody bringing the window back.
+        this.settling = true;
+        setTimeout(() => {
+            this.settling = false;
+
+            // Not minimised after all. Either somebody brought it back in the meantime, and
+            // it is watched again; or this compositor does not minimise a window on request, and
+            // mapping it again and again would only make it flicker: after a second try it is
+            // left alone until it is used again.
+            if (!this.win.isDestroyed() && this.win.isMinimized()) {
+                this.attempts = 0;
+            }
+            if (!this.win.isDestroyed() && !this.win.isMinimized()) {
+                this.attempts++;
+                if (this.attempts >= MAX_SETTLES_IN_A_ROW) {
+                    log.warn('a window could not be settled; left as it is', {title: this.title()});
+                    return;
+                }
+                this.settled = false;
+                this.checks = CHECK_AFTER_MS.length;
+                this.schedule();
+            }
+        }, SETTLING_MS).unref?.();
         this.win.hide();
         this.win.showInactive();
 

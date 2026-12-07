@@ -1,0 +1,138 @@
+{
+ "mode": "minimized",
+ "label": "guard2-busy",
+ "variant": "dev",
+ "at": "2026-12-07T16:57:36.310Z",
+ "commit": "84385f9",
+ "compositor": "labwc",
+ "switches": {
+  "MM_BOOSTED_GUARD_TRACE": "1"
+ },
+ "countersBeforeMinimise": {
+  "channels/release-331893": {
+   "housekeeping": 0,
+   "sidebar": 25
+  },
+  "messages/@alice": {
+   "housekeeping": 0,
+   "sidebar": 26
+  }
+ },
+ "busyBeforeMinimise": true,
+ "windowsBeforeMinimise": [
+  "channels:normal",
+  "dms:normal",
+  "main:normal"
+ ],
+ "minimizedWindows": [
+  "main",
+  "dms",
+  "channels"
+ ],
+ "minimized1": {
+  "seconds": 240,
+  "cpuPct": 1.38,
+  "pssMiB": 554,
+  "ussMiB": 377,
+  "peakPssMiB": 624,
+  "processes": 9,
+  "renderers": 3,
+  "websocketsThroughRelay": 2,
+  "directSockets": 1,
+  "serverCalls": 1,
+  "topCalls": [
+   [
+    "POST /api/v4/client_perf",
+    1
+   ]
+  ],
+  "kBExchanged": 0,
+  "modelRequests": 0,
+  "windows": [
+   "channels:minimized",
+   "dms:minimized",
+   "main:minimized"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@carol",
+    "cpuPct": 0.612,
+    "pssMiB": 129.5,
+    "ussMiB": 102.5
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/infra-331893",
+    "cpuPct": 0.529,
+    "pssMiB": 110.7,
+    "ussMiB": 83.9
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.171,
+    "pssMiB": 127.2,
+    "ussMiB": 94.8
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels | boosted.html?view=dms | index.html",
+    "cpuPct": 0.042,
+    "pssMiB": 47.9,
+    "ussMiB": 25.6
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.025,
+    "pssMiB": 86.8,
+    "ussMiB": 53.6
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.004,
+    "pssMiB": 27.7,
+    "ussMiB": 15.6
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 9.2,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 12.4,
+    "ussMiB": 0.9
+   }
+  ]
+ },
+ "minimizedCpuPct": [
+  1.38
+ ],
+ "minimizedCpuMean": 1.38,
+ "budgetPct": 1,
+ "withinBudget": false,
+ "countersAfterRestore": {
+  "channels/infra-331893": {
+   "housekeeping": 0,
+   "sidebar": 56
+  },
+  "messages/@bob": {
+   "housekeeping": 2,
+   "sidebar": 66
+  }
+ },
+ "whileMinimised": {
+  "unreadAfterMs": 679,
+  "notification": true,
+  "notificationAfterMs": 5394,
+  "usableAfterRestoreMs": 1227,
+  "sendAfterRestoreMs": 706
+ }
+}

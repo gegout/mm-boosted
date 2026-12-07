@@ -301,17 +301,29 @@ export class Session {
         }
     }
 
+    // Clicks the button for a window and returns the time until that window and its Mattermost
+    // view exist. Which page is which is worked out afterwards (webView), outside the time
+    // returned: that is the harness's own business and takes it a few hundred milliseconds.
     async openFrom(from, to) {
         const where = from === 'main' ? SHELL : LIST[from];
-        const t0 = Date.now();
+        const hasView = `(() => { const w = require('electron').BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('view=${to}')); return Boolean(w && w.contentView.children.some((c) => c.webContents && /^https?:/.test(c.webContents.getURL()))); })()`;
         await this.cdp.waitFor(where, `!!document.getElementById('boosted-open-${to}')`, {timeoutMs: 15000});
+        const t0 = Date.now();
         const r = await this.cdp.value(where, `(() => { const b = document.getElementById('boosted-open-${to}'); if (!b) return 'no button'; b.click(); return 'ok'; })()`);
         assert(r === 'ok', `window ${from} has no button for ${to}`);
+        let ms = Date.now() - t0;
         if (to !== 'main') {
             assert(await this.cdp.waitTarget(LIST[to], 30000), `${to} window did not appear`);
+            for (let i = 0; i < 1500; i++) {
+                if ((await this.node.eval(hasView, 5000)).value) {
+                    break;
+                }
+                await sleep(20);
+            }
+            ms = Date.now() - t0;
             await this.webView(to);
         }
-        return Date.now() - t0;
+        return ms;
     }
 
     async closeWindow(kind) {
