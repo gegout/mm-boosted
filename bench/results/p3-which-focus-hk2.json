@@ -1,0 +1,520 @@
+{
+ "mode": "which",
+ "label": "focus-hk2",
+ "variant": "dev",
+ "at": "2026-12-07T06:48:32.961Z",
+ "commit": "ee6d639",
+ "compositor": "labwc",
+ "switches": {},
+ "believed": {
+  "dms": {
+   "pages": [
+    [
+     "/loadingScreen.html",
+     false,
+     "hidden"
+    ],
+    [
+     "/loadingScreen.html",
+     false,
+     "hidden"
+    ],
+    [
+     "/index.html",
+     false,
+     "visible"
+    ],
+    [
+     "channels/town-square",
+     false,
+     "hidden"
+    ],
+    [
+     "/boosted.html?view=channels",
+     false,
+     "visible"
+    ],
+    [
+     "messages/@alice",
+     false,
+     "visible"
+    ],
+    [
+     "/boosted.html?view=dms",
+     false,
+     "visible"
+    ],
+    [
+     "/loadingScreen.html",
+     false,
+     "hidden"
+    ],
+    [
+     "channels/release-8ccb32",
+     true,
+     "visible"
+    ]
+   ],
+   "windows": [
+    [
+     "Channels",
+     true,
+     false,
+     true
+    ],
+    [
+     "Direct m",
+     false,
+     false,
+     true
+    ],
+    [
+     "Town Squ",
+     false,
+     false,
+     true
+    ]
+   ]
+  },
+  "main+dms+channels": {
+   "pages": [
+    [
+     "/index.html",
+     false,
+     "visible"
+    ],
+    [
+     "channels/town-square",
+     false,
+     "hidden"
+    ],
+    [
+     "/boosted.html?view=channels",
+     false,
+     "visible"
+    ],
+    [
+     "messages/@alice",
+     false,
+     "visible"
+    ],
+    [
+     "/boosted.html?view=dms",
+     false,
+     "visible"
+    ],
+    [
+     "channels/release-8ccb32",
+     false,
+     "visible"
+    ]
+   ],
+   "windows": [
+    [
+     "Channels",
+     false,
+     false,
+     true
+    ],
+    [
+     "Direct m",
+     false,
+     false,
+     true
+    ],
+    [
+     "Town Squ",
+     false,
+     false,
+     true
+    ]
+   ]
+  },
+  "none": {
+   "pages": [
+    [
+     "/index.html",
+     false,
+     "visible"
+    ],
+    [
+     "channels/town-square",
+     false,
+     "hidden"
+    ],
+    [
+     "/boosted.html?view=channels",
+     false,
+     "visible"
+    ],
+    [
+     "messages/@alice",
+     false,
+     "visible"
+    ],
+    [
+     "/boosted.html?view=dms",
+     false,
+     "visible"
+    ],
+    [
+     "channels/release-8ccb32",
+     true,
+     "visible"
+    ]
+   ],
+   "windows": [
+    [
+     "Channels",
+     true,
+     false,
+     true
+    ],
+    [
+     "Direct m",
+     false,
+     false,
+     true
+    ],
+    [
+     "Town Squ",
+     false,
+     false,
+     true
+    ]
+   ]
+  }
+ },
+ "minimised: dms": {
+  "seconds": 30,
+  "cpuPct": 7.18,
+  "pssMiB": 790,
+  "ussMiB": 602,
+  "peakPssMiB": 790,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 0,
+  "topCalls": [],
+  "kBExchanged": 0,
+  "modelRequests": 0,
+  "windows": [
+   "channels:normal",
+   "dms:minimized",
+   "main:normal"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 3.157,
+    "pssMiB": 161.5,
+    "ussMiB": 144.8
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-8ccb32",
+    "cpuPct": 1.761,
+    "pssMiB": 138.7,
+    "ussMiB": 121.9
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 1.329,
+    "pssMiB": 137.6,
+    "ussMiB": 120.7
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.532,
+    "pssMiB": 123.9,
+    "ussMiB": 94.1
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.133,
+    "pssMiB": 25.3,
+    "ussMiB": 13.1
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.133,
+    "pssMiB": 32,
+    "ussMiB": 18.8
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0.1,
+    "pssMiB": 25.6,
+    "ussMiB": 13.3
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.033,
+    "pssMiB": 94.3,
+    "ussMiB": 54.5
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 26.3,
+    "ussMiB": 16
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 8,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 11.9,
+    "ussMiB": 0.8
+   }
+  ],
+  "gpuPct": 0.033
+ },
+ "minimised: main+dms+channels": {
+  "seconds": 30,
+  "cpuPct": 9.97,
+  "pssMiB": 765,
+  "ussMiB": 576,
+  "peakPssMiB": 765,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 5,
+  "topCalls": [
+   [
+    "POST /api/v4/client_perf",
+    3
+   ],
+   [
+    "POST /api/v4/users/status/ids",
+    2
+   ]
+  ],
+  "kBExchanged": 3,
+  "modelRequests": 0,
+  "windows": [
+   "channels:minimized",
+   "dms:minimized",
+   "main:minimized"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 3.79,
+    "pssMiB": 155.7,
+    "ussMiB": 138.9
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 3.059,
+    "pssMiB": 112.2,
+    "ussMiB": 95.2
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-8ccb32",
+    "cpuPct": 2.826,
+    "pssMiB": 134.8,
+    "ussMiB": 117.8
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.133,
+    "pssMiB": 122.6,
+    "ussMiB": 92.8
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.066,
+    "pssMiB": 25.9,
+    "ussMiB": 15.6
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0.033,
+    "pssMiB": 26,
+    "ussMiB": 13.6
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.033,
+    "pssMiB": 32,
+    "ussMiB": 18.8
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.033,
+    "pssMiB": 93.2,
+    "ussMiB": 53.5
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 8,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0,
+    "pssMiB": 25.4,
+    "ussMiB": 13.1
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 11.9,
+    "ussMiB": 0.8
+   }
+  ],
+  "gpuPct": 0.033
+ },
+ "minimised: none": {
+  "seconds": 30,
+  "cpuPct": 4.25,
+  "pssMiB": 799,
+  "ussMiB": 609,
+  "peakPssMiB": 799,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 5,
+  "topCalls": [
+   [
+    "POST /api/v4/users/status/ids",
+    3
+   ],
+   [
+    "POST /api/v4/client_perf",
+    2
+   ]
+  ],
+  "kBExchanged": 3,
+  "modelRequests": 0,
+  "windows": [
+   "channels:normal",
+   "dms:normal",
+   "main:normal"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 2.427,
+    "pssMiB": 165.3,
+    "ussMiB": 148.4
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 1.23,
+    "pssMiB": 124.7,
+    "ussMiB": 107.7
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.266,
+    "pssMiB": 124.3,
+    "ussMiB": 94.4
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-8ccb32",
+    "cpuPct": 0.199,
+    "pssMiB": 160.4,
+    "ussMiB": 143.4
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.033,
+    "pssMiB": 25.9,
+    "ussMiB": 15.5
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.033,
+    "pssMiB": 25.6,
+    "ussMiB": 13.3
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.033,
+    "pssMiB": 31.6,
+    "ussMiB": 18.4
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.033,
+    "pssMiB": 93.2,
+    "ussMiB": 53.4
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 8,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0,
+    "pssMiB": 26,
+    "ussMiB": 13.7
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 11.9,
+    "ussMiB": 0.8
+   }
+  ],
+  "gpuPct": 0.033
+ },
+ "gpuByState": {
+  "dms": {
+   "gpu": 0.033,
+   "total": 7.18
+  },
+  "main+dms+channels": {
+   "gpu": 0.033,
+   "total": 9.97
+  },
+  "none": {
+   "gpu": 0.033,
+   "total": 4.25
+  }
+ }
+}

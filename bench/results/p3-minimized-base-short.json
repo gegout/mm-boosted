@@ -1,0 +1,154 @@
+{
+ "mode": "minimized",
+ "label": "base-short",
+ "variant": "p3base",
+ "at": "2026-12-07T07:44:37.600Z",
+ "commit": "p3base",
+ "compositor": "labwc",
+ "switches": {},
+ "countersBeforeMinimise": {
+  "channels/town-square": {
+   "housekeeping": 0,
+   "sidebar": 0
+  },
+  "messages/@alice": {
+   "housekeeping": 0,
+   "sidebar": 0
+  },
+  "channels/release-9646b1": {
+   "housekeeping": 0,
+   "sidebar": 0
+  }
+ },
+ "minimizedWindows": [
+  "main",
+  "dms",
+  "channels"
+ ],
+ "minimized1": {
+  "seconds": 120,
+  "cpuPct": 1.15,
+  "pssMiB": 699,
+  "ussMiB": 511,
+  "peakPssMiB": 707,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 0,
+  "topCalls": [],
+  "kBExchanged": 0,
+  "modelRequests": 0,
+  "windows": [
+   "channels:minimized",
+   "dms:minimized",
+   "main:minimized"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-9646b1",
+    "cpuPct": 0.5,
+    "pssMiB": 106.9,
+    "ussMiB": 90
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 0.466,
+    "pssMiB": 125,
+    "ussMiB": 108.2
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.117,
+    "pssMiB": 122.4,
+    "ussMiB": 92.7
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.025,
+    "pssMiB": 94.3,
+    "ussMiB": 54.4
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.017,
+    "pssMiB": 25.7,
+    "ussMiB": 13.4
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.008,
+    "pssMiB": 25.2,
+    "ussMiB": 15.1
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0.008,
+    "pssMiB": 26,
+    "ussMiB": 13.7
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.008,
+    "pssMiB": 32.2,
+    "ussMiB": 18.9
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 8.1,
+    "ussMiB": 0.4
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 0,
+    "pssMiB": 107.3,
+    "ussMiB": 90.4
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 11.7,
+    "ussMiB": 0.8
+   }
+  ]
+ },
+ "minimizedCpuPct": [
+  1.15
+ ],
+ "minimizedCpuMean": 1.15,
+ "budgetPct": 1,
+ "withinBudget": false,
+ "countersAfterRestore": {
+  "channels/town-square": {
+   "housekeeping": 0,
+   "sidebar": 0
+  },
+  "messages/@bob": {
+   "housekeeping": 0,
+   "sidebar": 0
+  },
+  "channels/release-9646b1": {
+   "housekeeping": 0,
+   "sidebar": 0
+  }
+ },
+ "whileMinimised": {
+  "unreadAfterMs": 681,
+  "notification": true,
+  "notificationAfterMs": 5152,
+  "usableAfterRestoreMs": 1348,
+  "sendAfterRestoreMs": 731
+ }
+}

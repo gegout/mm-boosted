@@ -88,6 +88,8 @@ function watchSidebars(mark: string, everyMs: number) {
     };
 
     const check = () => {
+        // How often this ran, where a test can read it.
+        document.documentElement.dataset.mmbSidebarChecks = String(Number(document.documentElement.dataset.mmbSidebarChecks || 0) + 1);
         if (document.visibilityState !== 'visible' || !window.innerWidth) {
             return;
         }
@@ -105,8 +107,13 @@ function watchSidebars(mark: string, everyMs: number) {
     // again later (a reconnection, a change of team). A look every few seconds costs a list of
     // the page's links, and a frozen view does not run it at all.
     check();
-    setInterval(check, everyMs);
+    if (everyMs > 0) {
+        setInterval(check, everyMs);
+    }
 }
 
 /** The text to run in a view of a list window, once per page. */
-export const SIDEBAR_SCRIPT = `(${watchSidebars.toString()})(${JSON.stringify(HIDDEN_MARK)}, 2500)`;
+// MM_BOOSTED_SIDEBAR_WATCH_MS changes the pace for controlled comparisons (0: one look, no repeat).
+const WATCH_MS = process.env.MM_BOOSTED_SIDEBAR_WATCH_MS === undefined ? 2500 : Number(process.env.MM_BOOSTED_SIDEBAR_WATCH_MS) || 0;
+
+export const SIDEBAR_SCRIPT = `(${watchSidebars.toString()})(${JSON.stringify(HIDDEN_MARK)}, ${WATCH_MS})`;

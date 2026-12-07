@@ -253,12 +253,19 @@ if (document.documentElement) {
 // reference machine) would stay allocated until the next repaint. While idle,
 // repaint one invisible pixel every 15 seconds: enough for the cleanup to run,
 // at a cost too small to measure against the frames it replaces.
+//
+// Only the window in use does this. A window the compositor has minimised is not told so on
+// Wayland, and a compositor may simply stop acknowledging its frames (labwc does). A frame
+// asked for then is never shown, and the GPU process keeps trying to draw it, sixty times a
+// second, for as long as the window stays minimised: measured at 0.4% of a core for one list
+// window. A minimised window is never the active one, so a page without focus asks for
+// nothing; what it draws on its own when a message arrives lets the cleanup run as well.
 const HOUSEKEEPING_FRAME_INTERVAL_MS = 15 * 1000;
 let housekeepingPixel: HTMLElement | undefined;
 let housekeepingFlip = false;
 
 setInterval(() => {
-    if (document.visibilityState !== 'visible' || !document.body || !document.documentElement.hasAttribute(CARET_IDLE_ATTRIBUTE)) {
+    if (process.argv.includes('mmb-no-housekeeping') || document.visibilityState !== 'visible' || !document.hasFocus() || !document.body || !document.documentElement.hasAttribute(CARET_IDLE_ATTRIBUTE)) {
         return;
     }
     if (!housekeepingPixel || !housekeepingPixel.isConnected) {
@@ -268,6 +275,9 @@ setInterval(() => {
         document.body.appendChild(housekeepingPixel);
     }
     housekeepingFlip = !housekeepingFlip;
+
+    // How often this happened, where a test can read it.
+    document.documentElement.dataset.mmbHousekeeping = String(Number(document.documentElement.dataset.mmbHousekeeping || 0) + 1);
     housekeepingPixel.style.opacity = housekeepingFlip ? '0.02' : '0.01';
 }, HOUSEKEEPING_FRAME_INTERVAL_MS);
 

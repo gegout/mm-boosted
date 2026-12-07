@@ -1,0 +1,115 @@
+{
+ "mode": "which",
+ "label": "hk",
+ "variant": "dev",
+ "at": "2026-12-07T06:32:26.692Z",
+ "commit": "ee6d639",
+ "compositor": "labwc",
+ "switches": {},
+ "minimised: dms": {
+  "seconds": 120,
+  "cpuPct": 1.87,
+  "pssMiB": 724,
+  "ussMiB": 535,
+  "peakPssMiB": 724,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 0,
+  "topCalls": [],
+  "kBExchanged": 0,
+  "modelRequests": 0,
+  "windows": [
+   "channels:normal",
+   "dms:minimized",
+   "main:normal"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 0.674,
+    "pssMiB": 142.8,
+    "ussMiB": 125.8
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-f436dd",
+    "cpuPct": 0.666,
+    "pssMiB": 109.5,
+    "ussMiB": 92.5
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.391,
+    "pssMiB": 93,
+    "ussMiB": 53.4
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.108,
+    "pssMiB": 124.9,
+    "ussMiB": 95.2
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.017,
+    "pssMiB": 25.7,
+    "ussMiB": 13.4
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0.008,
+    "pssMiB": 26,
+    "ussMiB": 13.7
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 0.008,
+    "pssMiB": 116.5,
+    "ussMiB": 99.4
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 25.9,
+    "ussMiB": 15.5
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 7.9,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0,
+    "pssMiB": 31.6,
+    "ussMiB": 18.4
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 11.8,
+    "ussMiB": 0.8
+   }
+  ],
+  "gpuPct": 0.391
+ },
+ "gpuByState": {
+  "dms": {
+   "gpu": 0.391,
+   "total": 1.87
+  }
+ }
+}

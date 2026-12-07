@@ -203,6 +203,234 @@
     "pssMiB": 12.1,
     "ussMiB": 0.9
    }
-  ]
+  ],
+  "gpuPct": 0.017
+ },
+ "minimised: dms": {
+  "seconds": 120,
+  "cpuPct": 1.12,
+  "pssMiB": 720,
+  "ussMiB": 531,
+  "peakPssMiB": 720,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 0,
+  "topCalls": [],
+  "kBExchanged": 0,
+  "modelRequests": 0,
+  "windows": [
+   "channels:normal",
+   "dms:minimized",
+   "main:normal"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 0.583,
+    "pssMiB": 136.4,
+    "ussMiB": 119.6
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.408,
+    "pssMiB": 94.3,
+    "ussMiB": 54.5
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.108,
+    "pssMiB": 126.6,
+    "ussMiB": 96.9
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.008,
+    "pssMiB": 26.1,
+    "ussMiB": 13.9
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 0.008,
+    "pssMiB": 112.3,
+    "ussMiB": 95.4
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.008,
+    "pssMiB": 32.3,
+    "ussMiB": 19.1
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 25.2,
+    "ussMiB": 15.1
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 7.9,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0,
+    "pssMiB": 26.4,
+    "ussMiB": 14.2
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-b35e54",
+    "cpuPct": 0,
+    "pssMiB": 115.8,
+    "ussMiB": 99
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 12.1,
+    "ussMiB": 0.9
+   }
+  ],
+  "gpuPct": 0.408
+ },
+ "minimised: main+dms+channels": {
+  "seconds": 120,
+  "cpuPct": 0.58,
+  "pssMiB": 713,
+  "ussMiB": 524,
+  "peakPssMiB": 713,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 2,
+  "topCalls": [
+   [
+    "GET /api/v4/users/me/channels",
+    1
+   ],
+   [
+    "GET /api/v4/users/me/channel_members",
+    1
+   ]
+  ],
+  "kBExchanged": 7,
+  "modelRequests": 0,
+  "windows": [
+   "channels:minimized",
+   "dms:minimized",
+   "main:minimized"
+  ],
+  "rows": [
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.383,
+    "pssMiB": 94.3,
+    "ussMiB": 54.4
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.133,
+    "pssMiB": 126.1,
+    "ussMiB": 96.3
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.017,
+    "pssMiB": 25.2,
+    "ussMiB": 15.1
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0.008,
+    "pssMiB": 26.4,
+    "ussMiB": 14.2
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-b35e54",
+    "cpuPct": 0.008,
+    "pssMiB": 111,
+    "ussMiB": 94.1
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.008,
+    "pssMiB": 26.1,
+    "ussMiB": 13.9
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 0.008,
+    "pssMiB": 136.3,
+    "ussMiB": 119.4
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 0.008,
+    "pssMiB": 112.3,
+    "ussMiB": 95.4
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.008,
+    "pssMiB": 32.3,
+    "ussMiB": 19.1
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 7.9,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 12.1,
+    "ussMiB": 0.9
+   }
+  ],
+  "gpuPct": 0.383
+ },
+ "gpuByState": {
+  "none": {
+   "gpu": 0.008,
+   "total": 0.96
+  },
+  "main": {
+   "gpu": 0.017,
+   "total": 0.66
+  },
+  "dms": {
+   "gpu": 0.408,
+   "total": 1.12
+  },
+  "main+dms+channels": {
+   "gpu": 0.383,
+   "total": 0.58
+  }
  }
 }

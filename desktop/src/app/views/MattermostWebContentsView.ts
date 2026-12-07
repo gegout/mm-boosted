@@ -77,6 +77,9 @@ export class MattermostWebContentsView extends EventEmitter {
             additionalArguments: [
                 `version=${app.getVersion()}`,
                 `appName=${app.name}`,
+
+                // For controlled comparisons only (see bench/e2e/p3probe.mjs)
+                ...(process.env.MM_BOOSTED_NO_HOUSEKEEPING === '1' ? ['mmb-no-housekeeping'] : []),
             ],
             ...options.webPreferences,
         };

@@ -1,0 +1,353 @@
+{
+ "mode": "minimized",
+ "label": "hk-focus",
+ "variant": "p3hk",
+ "at": "2026-12-07T07:05:08.299Z",
+ "commit": "p3hk",
+ "compositor": "labwc",
+ "switches": {},
+ "minimizedWindows": [
+  "main",
+  "dms",
+  "channels"
+ ],
+ "minimized1": {
+  "seconds": 600,
+  "cpuPct": 0.35,
+  "pssMiB": 690,
+  "ussMiB": 501,
+  "peakPssMiB": 708,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 4,
+  "topCalls": [
+   [
+    "GET /api/v4/users/me/channels",
+    2
+   ],
+   [
+    "GET /api/v4/users/me/channel_members",
+    2
+   ]
+  ],
+  "kBExchanged": 21,
+  "modelRequests": 0,
+  "windows": [
+   "channels:minimized",
+   "dms:minimized",
+   "main:minimized"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 0.118,
+    "pssMiB": 131.2,
+    "ussMiB": 114.5
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.113,
+    "pssMiB": 124.2,
+    "ussMiB": 94.3
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-3a674b",
+    "cpuPct": 0.075,
+    "pssMiB": 100.7,
+    "ussMiB": 83.8
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.02,
+    "pssMiB": 94.1,
+    "ussMiB": 54
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.01,
+    "pssMiB": 25.6,
+    "ussMiB": 15.4
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.005,
+    "pssMiB": 25.8,
+    "ussMiB": 13.5
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 0.005,
+    "pssMiB": 107.5,
+    "ussMiB": 90.6
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0.003,
+    "pssMiB": 25.9,
+    "ussMiB": 13.6
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.003,
+    "pssMiB": 32.4,
+    "ussMiB": 19.1
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 8,
+    "ussMiB": 0.3
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 12,
+    "ussMiB": 0.8
+   }
+  ]
+ },
+ "minimized2": {
+  "seconds": 600,
+  "cpuPct": 0.16,
+  "pssMiB": 690,
+  "ussMiB": 501,
+  "peakPssMiB": 690,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 4,
+  "topCalls": [
+   [
+    "GET /api/v4/users/me/channels",
+    2
+   ],
+   [
+    "GET /api/v4/users/me/channel_members",
+    2
+   ]
+  ],
+  "kBExchanged": 20,
+  "modelRequests": 0,
+  "windows": [
+   "channels:minimized",
+   "dms:minimized",
+   "main:minimized"
+  ],
+  "rows": [
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.105,
+    "pssMiB": 125.1,
+    "ussMiB": 95.3
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.017,
+    "pssMiB": 94.1,
+    "ussMiB": 54
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.01,
+    "pssMiB": 25.6,
+    "ussMiB": 15.4
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 0.007,
+    "pssMiB": 131.2,
+    "ussMiB": 114.5
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-3a674b",
+    "cpuPct": 0.005,
+    "pssMiB": 100.7,
+    "ussMiB": 83.8
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.005,
+    "pssMiB": 25.9,
+    "ussMiB": 13.5
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 0.005,
+    "pssMiB": 107.5,
+    "ussMiB": 90.6
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.005,
+    "pssMiB": 32.4,
+    "ussMiB": 19.1
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0.003,
+    "pssMiB": 25.9,
+    "ussMiB": 13.6
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 8,
+    "ussMiB": 0.3
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 12,
+    "ussMiB": 0.8
+   }
+  ]
+ },
+ "minimized3": {
+  "seconds": 600,
+  "cpuPct": 0.17,
+  "pssMiB": 690,
+  "ussMiB": 501,
+  "peakPssMiB": 691,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 4,
+  "topCalls": [
+   [
+    "GET /api/v4/users/me/channels",
+    2
+   ],
+   [
+    "GET /api/v4/users/me/channel_members",
+    2
+   ]
+  ],
+  "kBExchanged": 20,
+  "modelRequests": 0,
+  "windows": [
+   "channels:minimized",
+   "dms:minimized",
+   "main:minimized"
+  ],
+  "rows": [
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.112,
+    "pssMiB": 124.9,
+    "ussMiB": 95.1
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.02,
+    "pssMiB": 94,
+    "ussMiB": 53.9
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.01,
+    "pssMiB": 25.6,
+    "ussMiB": 15.4
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0.007,
+    "pssMiB": 26,
+    "ussMiB": 13.7
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.007,
+    "pssMiB": 32.2,
+    "ussMiB": 18.8
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.005,
+    "pssMiB": 26,
+    "ussMiB": 13.7
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 0.005,
+    "pssMiB": 107.6,
+    "ussMiB": 90.7
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-3a674b",
+    "cpuPct": 0.003,
+    "pssMiB": 100.7,
+    "ussMiB": 83.9
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 0.003,
+    "pssMiB": 131.3,
+    "ussMiB": 114.6
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 8,
+    "ussMiB": 0.3
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 12,
+    "ussMiB": 0.8
+   }
+  ]
+ },
+ "minimizedCpuPct": [
+  0.35,
+  0.16,
+  0.17
+ ],
+ "minimizedCpuMean": 0.23,
+ "budgetPct": 1,
+ "withinBudget": true,
+ "whileMinimised": {
+  "unreadAfterMs": 715,
+  "notification": true,
+  "notificationAfterMs": 4923,
+  "usableAfterRestoreMs": 1361,
+  "sendAfterRestoreMs": 793
+ }
+}

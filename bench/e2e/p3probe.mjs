@@ -166,6 +166,18 @@ async function minimized() {
     if (opt('foreground', '1') !== '0') {
         await interval('foreground', Math.min(seconds, 300));
     }
+    const counters = async () => {
+        const rows = {};
+        for (const t of await S.serverTargets()) {
+            const v = await Promise.race([S.cdp.value((x) => x.targetId === t.targetId, `JSON.stringify([location.pathname.split('/').slice(-2).join('/'), Number(document.documentElement.dataset.mmbHousekeeping || 0), Number(document.documentElement.dataset.mmbSidebarChecks || 0)])`).catch(() => null), sleep(3000).then(() => null)]);
+            if (v) {
+                const [where, housekeeping, sidebar] = JSON.parse(v);
+                rows[where] = {housekeeping, sidebar};
+            }
+        }
+        return rows;
+    };
+    out.countersBeforeMinimise = await counters();
     for (const k of kinds) {
         await S.setWindowState(k, 'minimized');
     }
@@ -210,6 +222,9 @@ async function minimized() {
         work.sendAfterRestoreMs = sent.ms ?? null;
         work.sendError = sent.error;
     }
+    // Repaints and sidebar checks each view made in all that time (asked after the restore).
+    out.countersAfterRestore = await counters();
+    log('counters', JSON.stringify({before: out.countersBeforeMinimise, after: out.countersAfterRestore}));
     out.whileMinimised = work;
     log('while minimised', JSON.stringify(work));
 }
@@ -310,17 +325,46 @@ async function which() {
     await S.waitState(settled, 'quiet', 120000);
     await tidy();
     await sleep(Number(opt('settle', 100)) * 1000);
+    // --prefocus dms: that window is the active one for a while first, so that its view has
+    // made housekeeping repaints before it is minimised.
+    if (opt('prefocus', '')) {
+        await S.setWindowState(String(opt('prefocus')), 'normal');
+        await sleep(45000);
+    }
     const all = ['main', 'dms', 'channels'];
     const sets = String(opt('sets', 'none;main;dms;channels;main,dms,channels')).split(';').map((x) => (x === 'none' ? [] : x.split(',')));
     for (const set of sets) {
         for (const k of all) {
             await S.setWindowState(k, set.includes(k) ? 'minimized' : 'normal').catch(() => {});
         }
+        // What the pages believe about themselves a few seconds after the change, before they sleep.
+        await sleep(5000);
+        const believed = [];
+        for (const t of (await S.cdp.targets()).filter((x) => x.type === 'page')) {
+            const v = await Promise.race([S.cdp.value((x) => x.targetId === t.targetId, `JSON.stringify([location.pathname.split('/').slice(-2).join('/') + location.search, document.hasFocus(), document.visibilityState, Number(document.documentElement.dataset.mmbHousekeeping || 0)])`).catch(() => null), sleep(3000).then(() => null)]);
+            if (v) {
+                believed.push(JSON.parse(v));
+            }
+        }
+        const native = (await S.node.eval(`require('electron').BrowserWindow.getAllWindows().filter((w) => w.getBounds().width > 400).map((w) => [w.getTitle().slice(0, 8), w.isFocused(), w.isMinimized(), w.isVisible()])`, 10000)).value;
+        log('  pages', JSON.stringify(believed), 'windows', JSON.stringify(native));
+        (out.believed ||= {})[set.join('+') || 'none'] = {pages: believed, windows: native};
         await sleep(Number(opt('settle', 100)) * 1000); // a change of window wakes the views: let them go back to sleep
         const r = await interval(`minimised: ${set.join('+') || 'none'}`, seconds);
         r.gpuPct = r.rows.find((x) => x.role === 'gpu-process')?.cpuPct ?? 0;
         log('  gpu', r.gpuPct);
     }
+    // Housekeeping repaints each view has made by now (asking wakes the views: last thing done).
+    for (const k of all) {
+        await S.setWindowState(k, 'normal').catch(() => {});
+    }
+    await sleep(3000);
+    out.housekeepingAtEnd = [];
+    for (const t of await S.serverTargets()) {
+        const v = await Promise.race([S.cdp.value((x) => x.targetId === t.targetId, `JSON.stringify([location.pathname.split('/').slice(-2).join('/'), Number(document.documentElement.dataset.mmbHousekeeping || 0), Number(document.documentElement.dataset.mmbSidebarChecks || 0)])`).catch(() => null), sleep(3000).then(() => null)]);
+        out.housekeepingAtEnd.push(v && JSON.parse(v));
+    }
+    log('housekeeping repaints at the end', JSON.stringify(out.housekeepingAtEnd));
     out.gpuByState = Object.fromEntries(Object.entries(out).filter(([k]) => k.startsWith('minimised: ')).map(([k, v]) => [k.slice(11), {gpu: v.gpuPct, total: v.cpuPct}]));
 }
 

@@ -1,0 +1,163 @@
+{
+ "mode": "minimized",
+ "label": "hk-counters",
+ "variant": "dev",
+ "at": "2026-12-07T07:50:38.592Z",
+ "commit": "ee6d639",
+ "compositor": "labwc",
+ "switches": {},
+ "countersBeforeMinimise": {
+  "channels/town-square": {
+   "housekeeping": 0,
+   "sidebar": 0
+  },
+  "messages/@alice": {
+   "housekeeping": 0,
+   "sidebar": 29
+  },
+  "channels/release-8e8aab": {
+   "housekeeping": 4,
+   "sidebar": 29
+  }
+ },
+ "minimizedWindows": [
+  "main",
+  "dms",
+  "channels"
+ ],
+ "minimized1": {
+  "seconds": 240,
+  "cpuPct": 0.17,
+  "pssMiB": 673,
+  "ussMiB": 483,
+  "peakPssMiB": 676,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 2,
+  "topCalls": [
+   [
+    "GET /api/v4/users/me/channels",
+    1
+   ],
+   [
+    "GET /api/v4/users/me/channel_members",
+    1
+   ]
+  ],
+  "kBExchanged": 7,
+  "modelRequests": 0,
+  "windows": [
+   "channels:minimized",
+   "dms:minimized",
+   "main:minimized"
+  ],
+  "rows": [
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.112,
+    "pssMiB": 124.3,
+    "ussMiB": 94.3
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.017,
+    "pssMiB": 95,
+    "ussMiB": 54.7
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.008,
+    "pssMiB": 25.6,
+    "ussMiB": 15.5
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 0.008,
+    "pssMiB": 125,
+    "ussMiB": 108.2
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0.004,
+    "pssMiB": 25.9,
+    "ussMiB": 13.5
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-8e8aab",
+    "cpuPct": 0.004,
+    "pssMiB": 99,
+    "ussMiB": 82
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.004,
+    "pssMiB": 25.7,
+    "ussMiB": 13.4
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 0.004,
+    "pssMiB": 98.4,
+    "ussMiB": 81.5
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.004,
+    "pssMiB": 32,
+    "ussMiB": 18.8
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 8,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 11.9,
+    "ussMiB": 0.8
+   }
+  ]
+ },
+ "minimizedCpuPct": [
+  0.17
+ ],
+ "minimizedCpuMean": 0.17,
+ "budgetPct": 1,
+ "withinBudget": true,
+ "countersAfterRestore": {
+  "channels/town-square": {
+   "housekeeping": 0,
+   "sidebar": 0
+  },
+  "messages/@bob": {
+   "housekeeping": 0,
+   "sidebar": 34
+  },
+  "channels/release-8e8aab": {
+   "housekeeping": 4,
+   "sidebar": 33
+  }
+ },
+ "whileMinimised": {
+  "unreadAfterMs": 738,
+  "notification": true,
+  "notificationAfterMs": 5205,
+  "usableAfterRestoreMs": 1302,
+  "sendAfterRestoreMs": 822
+ }
+}
