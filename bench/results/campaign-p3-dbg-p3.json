@@ -1,0 +1,68 @@
+{
+ "label": "p3-dbg-p3",
+ "at": "2026-12-07T18:28:13.248Z",
+ "commit": "5961787",
+ "scale": 1,
+ "elapsedS": 1,
+ "counts": {
+  "PASS": 0,
+  "FAIL": 1,
+  "BLOCKED": 0,
+  "UNTESTED": 0
+ },
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "perf": {
+  "startMs": [],
+  "openFirstMs": [],
+  "openAgainMs": [],
+  "switchMs": [],
+  "linkMs": [],
+  "sendMs": [],
+  "dashboardMs": [],
+  "idle": {},
+  "soak": {},
+  "startStats": {
+   "n": 0
+  },
+  "openFirst": {
+   "n": 0
+  },
+  "openAgain": {
+   "n": 0
+  },
+  "switch": {
+   "n": 0
+  },
+  "link": {
+   "n": 0
+  },
+  "send": {
+   "n": 0
+  },
+  "dashboard": {
+   "n": 0
+  }
+ },
+ "modelRequests": 0,
+ "results": [
+  {
+   "id": "X0",
+   "area": "harness",
+   "title": "harness error",
+   "status": "FAIL",
+   "detail": "SyntaxError: \"undefined\" is not valid JSON\n    at JSON.parse (<anonymous>)\n    at Session.state (file:///home/cgegout/projects/mm-boosted/bench/e2e/lib.mjs:87:21)\n    at async ensureSignedIn (file:///home/cgegout/projects/mm-boosted/bench/campaign.mjs:127:11)\n    at async ensureWindows (file:///home/cgegout/projects/mm-boosted/bench/campaign.mjs:135:5)\n    at async file:///home/cgegout/projects/mm-boosted/bench/campaign.mjs:752:9",
+   "atS": 1,
+   "seconds": 0
+  }
+ ]
+}

@@ -1,0 +1,533 @@
+{
+ "label": "p3-dbg-aging",
+ "at": "2026-12-07T18:26:30.445Z",
+ "commit": "5961787",
+ "scale": 1,
+ "elapsedS": 265,
+ "counts": {
+  "PASS": 24,
+  "FAIL": 1,
+  "BLOCKED": 0,
+  "UNTESTED": 0
+ },
+ "budgets": {
+  "idleCpuPct": 1,
+  "soakGrowthPct": 5,
+  "startMedianMs": 3000,
+  "openFirstP95Ms": 1500,
+  "openAgainP95Ms": 400,
+  "switchP95Ms": 2500,
+  "linkP95Ms": 4000,
+  "sendP95Ms": 3000,
+  "dashboardP95Ms": 3000
+ },
+ "perf": {
+  "startMs": [],
+  "openFirstMs": [
+   52,
+   63
+  ],
+  "openAgainMs": [
+   4,
+   4,
+   3,
+   5,
+   5,
+   5,
+   7,
+   8,
+   6,
+   6,
+   6,
+   6,
+   7,
+   7,
+   7,
+   6,
+   6,
+   7,
+   4,
+   7,
+   7,
+   8,
+   8,
+   7,
+   6
+  ],
+  "switchMs": [
+   120,
+   28,
+   42,
+   36,
+   42,
+   33,
+   41,
+   30,
+   37,
+   35,
+   37,
+   35,
+   37,
+   36,
+   31,
+   38,
+   36,
+   34,
+   43,
+   38,
+   35,
+   37,
+   41,
+   36,
+   40,
+   33,
+   42,
+   59,
+   36,
+   29,
+   42,
+   33,
+   39,
+   32,
+   36,
+   34,
+   42,
+   28,
+   38,
+   39,
+   42,
+   27,
+   30,
+   27,
+   30,
+   29,
+   32,
+   32,
+   36,
+   39,
+   35,
+   41,
+   35,
+   33,
+   36,
+   27,
+   26,
+   24,
+   29,
+   40,
+   36
+  ],
+  "linkMs": [
+   511,
+   527,
+   199
+  ],
+  "sendMs": [
+   659,
+   699,
+   600,
+   593,
+   606,
+   599,
+   603,
+   606,
+   606,
+   603
+  ],
+  "dashboardMs": [],
+  "idle": {},
+  "soak": {},
+  "startStats": {
+   "n": 0
+  },
+  "openFirst": {
+   "n": 2,
+   "median": 58,
+   "p95": 62,
+   "min": 52,
+   "max": 63
+  },
+  "openAgain": {
+   "n": 25,
+   "median": 6,
+   "p95": 8,
+   "min": 3,
+   "max": 8
+  },
+  "switch": {
+   "n": 61,
+   "median": 36,
+   "p95": 42,
+   "min": 24,
+   "max": 120
+  },
+  "link": {
+   "n": 3,
+   "median": 511,
+   "p95": 525,
+   "min": 199,
+   "max": 527
+  },
+  "send": {
+   "n": 10,
+   "median": 605,
+   "p95": 681,
+   "min": 593,
+   "max": 699
+  },
+  "dashboard": {
+   "n": 0
+  }
+ },
+ "modelRequests": 94,
+ "results": [
+  {
+   "id": "L1",
+   "area": "Login and session",
+   "title": "A wrong password is refused and nothing private is shown",
+   "status": "PASS",
+   "detail": {},
+   "atS": 1,
+   "seconds": 4.5
+  },
+  {
+   "id": "L2",
+   "area": "Login and session",
+   "title": "Login as tester through the normal login page; identity and first sync",
+   "status": "PASS",
+   "detail": {
+    "loginToSyncMs": 616,
+    "dms": 10,
+    "channels": 10
+   },
+   "atS": 5,
+   "seconds": 0.6
+  },
+  {
+   "id": "W1",
+   "area": "Window lifecycle",
+   "title": "All six navigation paths; one native window per view",
+   "status": "PASS",
+   "detail": {
+    "paths": 6
+   },
+   "atS": 6,
+   "seconds": 4.8
+  },
+  {
+   "id": "W2",
+   "area": "Window lifecycle",
+   "title": "Opening the same view at the same moment from two windows creates one window",
+   "status": "PASS",
+   "detail": {},
+   "atS": 11,
+   "seconds": 5.3
+  },
+  {
+   "id": "W3",
+   "area": "Window lifecycle",
+   "title": "The opened window takes focus",
+   "status": "PASS",
+   "detail": {
+    "newWindow": "channels",
+    "main->dms": "dms",
+    "dms->channels": "channels",
+    "channels->main": "main"
+   },
+   "atS": 16,
+   "seconds": 6.5
+  },
+  {
+   "id": "W6",
+   "area": "Window lifecycle",
+   "title": "In a list window the conversation never covers the list, after loading and after a reload",
+   "status": "PASS",
+   "detail": {
+    "loaded": [
+     [
+      340
+     ],
+     [
+      340
+     ]
+    ],
+    "reloaded": [
+     [
+      340
+     ],
+     [
+      340
+     ]
+    ]
+   },
+   "atS": 23,
+   "seconds": 19.4
+  },
+  {
+   "id": "S1",
+   "area": "Login and session",
+   "title": "Both list windows share the session (no second login) and show tester",
+   "status": "PASS",
+   "detail": {},
+   "atS": 42,
+   "seconds": 0
+  },
+  {
+   "id": "M1",
+   "area": "Messaging and consistency",
+   "title": "Channel post, DM and thread reply reach the server once, checked from the recipients",
+   "status": "PASS",
+   "detail": {
+    "channel": "tqoroxqypj8j8x4mfzjpkqj11c",
+    "dm": "arjs4cwwupyimbay9px17yu4rr",
+    "reply": "xarjyaxctjgrjjb9q7zwuobxwy"
+   },
+   "atS": 42,
+   "seconds": 4.7
+  },
+  {
+   "id": "M2",
+   "area": "Messaging and consistency",
+   "title": "An incoming message appears in the open conversation and as unread in the list",
+   "status": "PASS",
+   "detail": {
+    "top": "bob"
+   },
+   "atS": 47,
+   "seconds": 0.8
+  },
+  {
+   "id": "C1",
+   "area": "Profile and configuration",
+   "title": "A profile field and the status are edited from Main and stored by the server",
+   "status": "PASS",
+   "detail": {},
+   "atS": 90,
+   "seconds": 5.7
+  },
+  {
+   "id": "C2",
+   "area": "Profile and configuration",
+   "title": "N and M: valid values apply at once and independently; invalid input is refused without damage",
+   "status": "PASS",
+   "detail": {
+    "one": {
+     "dms": 1,
+     "channels": 1,
+     "n": 1,
+     "m": 1,
+     "msg": "Settings saved."
+    },
+    "nOnly": {
+     "dms": 17,
+     "channels": 1,
+     "n": 17,
+     "m": 1,
+     "msg": "Settings saved."
+    },
+    "above": {
+     "dms": 17,
+     "channels": 43,
+     "n": 37,
+     "m": 63,
+     "msg": "Settings saved."
+    },
+    "bad:0": [
+     1,
+     1
+    ],
+    "bad:-3": [
+     1,
+     1
+    ],
+    "bad:": [
+     1,
+     1
+    ],
+    "bad:abc": [
+     1,
+     1
+    ],
+    "bad:1e9": [
+     200,
+     200
+    ],
+    "bad:2.5": [
+     200,
+     200
+    ],
+    "final": {
+     "dms": 5,
+     "channels": 5,
+     "n": 5,
+     "m": 5,
+     "msg": "Settings saved."
+    }
+   },
+   "atS": 95,
+   "seconds": 16
+  },
+  {
+   "id": "D1",
+   "area": "Recent DMs",
+   "title": "Order follows the latest message: incoming, outgoing, an older conversation, simultaneous arrivals",
+   "status": "PASS",
+   "detail": {
+    "top": [
+     "rdcad5f2hugo",
+     "rdcad5f2gina",
+     "carol"
+    ]
+   },
+   "atS": 111,
+   "seconds": 4.5
+  },
+  {
+   "id": "D2",
+   "area": "Recent DMs",
+   "title": "N / N+1 boundary and unread transitions",
+   "status": "PASS",
+   "detail": {
+    "entered": "erin",
+    "unreadBefore": 3
+   },
+   "atS": 116,
+   "seconds": 1.4
+  },
+  {
+   "id": "R1",
+   "area": "Important channels",
+   "title": "Known fixture: a direct request in a quiet channel outranks busy chatter; reasons match the source posts",
+   "status": "PASS",
+   "detail": {
+    "quietreq": 0,
+    "busy": 1,
+    "release": 2
+   },
+   "atS": 117,
+   "seconds": 0
+  },
+  {
+   "id": "R2",
+   "area": "Important channels",
+   "title": "M / M+1 boundary, and a request that was dealt with stops ranking high",
+   "status": "PASS",
+   "detail": {
+    "before": 38,
+    "after": 27
+   },
+   "atS": 117,
+   "seconds": 1
+  },
+  {
+   "id": "R3",
+   "area": "Important channels",
+   "title": "Muted, archived and left channels: muted ranks below unmuted, archived and left disappear",
+   "status": "PASS",
+   "detail": {
+    "muted": [
+     17,
+     3
+    ]
+   },
+   "atS": 118,
+   "seconds": 4.8
+  },
+  {
+   "id": "A1",
+   "area": "Model behavior and privacy",
+   "title": "Two models: each task goes to its model; with DMs not allowed nothing from a DM is sent, including a fresh marker",
+   "status": "PASS",
+   "detail": {
+    "requests": 8,
+    "conversations": 28
+   },
+   "atS": 123,
+   "seconds": 3.4
+  },
+  {
+   "id": "A2",
+   "area": "Dashboard and deep links",
+   "title": "Topics across threads, duplicate and completed actions, missing owner or date, all linked to their posts",
+   "status": "PASS",
+   "detail": {
+    "topics": 3,
+    "actions": 4
+   },
+   "atS": 127,
+   "seconds": 0
+  },
+  {
+   "id": "A3",
+   "area": "Dashboard and deep links",
+   "title": "Edited evidence updates the result; deleted evidence removes it, even when the model answers late",
+   "status": "PASS",
+   "detail": {},
+   "atS": 127,
+   "seconds": 27.6
+  },
+  {
+   "id": "A4",
+   "area": "Dashboard and deep links",
+   "title": "Links reach the exact message inside and outside N and M; the lists stay as configured",
+   "status": "PASS",
+   "detail": {
+    "far-away runbook": "outside",
+    "budget numbers": "outside",
+    "review the release notes": "any"
+   },
+   "atS": 154,
+   "seconds": 2.6
+  },
+  {
+   "id": "A5",
+   "area": "Model behavior and privacy",
+   "title": "Windows do not multiply analysis: closing and reopening them causes no request",
+   "status": "FAIL",
+   "detail": "requests went from 26 to 28: [{\"model\":\"model-a\",\"tasks\":[\"\\\"topics\\\"\",\"\\\"actions\\\"\"],\"conversations\":[[\"bob\",80,\"2026-12-07T14:46:37.282Z\",\"2026-12-07T18:22:52.500Z\"]]},{\"model\":\"model-b\",\"tasks\":[\"\\\"importance\\\"\",\"\\\"sentiment\\\"\",\"\\\"requests\\\"\"],\"conversations\":[[\"bob\",80,\"2026-12-07T14:46:37.282Z\",\"2026-12-07T18:22:52.500Z\"]]}]",
+   "atS": 157,
+   "seconds": 9.1
+  },
+  {
+   "id": "A6",
+   "area": "Model behavior and privacy",
+   "title": "Malformed, contradictory and rate-limited answers, a fabricated source and embedded instructions do no harm; the endpoint recovers",
+   "status": "PASS",
+   "detail": {
+    "callsWhileLimited": 0
+   },
+   "atS": 166,
+   "seconds": 21.4
+  },
+  {
+   "id": "X1",
+   "area": "Messaging and consistency",
+   "title": "Unicode, multiline, a long message, an attachment and a burst arrive exactly once",
+   "status": "PASS",
+   "detail": {
+    "unicode": 1,
+    "long": 1
+   },
+   "atS": 187,
+   "seconds": 10.4
+  },
+  {
+   "id": "X2",
+   "area": "Messaging and consistency",
+   "title": "A draft survives incoming activity and rapid switching; nothing is stale afterwards",
+   "status": "PASS",
+   "detail": {},
+   "atS": 198,
+   "seconds": 2.1
+  },
+  {
+   "id": "E1",
+   "area": "Concurrent and stale events",
+   "title": "N and M changed during incoming traffic, a view closed during analysis, access revoked while its thread is shown",
+   "status": "PASS",
+   "detail": {},
+   "atS": 200,
+   "seconds": 14.7
+  }
+ ]
+}

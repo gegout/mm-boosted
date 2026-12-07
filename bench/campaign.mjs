@@ -597,7 +597,8 @@ try {
             await S.openFrom('main', 'channels');
             await S.openFrom('dms', 'channels');
             await sleep(6000);
-            assert(stub.analysis().length === before, `requests went from ${before} to ${stub.analysis().length}`);
+            const extra = stub.analysis().slice(before).map((r) => ({model: r.model, tasks: (r.payload?.reply_schema || '').match(/"(topics|actions|importance|sentiment|requests)"/g), conversations: (r.payload?.conversations || []).map((c) => [c.name, (c.messages || []).length, (c.messages || [])[0]?.at, (c.messages || []).at(-1)?.at])}));
+            assert(stub.analysis().length === before, `requests went from ${before} to ${stub.analysis().length}: ${JSON.stringify(extra)}`);
             return {};
         });
         await run('A6', 'Model behavior and privacy', 'Malformed, contradictory and rate-limited answers, a fabricated source and embedded instructions do no harm; the endpoint recovers', async () => {
