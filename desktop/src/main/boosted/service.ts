@@ -13,6 +13,8 @@ import {
     buildBatchRequest,
     cleanText,
     conversationDigest,
+    coveredPosts,
+    onlyAged,
     displayName,
     isDirect,
     listDirectMessages,
@@ -27,6 +29,7 @@ import {
     tasksByEndpoint,
     visiblePosts,
     type ConversationInput,
+    type CoveredPost,
 } from 'common/boosted/analysis';
 import type {
     AnalysisTask,
@@ -86,9 +89,13 @@ type TaskResult = {digest: string; by: string; at: number};
 type CachedAnalysis = {
     value: ConversationAnalysis;
     tasks: Partial<Record<AnalysisTask, TaskResult>>;
+
+    // The messages behind each digest a task was run on, to tell a conversation whose
+    // messages only grew too old from one that changed (see onlyAged).
+    covered?: Record<string, CoveredPost[]>;
 };
 
-type Job = {key: string; channelId: string; endpoint: ModelEndpoint; tasks: AnalysisTask[]; digest: string};
+type Job = {key: string; channelId: string; endpoint: ModelEndpoint; tasks: AnalysisTask[]; digest: string; covered: CoveredPost[]};
 type Batch = {endpoint: ModelEndpoint; tasks: AnalysisTask[]; jobs: Job[]};
 
 const statusSchema = Joi.object({
@@ -646,9 +653,13 @@ export class BoostedService extends EventEmitter {
         const jobs: Array<Job & {size: number}> = [];
         const now = Date.now();
         let waiting = false; // a paused model still has work to do
+        const since = this.windowStart();
         for (const {channel, posts} of candidates) {
             const digest = conversationDigest(posts);
             const cached = this.analyses.get(channel.id);
+
+            // Up to date: run on these very messages, or on these and some that have left the window since
+            const current = (result?: TaskResult) => Boolean(result && (result.digest === digest || onlyAged(cached?.covered?.[result.digest], posts, since)));
             for (const [endpointId, tasks] of tasksByEndpoint(settings, channel.type)) {
                 const endpoint = settings.endpoints.find((e) => e.id === endpointId)!;
                 if ((this.pausedUntil.get(endpointId) ?? 0) > now) {
@@ -656,7 +667,7 @@ export class BoostedService extends EventEmitter {
                     continue;
                 }
                 const by = `${endpoint.id}:${endpoint.model}`;
-                const needed = tasks.filter((t) => cached?.tasks[t]?.digest !== digest || cached?.tasks[t]?.by !== `${by}:${promptVersion(settings.prompts, t)}`);
+                const needed = tasks.filter((t) => !current(cached?.tasks[t]) || cached?.tasks[t]?.by !== `${by}:${promptVersion(settings.prompts, t)}`);
                 if (!needed.length) {
                     continue;
                 }
@@ -665,7 +676,7 @@ export class BoostedService extends EventEmitter {
                 if (this.inFlight.has(key) || (failedAt && now - failedAt < FAILURE_RETRY_MS)) {
                     continue;
                 }
-                jobs.push({key, channelId: channel.id, endpoint, tasks: needed, digest, size: Math.min(posts.length, MAX_MESSAGES_PER_REQUEST)});
+                jobs.push({key, channelId: channel.id, endpoint, tasks: needed, digest, covered: coveredPosts(posts), size: Math.min(posts.length, MAX_MESSAGES_PER_REQUEST)});
             }
         }
 
@@ -766,6 +777,10 @@ export class BoostedService extends EventEmitter {
                         cached.value.importance = parsed.importance;
                     }
                 }
+
+                // Keep the messages of the digests still in use, and only those
+                const inUse = new Set(Object.values(cached.tasks).map((t) => t.digest));
+                cached.covered = {...Object.fromEntries(Object.entries(cached.covered ?? {}).filter(([d]) => inUse.has(d))), [job.digest]: job.covered};
                 this.analyses.set(job.channelId, cached);
                 this.failed.delete(job.key);
             }

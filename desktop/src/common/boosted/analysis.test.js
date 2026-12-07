@@ -7,11 +7,13 @@ import {
     buildModelRequest,
     channelFeatures,
     conversationDigest,
+    coveredPosts,
     groupActions,
     groupTopics,
     listDirectMessages,
     listSentiments,
     listTone,
+    onlyAged,
     parseBatchReply,
     parseModelReply,
     promptVersion,
@@ -81,6 +83,30 @@ describe('common/boosted/analysis', () => {
         it('visiblePosts leaves out deleted, system and old messages', () => {
             const posts = [post('ok'), post('gone', {delete_at: 1}), post('joined', {type: 'system_join_channel'}), post('old', {create_at: NOW - (100 * HOUR)})];
             expect(visiblePosts(posts, NOW - (72 * HOUR)).map((p) => p.message)).toEqual(['ok']);
+        });
+    });
+
+    describe('messages that only grew too old', () => {
+        const old = post('an old remark', {create_at: NOW - (80 * HOUR)});
+        const kept = post('still recent');
+        const also = post('recent too');
+        const covered = coveredPosts([old, kept, also]);
+        const since = NOW - (72 * HOUR);
+
+        it('counts a conversation as unchanged when messages left the analysis window and nothing else happened', () => {
+            expect(conversationDigest([kept, also])).not.toBe(conversationDigest([old, kept, also]));
+            expect(onlyAged(covered, [kept, also], since)).toBe(true);
+            expect(onlyAged(covered, [old, kept, also], NOW - (90 * HOUR))).toBe(true);
+        });
+        it('does not when a message was added, edited, deleted or is missing', () => {
+            expect(onlyAged(covered, [kept, also, post('new')], since)).toBe(false);
+            expect(onlyAged(covered, [kept, {...also, edit_at: NOW}], since)).toBe(false);
+            expect(onlyAged(covered, [kept], since)).toBe(false);
+            expect(onlyAged(covered, [also, kept], since)).toBe(false);
+            expect(onlyAged(undefined, [kept, also], since)).toBe(false);
+        });
+        it('holds for a conversation whose messages have all left', () => {
+            expect(onlyAged(coveredPosts([old]), [], since)).toBe(true);
         });
     });
 

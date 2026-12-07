@@ -156,7 +156,30 @@ export function visiblePosts(posts: MMPost[], since: number): MMPost[] {
  * reply counts also touch a post on the server, but they do not change what was said.
  */
 export function conversationDigest(posts: MMPost[]): string {
-    return hashString(posts.map((p) => `${p.id}:${p.edit_at ?? 0}:${p.delete_at}`).join('|'));
+    return hashString(posts.map(postMark).join('|'));
+}
+
+const postMark = (p: MMPost) => `${p.id}:${p.edit_at ?? 0}:${p.delete_at}`;
+
+/** What is remembered of each message a model was given: its id, when it was written, its state. */
+export type CoveredPost = [id: string, createAt: number, mark: string];
+
+export function coveredPosts(posts: MMPost[]): CoveredPost[] {
+    return posts.map((p) => [p.id, p.create_at, postMark(p)]);
+}
+
+/**
+ * True when the conversation holds exactly the messages a model was given, less those that have
+ * left the analysis window since. A message growing too old changes the conversation's digest,
+ * but there is nothing new to ask a model about: what it said of the messages that remain still
+ * stands, and what rested on the ones that left is dropped with them.
+ */
+export function onlyAged(covered: CoveredPost[] | undefined, posts: MMPost[], since: number): boolean {
+    if (!covered) {
+        return false;
+    }
+    const kept = covered.filter((c) => c[1] >= since);
+    return kept.length === posts.length && kept.every((c, i) => c[2] === postMark(posts[i]));
 }
 
 // ---- model request ----------------------------------------------------------
