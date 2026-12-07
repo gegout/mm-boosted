@@ -1,7 +1,7 @@
 // Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import type {BrowserWindow} from 'electron';
+import {BrowserWindow} from 'electron';
 
 import {Logger} from 'common/log';
 
@@ -44,8 +44,10 @@ const PROBE = `new Promise((resolve) => {
  * and yet it gets no frame. When a window in the background is found like that twice in a row,
  * it is mapped again and minimised by the application itself, which leaves it where the
  * compositor had put it (minimised, in the task bar) and lets the browser know, so that it
- * stops drawing. A window that is merely covered by another keeps getting its frames and is
- * left alone, and so is one whose page knows it is hidden.
+ * stops drawing. A window whose page knows it is hidden is left alone. A window that is fully
+ * covered looks the same as a minimised one from here, so nothing is done while any window of
+ * the application has the focus: the cost of that is that a minimised window is only settled
+ * once the person has left the application or minimised all of it.
  *
  * Set MM_BOOSTED_NO_UNSHOWN_GUARD=1 to switch this off.
  */
@@ -113,7 +115,13 @@ export class UnshownGuard {
 
     // Only a window that the application believes to be on screen is in question, and not one
     // that could not be settled before (until it has been used again).
-    private inQuestion = () => !this.win.isDestroyed() && !this.settled && this.attempts < MAX_SETTLES_IN_A_ROW && this.win.isVisible() && !this.win.isMinimized() && !this.win.webContents.isDestroyed() && !this.win.webContents.isLoading();
+    //
+    // And only while no window of the application has the focus. A window that is fully
+    // covered by another gets no frames either under such a compositor, and cannot be told from
+    // a minimised one; minimising it would be wrong. While the person works in one of our
+    // windows, the others are therefore left alone, covered or minimised. With every window
+    // minimised, or the person in another application, none of ours has the focus.
+    private inQuestion = () => !this.win.isDestroyed() && !this.settled && this.attempts < MAX_SETTLES_IN_A_ROW && BrowserWindow.getFocusedWindow() === null && this.win.isVisible() && !this.win.isMinimized() && !this.win.webContents.isDestroyed() && !this.win.webContents.isLoading();
 
     private probe = async (): Promise<string> => {
         let answer: Promise<string>;

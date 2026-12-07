@@ -1,10 +1,17 @@
 // Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
+import {BrowserWindow} from 'electron';
 import {EventEmitter} from 'events';
 
 import {UnshownGuard} from 'app/windows/unshownGuard';
 import {Logger} from 'common/log';
+
+jest.mock('electron', () => ({
+    BrowserWindow: {
+        getFocusedWindow: jest.fn(() => null),
+    },
+}));
 
 // The loggers of the tests share their functions: this one stands for the guard's own.
 const log = new Logger('UnshownGuard');
@@ -65,6 +72,9 @@ describe('app/windows/unshownGuard', () => {
         delete process.env.MM_BOOSTED_NO_UNSHOWN_GUARD;
         delete process.env.MM_BOOSTED_GUARD_TRACE;
         win = makeWindow();
+
+        // No window of the application has the focus, unless a test says otherwise
+        BrowserWindow.getFocusedWindow.mockReturnValue(null);
         probes = () => win.webContents.executeJavaScript.mock.calls.length;
     });
     afterEach(() => {
@@ -526,8 +536,7 @@ describe('app/windows/unshownGuard', () => {
             expect(win.showInactive).toHaveBeenCalledTimes(1);
         });
 
-        it('settles a window that has the focus and never lost it', async () => {
-            win.state.focused = true;
+        it('settles a window that never said it lost the focus, while no window has it', async () => {
             win.webContents.executeJavaScript.mockResolvedValue('none');
             await pass(15000);
             expect(probes()).toBe(1);
@@ -541,18 +550,54 @@ describe('app/windows/unshownGuard', () => {
             expect(win.minimize).toHaveBeenCalledTimes(1);
         });
 
-        it('settles a window that got the focus between the look and its confirmation', async () => {
-            answers('none', 'none');
+        it.each([
+            ['another window', () => ({})],
+            ['the window itself', () => win],
+        ])('does not settle a window when %s gets the focus between the look and its confirmation', async (_, focused) => {
+            win.webContents.executeJavaScript.mockResolvedValue('none');
             win.emit('blur');
             await pass(2000);
             expect(probes()).toBe(1);
 
-            win.state.focused = true;
-            win.emit('focus');
+            BrowserWindow.getFocusedWindow.mockReturnValue(focused());
+            await pass(2000);
+            expect(probes()).toBe(1); // the confirmation is not even asked for
+            expect(log.silly).toHaveBeenLastCalledWith('looked again', {title: 'A window', answer: 'not asked'});
+            await pass(3000);
+            expect(win.hide).not.toHaveBeenCalled();
+            expect(win.showInactive).not.toHaveBeenCalled();
+            expect(win.minimize).not.toHaveBeenCalled();
+
+            // It is still watched, and settled once no window has the focus any more
+            expect(jest.getTimerCount()).toBe(1);
+            BrowserWindow.getFocusedWindow.mockReturnValue(null);
+            await pass(2000);
+            expect(probes()).toBe(2); // 5 s after the look that was not confirmed
+            await pass(2000);
+            expect(probes()).toBe(3);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+        });
+
+        it('does not settle a window when another gets the focus between the confirmation and the settle', async () => {
+            answers('none');
+            let confirm;
+            win.emit('blur');
+            await pass(2000);
+            win.webContents.executeJavaScript.mockReturnValueOnce(new Promise((resolve) => {
+                confirm = resolve;
+            }));
             await pass(2000);
             expect(probes()).toBe(2);
-            expect(win.hide).toHaveBeenCalledTimes(1);
-            expect(win.showInactive).toHaveBeenCalledTimes(1);
+
+            BrowserWindow.getFocusedWindow.mockReturnValue({});
+            confirm('none');
+            await pass(1000);
+            expect(log.silly).toHaveBeenLastCalledWith('looked again', {title: 'A window', answer: 'none'});
+            expect(win.hide).not.toHaveBeenCalled();
+            expect(win.showInactive).not.toHaveBeenCalled();
+            expect(win.minimize).not.toHaveBeenCalled();
+            expect(log.info).not.toHaveBeenCalled();
+            expect(jest.getTimerCount()).toBe(1); // watched still
         });
 
         it('asks for the minimise at most 10 times', async () => {
@@ -994,6 +1039,36 @@ describe('app/windows/unshownGuard', () => {
             expect(log.warn).not.toHaveBeenCalled();
         });
 
+        it('starts the count over when a settle leaves the window minimised: fail, success, fail is not given up', async () => {
+            win.webContents.executeJavaScript.mockResolvedValue('none');
+            win.emit('blur');
+            await pass(4000 + 3000); // the first settle fails
+            expect(win.hide).toHaveBeenCalledTimes(1);
+            expect(jest.getTimerCount()).toBe(1);
+
+            minimises();
+            await pass(15000 + 2000 + 3000); // the second leaves the window minimised
+            expect(win.hide).toHaveBeenCalledTimes(2);
+            expect(log.warn).not.toHaveBeenCalled();
+            expect(jest.getTimerCount()).toBe(0);
+
+            // Brought back without the focus, and the minimise is not reported any more
+            win.minimize.mockImplementation(() => {});
+            win.state.minimized = false;
+            win.emit('restore');
+            await pass(15000 + 2000 + 3000); // the third fails: the first in a row again
+            expect(win.hide).toHaveBeenCalledTimes(3);
+            expect(log.warn).not.toHaveBeenCalled();
+            expect(jest.getTimerCount()).toBe(1);
+
+            // Only a second failure in a row is given up
+            await pass(15000 + 2000 + 3000);
+            expect(win.hide).toHaveBeenCalledTimes(4);
+            expect(log.warn).toHaveBeenCalledTimes(1);
+            expect(log.warn).toHaveBeenCalledWith(WARNING, {title: 'A window'});
+            expect(jest.getTimerCount()).toBe(0);
+        });
+
         it('does not warn about a window that is destroyed during the 3 s', async () => {
             win.webContents.executeJavaScript.mockResolvedValue('none');
             win.emit('blur');
@@ -1040,7 +1115,34 @@ describe('app/windows/unshownGuard', () => {
             expect(win.minimize).not.toHaveBeenCalled();
         });
 
-        it('probes a window that has the focus like any other', async () => {
+        it.each([
+            ['another window', () => ({})],
+            ['the window itself', () => win],
+        ])('does not probe at all while %s has the focus, and probes at the next look once none has', async (_, focused) => {
+            BrowserWindow.getFocusedWindow.mockReturnValue(focused());
+            win.webContents.executeJavaScript.mockResolvedValue('none');
+            win.emit('blur');
+            await pass(2000 + 5000 + 15000 + 15000);
+            expect(BrowserWindow.getFocusedWindow).toHaveBeenCalled();
+            expect(probes()).toBe(0);
+            expect(log.silly).not.toHaveBeenCalled();
+            expect(win.hide).not.toHaveBeenCalled();
+            expect(win.minimize).not.toHaveBeenCalled();
+            expect(jest.getTimerCount()).toBe(1); // looked at again later all the same
+
+            BrowserWindow.getFocusedWindow.mockReturnValue(null);
+            await pass(14950);
+            expect(probes()).toBe(0);
+            await pass(50);
+            expect(probes()).toBe(1);
+
+            // And the window is settled as any other
+            await pass(2000);
+            expect(probes()).toBe(2);
+            expect(win.hide).toHaveBeenCalledTimes(1);
+        });
+
+        it('asks the application which window has the focus, not the window itself', async () => {
             win.state.focused = true;
             win.emit('blur');
             await pass(2000);
@@ -1048,6 +1150,7 @@ describe('app/windows/unshownGuard', () => {
             await pass(5000);
             expect(probes()).toBe(2);
             expect(win.isFocused).not.toHaveBeenCalled();
+            expect(BrowserWindow.getFocusedWindow).toHaveBeenCalledTimes(2);
         });
 
         it('does not probe a window whose page is destroyed', async () => {
