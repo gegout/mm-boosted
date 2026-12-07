@@ -1,0 +1,193 @@
+{
+ "scenario": "functional",
+ "label": "p3final5",
+ "variant": "p3final5",
+ "at": "2026-12-07T21:32:24.040Z",
+ "commit": "0c2c023",
+ "compositor": "labwc",
+ "passed": 10,
+ "failed": 0,
+ "checks": [
+  {
+   "id": "F1",
+   "title": "Login through the login page; Main shows the signed-in user after the first sync",
+   "pass": true,
+   "ms": 3953,
+   "detail": {
+    "dms": 10,
+    "channels": 10
+   }
+  },
+  {
+   "id": "F2",
+   "title": "Main, Direct messages and Channels are three native windows, each list window with its own Mattermost view",
+   "pass": true,
+   "ms": 1918,
+   "detail": {
+    "openMs": {
+     "dms": 52,
+     "channels": 50
+    }
+   }
+  },
+  {
+   "id": "F3",
+   "title": "Profile: a field edited from Main is stored by the server, and a refused value is reported",
+   "pass": true,
+   "ms": 1082,
+   "detail": {
+    "nickname": "Nick d55c4e"
+   }
+  },
+  {
+   "id": "F4",
+   "title": "N and M apply at once, each to its own window",
+   "pass": true,
+   "ms": 843,
+   "detail": {
+    "3/4": [
+     3,
+     4
+    ],
+    "5/7": [
+     5,
+     7
+    ]
+   }
+  },
+  {
+   "id": "F5",
+   "title": "Seed: with a model assigned, the fixture yields more than five entries a section and ten conversations a tone list",
+   "pass": true,
+   "ms": 1309,
+   "detail": {
+    "mine": 9,
+    "waiting": 7,
+    "topics": 9,
+    "toneDms": 10,
+    "toneChannels": 10,
+    "modelRequests": 11
+   }
+  },
+  {
+   "id": "F6",
+   "title": "Dashboard, standard view: five entries in each section",
+   "pass": true,
+   "ms": 915,
+   "detail": {
+    "actions": 5,
+    "waiting": 5,
+    "byTopic": 5,
+    "topics": 5
+   }
+  },
+  {
+   "id": "F7",
+   "title": "Dashboard links reach the exact message, in the window its conversation belongs to",
+   "pass": true,
+   "ms": 1779,
+   "detail": {
+    "far-away runbook": {
+     "ms": 558,
+     "through": "link request"
+    },
+    "budget numbers": {
+     "ms": 548,
+     "through": "link request"
+    }
+   }
+  },
+  {
+   "id": "F8",
+   "title": "Refresh reads the server again and asks no model when nothing changed",
+   "pass": true,
+   "ms": 3624,
+   "detail": {
+    "syncedLater": 4308,
+    "serverCalls": 6
+   }
+  },
+  {
+   "id": "F9",
+   "title": "Sentiment view: ten conversations in each list, scored; the standard view comes back unchanged and the choice is kept",
+   "pass": true,
+   "ms": 3268,
+   "detail": {
+    "lists": {
+     "dms": 10,
+     "channels": 10
+    },
+    "scores": [
+     "-0.7",
+     "-0.2",
+     "0.4",
+     "0.4",
+     "0.4",
+     "0.4"
+    ]
+   }
+  },
+  {
+   "id": "F10",
+   "title": "One model request per conversation and task set: nothing was analysed twice",
+   "pass": true,
+   "ms": 12,
+   "detail": {
+    "conversationsSent": 41,
+    "requests": 12
+   }
+  }
+ ],
+ "surfaces": [
+  {
+   "url": "loadingScreen.html",
+   "pid": 1017967,
+   "window": null
+  },
+  {
+   "url": "server/mock/channels/release-d55c4e",
+   "pid": 1017963,
+   "window": "Channels - Electron"
+  },
+  {
+   "url": "boosted.html?view=channels",
+   "pid": 1017482,
+   "window": "Channels - Electron"
+  },
+  {
+   "url": "loadingScreen.html",
+   "pid": 1017869,
+   "window": null
+  },
+  {
+   "url": "server/mock/messages/@alice",
+   "pid": 1017866,
+   "window": "Direct messages - Electron"
+  },
+  {
+   "url": "boosted.html?view=dms",
+   "pid": 1017482,
+   "window": "Direct messages - Electron"
+  },
+  {
+   "url": "loadingScreen.html",
+   "pid": 1017496,
+   "window": null
+  },
+  {
+   "url": "server/mock/channels/town-square",
+   "pid": 1017483,
+   "window": null
+  },
+  {
+   "url": "index.html",
+   "pid": 1017482,
+   "window": "Town Square - Mock - Electron"
+  }
+ ],
+ "subscriptions": {
+  "opened": 4,
+  "open": 3,
+  "peak": 3
+ }
+}

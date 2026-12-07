@@ -1,5 +1,7 @@
 # End-to-end stability report: three-window desktop application
 
+**Phase 3 update, 2026-12-07: PASS on build `0c2c023`.** The two items left open below (idle CPU while minimised, soak memory growth) were reopened and fixed in Phase 3. Full campaign `campaign-p3-final5`: 42 of 42; minimised CPU 0.41% (repeat 0.38%), soak growth 0.7% (repeat 2.8%), budgets unchanged. Details, causes and every failed run are in `BENCHMARK_REPORT.md`. What follows is the record as it stood before Phase 3.
+
 **Final verdict: BLOCKED, with both open items deferred by the user.** On 2026-12-05 the user
 decided that the soak memory growth and the idle CPU while minimised are minor from now on and will
 be looked at later. They no longer hold up other work. The verdict is not changed to PASS: the

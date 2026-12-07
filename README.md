@@ -16,6 +16,11 @@ runtime.
   is asked of you and by when, in any language. Without a model, channels are ranked by
   mentions, requests (English wording only), unread activity and recency.
 - **One server, no tabs.** Upstream's multi-server and tab code is removed.
+- **One Mattermost page per list window.** The background page is released while a list
+  window is open, and the application's own pages share one renderer: three windows idle
+  use about 555 MiB and 3 renderer processes (702 MiB and 6 before).
+- **Quiet when minimised**, also under compositors that do not tell a window it was
+  minimised, and memory is given back once the windows are idle.
 - **Fewer processes at startup.** The downloads dropdown and downloads
   menu renderers are created when needed (starting as the pointer reaches their button) and
   freed a minute after close, instead of living from launch.

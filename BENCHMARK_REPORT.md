@@ -1,5 +1,172 @@
 # mm-boosted benchmark report
 
+# Phase 3: lighter in use, quiet when minimised, memory given back
+
+**Verdict: PASS.** Both budgets hold on the final build in the full campaign and in an independent repeat of the soak, the functional campaign passes 42 of 42, and each confirmed bottleneck has a verified fix. One measurement asked for was not made: the paired minimised measurement on the real GNOME session (see Gates)****
+
+- Starting build `51bf877` (end of Phase 2), final build `0c2c023` (frozen as `p3final5`); both measured as frozen
+  production bundles, unpackaged, on 2026-12-07.
+- One machine (Intel Core 7 250H, 20 logical CPUs, Linux 7.0), headless labwc compositor with
+  the GPU on (the compositor that produced the earlier CPU failure), mock Mattermost server
+  `mm-mock` in a local container, account `tester`, disposable profile, deterministic model
+  stub, all traffic through the counting relay.
+- Budgets unchanged (`bench/e2e/budgets.mjs`, fixed 2026-12-03): idle CPU below 1% of one
+  logical core, foreground and minimised; soak memory growth at most 5% between the first
+  and last idle checkpoints (median PSS of the whole process tree over 8 minutes, same
+  windows open, analysis queue drained).
+
+## Starting build, final build, difference
+
+Full campaign (`bench/campaign.mjs`, 42 cases, 75-minute soak in one session).
+
+| Measure | Starting build | Final build | Difference | Samples |
+| --- | --- | --- | --- | --- |
+| Idle CPU, all windows minimised (% of one core) | **1.24** | **0.41** (repeat 0.38) | −0.83 points | one 8-minute window per run; final build measured in two independent sessions |
+| Idle CPU, foreground, first / last checkpoint | 0.44 / 0.47 | 0.50 / 0.37 (repeat 0.44 / 0.42) | within noise | 8-minute windows |
+| Memory, three windows idle, first checkpoint (MiB PSS) | 698 | 570 (repeat 573) | −128 (−18%) | median of 96 samples |
+| Memory, last checkpoint | 742 | 574 (repeat 589) | −168 (−23%) | median of 96 samples |
+| Soak growth, absolute and relative | **+44 MiB, 6.3%** | **+4 MiB, 0.7%** (repeat +16 MiB, 2.8%) | budget 5% | 345–410 activity cycles per run, none failed |
+| Peak during the soak (end of an activity phase) | 1,080 | 934 (repeat 890) | −146 (−14%) | single readings |
+| Main process, first → last checkpoint | 131 → 150 (+19) | 130 → 141 (+11); repeat 128 → 143 (+15) | −8 / −4 MiB of growth | — |
+| Renderer processes, three windows | 6 | 3 | −3 | — |
+| Mattermost pages (and their websockets) | 3 | 2 | −1 | — |
+| Memory, Main alone after the list windows close | 469 | 482 | +13 (+3%) | single readings |
+| Startup, signed in, to first sync (ms, median / p95) | 2,160 / 2,211 | 1,993 / 2,160 | −167 ms (−8%) | 10 launches each |
+| Open a list window (ms, median / p95) | 66 / 73 (separate run, median / max of 8) | 63 / 108 first open; 58 / 76 reopen | none | final: 10 first opens, 127 reopens in the campaign |
+| Raise an open window (ms, median / max) | 6 / 7 | 6 / 7 | none | 18 each, see note |
+| Switch conversation (ms, median / p95) | 275 / 426 | 226 / 359 | −49 / −67 ms | 438–442 |
+| Send a message, to its presence on the server (ms, median / p95) | 692 / 731 | 646 / 730 | −46 / −1 ms | 200–202 |
+| Incoming message to list update (ms, median / p95) | 684 / 729 | 634 / 681 | −50 / −48 ms | 357–361 |
+| Dashboard link to the exact message (ms, median) | 638 | 566 | −72 ms | 3 each |
+
+Note on the two window timings: they were taken by a separate short run on both builds
+(`openFrom` in `bench/e2e/lib.mjs`, click to the window and its Mattermost view existing). In
+the first final campaign the same case (Q1) reported 385 ms median and failed its 400 ms p95
+budget; that time was the harness's own new step of working out which page serves which
+window, added for the released background view, and not the application. The step is now
+outside the measured time. The run is recorded as it happened (`campaign-p3-final.json`: 41
+of 42, Q1 failed).
+
+Variation: the campaign takes each CPU and memory figure once. The final build was therefore measured twice, in two separate sessions (`campaign-p3-final5`, the full campaign, and `campaign-p3-final5-repeat`, the soak alone): minimised CPU 0.41% and 0.38%, growth 0.7% and 2.8%, first checkpoint 570 and 573 MiB, last 574 and 589 MiB. No model request was made in any idle or minimised window of either run. Earlier runs
+of the same soak on one build differed by up to 30 MiB at the first checkpoint and by 0.2
+points of CPU, so differences of that size between builds mean nothing; the ones claimed here
+are several times larger.
+
+What did not improve: Main alone is 13 MiB heavier after the list windows close, because the
+view that stays is the list view that was last in use, with what it had loaded.
+
+## Gates
+
+| Gate | Result |
+| --- | --- |
+| Idle CPU while minimised below 1% | Pass: 0.41% and 0.38% in two independent sessions |
+| Idle CPU in the foreground below 1% | Pass: 0.50% and 0.37%; repeat 0.44% and 0.42% |
+| Soak memory growth at most 5% | Pass: 0.7% (570 → 574 MiB) and, in the repeat, 2.8% (573 → 589 MiB); original definition |
+| Functional campaign | Pass: 42 of 42 on the final build (`campaign-p3-final5`, 87 minutes of the 180 allowed) |
+| Rewritten scenarios on the final architecture | Pass: `functional` 10/10, `two` 8/8, `dropdown` 8/8 |
+| Unit tests, types, lint (`npm run check`) | Pass: 88 suites, 2,045 tests |
+| Paired minimised measurement on the real GNOME session | Not made in this phase: the user chose hand-testing only when asked. The earlier measurement on GNOME (0.24% minimised, GPU 0.02%, build `8dd2b1d`) stands; the cause fixed here does not arise there, because GNOME tells a minimised window that it is suspended |
+
+## What was wrong, what was done, what it changed
+
+Each change was measured against the starting build and the build before it, and committed
+on its own.
+
+| # | Finding | Change | Commit | Effect, as measured |
+| --- | --- | --- | --- | --- |
+| 1 | The downloads dropdown, its menu, the loading screen and the link-address view each had a renderer process of their own while alive | They are opened by the page of their window and live in its process | `ee6d639` | All five small surfaces on screen together: +5 renderers and +88 MiB before, +1 and +44 MiB after. First open: dropdown 110 → 58 ms, menu 92 → 59 ms, link address 130 → 57–92 ms. Repeat open unchanged (2 ms). Two runs each |
+| 2 | Minimised CPU, first cause: a server view's 15-second housekeeping repaint is never acknowledged by labwc once the window is minimised, and the GPU process retries it at the refresh rate | Only the active window makes that repaint | `eaca9ef` | Paired runs on one build, one list window minimised: GPU process 0.39% with the repaint, 0.02% without. Windows minimised after two minutes of rest: 0.35%, 0.16%, 0.17% in three ten-minute windows |
+| 3 | The sidebar check (every 2.5 s in each list view) was a suspect | None needed | — | 29 runs per view before minimising, 4–5 more in the six minutes after (a sleeping view does not run it); those views at 0.008% CPU |
+| 4 | Three Mattermost pages for one account: the background page did nothing a list page does not do | A list view speaks for the server and the background view is released; the last list view to close becomes the background view without a reload | `302c5fc` | Three windows idle: 702 MiB → 575 MiB. A list window costs about 40 MiB instead of 140. Websockets of the web app: 3 → 2 |
+| 5 | The main page and the two list pages had a renderer each | The list pages are opened by the main page | `302c5fc` | 575 → 555 MiB, renderers 5 → 3 |
+| 6 | Memory growth, main process: after two rounds of activity one collection freed 21.6 MiB of its private memory (119.2 → 97.6 MiB); nothing prompted it to collect while idle | It collects once, twenty seconds after the last view went to sleep | `d378471` | Main process at rest over two rounds: 101 → 105 → 132 MiB before, 97 → 99 → 102 MiB after. Soak growth 6.3% → 1.4% (soak-only run, 408 cycles) |
+| 7 | The views' debugging interface kept a copy of every network payload | Buffers set to zero | `d378471` | About 10–20 MiB less per view at rest (one run each way; not separated further) |
+| 8 | Minimised CPU, second cause: with change 2 the soak still measured 1.14% (GPU 0.73%), because it minimises windows seconds after use and any frame drawn then sticks, not only the housekeeping one | A guard notices a window whose page believes it is visible but gets no frame, maps it again and minimises it from the application's side | `84385f9` | Isolated window that keeps drawing: GPU 0.5–0.6% minimised, 0% after the guard acted. Three windows used and minimised at once: GPU 0.04%. Campaign soak: 1.24% → 0.51% |
+
+Per-state cost of the three windows (`bench/e2e/p3probe.mjs states`, 180 s per state after
+120 s of rest, one run per build):
+
+| State | Starting build | View released (`p3arch`) | Final architecture |
+| --- | --- | --- | --- |
+| Main alone | 445 MiB, 2 renderers | 434, 2 | 433, 2 |
+| Main + Direct messages | 587, 4 | 481, 3 | 471, 2 |
+| Main + Channels | 580, 4 | 475, 3 | 455, 2 |
+| All three | 702, 6 | 575, 5 | 555, 3 |
+| All three, each list window closed and reopened | 708, 6 | 591, 5 | not run |
+
+Architectural conclusion on the three server views: the background view was redundant while
+a list window was open and is released; the two list windows keep separate live pages,
+because they must show and accept typing in two conversations at once (checked by scenario
+`two`: independent drafts, scroll positions, simultaneous sending). What the two remaining
+pages still duplicate (the web app's own data and websocket, one each) is inside the web app
+and was left alone. The model analysis and the lists were already computed once, in the main
+process (scenario `functional` F10: no conversation analysed twice).
+
+## Still true, and not fixed
+
+- Each Mattermost page grows by a few MiB for every few minutes of heavy activity (the web
+  app's store of received messages). Over the 75-minute soak this now stays inside the
+  budget; it is not bounded.
+- The main process still grows 11 to 15 MiB over the soak after its idle collection.
+- The guard acts on a compositor's silence. It was verified on labwc. On GNOME it has
+  nothing to do; other compositors were not tested.
+- Peak memory during activity is 934 MiB against 570 at rest: a page gives back what it no
+  longer needs only when it goes to sleep, a minute after the last activity.
+
+## Failed and discarded runs (all on record in `bench/results/`)
+
+- `campaign-p3-baseline`: 40 of 42. K1 (the two budgets). A6 failed on a check that read a
+  list entry's "model" mark, which the Phase 2 requests task also sets; the check now tests
+  what it names.
+- `campaign-p3-soak-gc` (soak only, build before the guard): growth 1.4%, minimised CPU 1.14%,
+  failed. This is what showed change 2 to be insufficient.
+- `campaign-p3-final`: 41 of 42, Q1 failed on the harness's own identification time (see the
+  note above).
+- First memory-cycle runs used rest periods too short for the views to go to sleep and were
+  stopped; a first per-window minimise run measured before the views slept and a probe
+  reported fractions as percent. Neither is used.
+- `campaign-p3-final-repeat` (build `84385f9`): 41 of 42. K1 failed: four model requests in
+  the minimised window, and minimised CPU 0.95% with the GPU process busy (the guard, then
+  triggered by loss of focus only, had not acted). Two causes, two fixes: messages leaving
+  the 72-hour window no longer cause a new analysis (`2e7ea89`), and the guard watches every
+  window for its whole life (`5961787`).
+- `campaign-p3-final2` (stopped) and `campaign-p3-final3`: failures in A5, F6, L3, L4, W4, W5.
+  A5 was real: in a conversation longer than the 80 messages a model is given, older
+  messages entering and leaving a fetch changed the fingerprint and caused requests
+  (`2dc1b0f`). A page opened for a list window closed before it existed is now let go in a
+  hidden window (`bf1c027`). W5 and W4 ("the compositor shows 2 windows") were the harness:
+  the application of the stopped run was still alive in the same headless compositor and
+  was counted. The `campaign-p3-dbg-*` runs are the diagnosis of these; several of them were
+  taken with that leftover instance present and their timings are not used.
+- The guard now does nothing while any window of the application has the focus
+  (`ca157b1`): a fully covered window gets no frames either and must not be minimised. A
+  minimised window is therefore settled only once the person leaves the application or
+  minimises all of it, which is the state the budget is about.
+- `p3-which-focus-hk`: one run still showed the GPU process busy (0.38%) after change 2; two
+  later runs did not. In hindsight this was the second cause (change 8).
+
+## Reproduction
+
+```bash
+cd desktop && npm ci && npm run build-prod && cd ..
+sh bench/e2e/setup-labwc.sh                                     # once
+sh bench/e2e/freeze.sh p3final5                                 # freeze the built bundle under a name
+BENCH_COMPOSITOR=labwc node bench/campaign.mjs --label run --variant p3final5     # full campaign, about 90 min
+BENCH_COMPOSITOR=labwc node bench/bench.mjs run functional --variant p3final5     # also: dropdown, two
+BENCH_COMPOSITOR=labwc node bench/e2e/p3probe.mjs minimized --variant p3final5--busy 1 --windows 3 --seconds 600
+BENCH_COMPOSITOR=labwc node bench/e2e/p3probe.mjs states --variant p3final
+BENCH_COMPOSITOR=labwc node bench/e2e/p3probe.mjs cycles --variant p3final5--rounds 2 --active 300 --rest 300
+BENCH_COMPOSITOR=labwc node bench/e2e/gputick.mjs               # isolated window, GPU process while minimised
+```
+
+Switches for controlled comparisons, read by the application: `MM_BOOSTED_NO_HOUSEKEEPING`,
+`MM_BOOSTED_NO_UNSHOWN_GUARD`, `MM_BOOSTED_KEEP_BACKGROUND_VIEW`, `MM_BOOSTED_OWN_PROCESS_VIEWS`,
+`MM_BOOSTED_NO_IDLE_COLLECTION`, `MM_BOOSTED_NETWORK_BUFFERS` (each `=1`).
+
+---
+
+# Phases 1 and before: upstream against the fork (2026-12-01 and 2026-12-02)
+
 **Verdict: BLOCKED.** One completion gate is open: the 95th-percentile time to reopen a thread
 is 5.5% higher in the final build than in the starting fork (665 ms against 630 ms, interval
 +2.0% to +8.6%, 32 sessions), which the rule frozen before the work classifies as a regression.
