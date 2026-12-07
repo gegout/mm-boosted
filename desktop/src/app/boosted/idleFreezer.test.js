@@ -130,6 +130,33 @@ describe('app/boosted/idleFreezer', () => {
         expect(states(contents)).toEqual(['frozen']);
     });
 
+    it('asks for the network events without keeping a copy of what the page receives and sends', () => {
+        expect(contents.debugger.sendCommand).toHaveBeenCalledWith('Network.enable', {maxTotalBufferSize: 0, maxResourceBufferSize: 0, maxPostDataSize: 0});
+    });
+
+    it('keeps the default network buffers when MM_BOOSTED_NETWORK_BUFFERS is 1, and only then', () => {
+        const enabled = (value) => {
+            const before = process.env.MM_BOOSTED_NETWORK_BUFFERS;
+            process.env.MM_BOOSTED_NETWORK_BUFFERS = value;
+            const other = makeContents();
+            try {
+                freezer.track(other, {getVisible: jest.fn(() => true), setVisible: jest.fn()});
+                other.emit('did-finish-load');
+            } finally {
+                if (before === undefined) {
+                    delete process.env.MM_BOOSTED_NETWORK_BUFFERS;
+                } else {
+                    process.env.MM_BOOSTED_NETWORK_BUFFERS = before;
+                }
+                other.emit('destroyed');
+            }
+            return other.debugger.sendCommand.mock.calls.filter((c) => c[0] === 'Network.enable');
+        };
+
+        expect(enabled('1')).toEqual([['Network.enable', {}]]);
+        expect(enabled('0')).toEqual([['Network.enable', {maxTotalBufferSize: 0, maxResourceBufferSize: 0, maxPostDataSize: 0}]]);
+    });
+
     it('treats a new document as awake', async () => {
         jest.advanceTimersByTime(QUIET_MS + 20000);
         await flush();

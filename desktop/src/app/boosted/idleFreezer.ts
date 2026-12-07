@@ -1,6 +1,9 @@
 // Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
+import v8 from 'v8';
+import vm from 'vm';
+
 import type {WebContents} from 'electron';
 import {app} from 'electron';
 
@@ -13,6 +16,10 @@ const trace = (message: string, data?: unknown) => (process.env.MM_BOOSTED_FREEZ
 const CHECK_MS = 15 * 1000;
 const POINTER_ECHO_MS = 2000;
 const STALE_REQUEST_MS = 10 * 60 * 1000;
+
+// The main process collects its own garbage this long after the last view went to sleep.
+const COLLECT_AFTER_MS = 20 * 1000;
+let collect: (() => void) | undefined;
 
 /** The part of a view the freezer needs to put a woken page back on screen. */
 export type Showable = {getVisible: () => boolean; setVisible: (visible: boolean) => void};
@@ -153,7 +160,13 @@ export class IdleFreezer {
                 entry.requests.delete(params.requestId);
             }
         });
-        contents.debugger.sendCommand('Network.enable').catch(() => {});
+
+        // Only the start and the end of each request matter here. By default the page would
+        // also keep a copy of what it received and sent (up to 100 MB a page) for a debugger
+        // to look at; nobody will, so nothing is kept. Set MM_BOOSTED_NETWORK_BUFFERS=1 to
+        // compare with the default.
+        const buffers = process.env.MM_BOOSTED_NETWORK_BUFFERS === '1' ? {} : {maxTotalBufferSize: 0, maxResourceBufferSize: 0, maxPostDataSize: 0};
+        contents.debugger.sendCommand('Network.enable', buffers).catch(() => {});
     };
 
     private setState = (entry: Entry, frozen: boolean) => {
@@ -208,6 +221,30 @@ export class IdleFreezer {
         }
     };
 
+    // The main process, unlike a page, has nothing that collects its garbage while it sits idle,
+    // and much of what it handles for the views (notifications, messages of the debugging
+    // interface, windows) is a small object that holds memory outside the JavaScript heap, which
+    // does not count towards the next collection. So once every view sleeps, it collects once.
+    // Set MM_BOOSTED_NO_IDLE_COLLECTION=1 to compare without it.
+    private collectedWhileQuiet = false;
+
+    private collectMainProcess = () => {
+        if (process.env.MM_BOOSTED_NO_IDLE_COLLECTION === '1') {
+            return;
+        }
+        try {
+            if (!collect) {
+                v8.setFlagsFromString('--expose-gc');
+                collect = vm.runInNewContext('gc') as () => void;
+            }
+            const before = process.memoryUsage().heapUsed;
+            collect();
+            trace('collected in the main process', {heapMiB: [Math.round(before / 1048576), Math.round(process.memoryUsage().heapUsed / 1048576)]});
+        } catch (error) {
+            log.debug('could not collect in the main process', {message: (error as Error).message});
+        }
+    };
+
     private check = () => {
         const now = Date.now();
         const blocked = this.isBlocked();
@@ -239,6 +276,16 @@ export class IdleFreezer {
             }
             trace('freeze', {id: contents.id});
             this.setState(entry, true);
+        }
+
+        const views = [...this.entries.values()].filter((entry) => !entry.contents.isDestroyed());
+        if (views.length && views.every((entry) => entry.frozen && now - entry.changedAt > COLLECT_AFTER_MS)) {
+            if (!this.collectedWhileQuiet) {
+                this.collectedWhileQuiet = true;
+                this.collectMainProcess();
+            }
+        } else {
+            this.collectedWhileQuiet = false;
         }
     };
 }
