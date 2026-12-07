@@ -12,7 +12,7 @@ import CallsWidgetWindow from 'app/callsWidgetWindow';
 import MainWindow from 'app/mainWindow/mainWindow';
 import MenuManager from 'app/menus';
 import {createSetNativeTitleBar} from 'app/popoutMenu';
-import {openInternalWindow} from 'app/views/internalView';
+import {discardOpenedPage, openInternalWindow} from 'app/views/internalView';
 import type {MattermostWebContentsView} from 'app/views/MattermostWebContentsView';
 import WebContentsManager from 'app/views/webContentsManager';
 import BaseWindow from 'app/windows/baseWindow';
@@ -154,9 +154,10 @@ export class PopoutManager {
                 // The options carry the page that was opened (not in Electron's type for them)
                 const page = options as Electron.BrowserWindowConstructorOptions & {webContents: Electron.WebContents};
                 if (!ViewManager.getView(viewId)) {
-                    // Asked to close before it existed: the page that was opened is let go
-                    setImmediate(() => !page.webContents.isDestroyed() && page.webContents.close());
-                    return page.webContents;
+                    // Asked to close before it existed. The page that was opened must still be
+                    // given a window (one left without would get a window of its own from the
+                    // browser, which nobody could close): a hidden one, destroyed at once.
+                    return discardOpenedPage(page);
                 }
                 const window = this.createPopoutWindow(view, {webContents: page.webContents, webPreferences: page.webPreferences} as Electron.BrowserWindowConstructorOptions);
                 furnish(window, true);

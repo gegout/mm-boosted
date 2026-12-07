@@ -1,11 +1,16 @@
 // Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import {WebContentsView} from 'electron';
+import {BrowserWindow, WebContentsView} from 'electron';
 
-import {createInternalView, hostInternalViews, openInternalWindow} from './internalView';
+import {createInternalView, discardOpenedPage, hostInternalViews, openInternalWindow} from './internalView';
 
 jest.mock('electron', () => ({
+    BrowserWindow: jest.fn().mockImplementation(() => ({
+        webContents: {discarded: true},
+        isDestroyed: jest.fn(() => false),
+        destroy: jest.fn(),
+    })),
     WebContentsView: jest.fn().mockImplementation(() => {
         const {EventEmitter} = jest.requireActual('events');
         const mockWebContents = new EventEmitter();
@@ -65,6 +70,7 @@ const request = (host, page = PAGE, options) => {
     return given;
 };
 
+const lastWindow = () => BrowserWindow.mock.results[BrowserWindow.mock.results.length - 1].value;
 const lastView = () => WebContentsView.mock.results[WebContentsView.mock.results.length - 1].value;
 
 describe('app/views/internalView', () => {
@@ -689,6 +695,84 @@ describe('app/views/internalView', () => {
             expect(build).toHaveBeenCalledTimes(1);
             expect(answered).toHaveBeenCalledTimes(1);
             expect(answered).toHaveBeenCalledWith(true);
+        });
+
+        it('should answer false and let go of the page when the window cannot be built around it', async () => {
+            const {host, handler} = makeHostWithHandler();
+            const answered = jest.fn();
+            const build = jest.fn(() => {
+                throw new Error('no window');
+            });
+            openInternalWindow(host, WINDOW_PAGE, build).then(answered);
+            const {url, name} = lastRequest(host);
+            const {createWindow} = handler({url, frameName: name});
+            expect(BrowserWindow).not.toHaveBeenCalled();
+
+            const options = {webPreferences: {preload: '/preload/internalAPI.js'}, webContents: {}, show: true};
+            const contents = createWindow(options);
+
+            // The page gets a hidden window of its own, and that is what the browser is given
+            expect(build).toHaveBeenCalledTimes(1);
+            expect(build).toHaveBeenCalledWith(options);
+            expect(BrowserWindow).toHaveBeenCalledTimes(1);
+            expect(BrowserWindow).toHaveBeenCalledWith({...options, show: false});
+            const discarded = lastWindow();
+            expect(contents).toBe(discarded.webContents);
+            expect(discarded.destroy).not.toHaveBeenCalled();
+            expect(WebContentsView).not.toHaveBeenCalled();
+
+            await flushPromises();
+            expect(answered).toHaveBeenCalledTimes(1);
+            expect(answered).toHaveBeenCalledWith(false);
+
+            jest.advanceTimersByTime(0);
+            expect(discarded.destroy).toHaveBeenCalledTimes(1);
+
+            // Nothing more comes of it: not a second answer, not a second window
+            expect(handler({url, frameName: name})).toEqual({action: 'deny'});
+            jest.advanceTimersByTime(OPEN_TIMEOUT_MS * 2);
+            await flushPromises();
+            expect(build).toHaveBeenCalledTimes(1);
+            expect(answered).toHaveBeenCalledTimes(1);
+            expect(BrowserWindow).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    describe('discardOpenedPage', () => {
+        it('should give the page a hidden window made from the options, and hand back its page', () => {
+            const options = {webPreferences: {preload: '/preload/internalAPI.js'}, webContents: {}, width: 300};
+            const contents = discardOpenedPage(options);
+
+            expect(BrowserWindow).toHaveBeenCalledTimes(1);
+            expect(BrowserWindow).toHaveBeenCalledWith({...options, show: false});
+            expect(contents).toBe(lastWindow().webContents);
+            expect(options).not.toHaveProperty('show'); // the options are left as they were
+        });
+
+        it('should hide the window whatever the options say', () => {
+            discardOpenedPage({show: true, width: 300});
+
+            expect(BrowserWindow).toHaveBeenCalledWith({show: false, width: 300});
+        });
+
+        it('should destroy the window right after, and not before', () => {
+            discardOpenedPage({});
+            const window = lastWindow();
+            expect(window.destroy).not.toHaveBeenCalled();
+
+            jest.advanceTimersByTime(0);
+            expect(window.isDestroyed).toHaveBeenCalledTimes(1);
+            expect(window.destroy).toHaveBeenCalledTimes(1);
+        });
+
+        it('should leave alone a window that is destroyed already', () => {
+            discardOpenedPage({});
+            const window = lastWindow();
+            window.isDestroyed.mockReturnValue(true);
+
+            jest.advanceTimersByTime(0);
+            expect(window.isDestroyed).toHaveBeenCalledTimes(1);
+            expect(window.destroy).not.toHaveBeenCalled();
         });
     });
 });

@@ -2,7 +2,7 @@
 // See LICENSE.txt for license information.
 
 import type {WebContents} from 'electron';
-import {WebContentsView} from 'electron';
+import {BrowserWindow, WebContentsView} from 'electron';
 
 import {Logger} from 'common/log';
 import {getLocalPreload} from 'main/utils';
@@ -159,13 +159,22 @@ export function openInternalWindow(host: WebContents | undefined, page: string, 
                 } catch (error) {
                     // Nothing was built around the page: it is let go and the caller told so
                     log.error('a window could not be built around its page', {page, message: (error as Error).message});
-                    const opened = (options as {webContents: WebContents}).webContents;
-                    setImmediate(() => !opened.isDestroyed() && opened.close());
                     finish(false);
-                    return opened;
+                    return discardOpenedPage(options);
                 }
             },
         });
         host.executeJavaScript(`void window.open(${JSON.stringify(INTERNAL + page)}, ${JSON.stringify(name)})`, true).catch(() => finish(false));
     });
+}
+
+/**
+ * Lets go of a page that was opened for a window nobody wants any more. It is given a hidden
+ * window, destroyed at once: a page handed back without a window would be shown by the browser
+ * in a window of its own, which the application does not know and could never close.
+ */
+export function discardOpenedPage(options: Electron.BrowserWindowConstructorOptions): WebContents {
+    const window = new BrowserWindow({...options, show: false});
+    setImmediate(() => !window.isDestroyed() && window.destroy());
+    return window.webContents;
 }

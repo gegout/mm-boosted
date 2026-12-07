@@ -6,7 +6,7 @@
 import {SIDEBAR_STOP_SCRIPT} from 'app/boosted/sidebarHider';
 import CallsWidgetWindow from 'app/callsWidgetWindow';
 import MainWindow from 'app/mainWindow/mainWindow';
-import {openInternalWindow} from 'app/views/internalView';
+import {discardOpenedPage, openInternalWindow} from 'app/views/internalView';
 import WebContentsManager from 'app/views/webContentsManager';
 import BaseWindow from 'app/windows/baseWindow';
 import {
@@ -50,6 +50,7 @@ jest.mock('app/mainWindow/mainWindow', () => ({
 }));
 jest.mock('app/views/internalView', () => ({
     openInternalWindow: jest.fn(),
+    discardOpenedPage: jest.fn(),
 }));
 
 jest.mock('app/windows/baseWindow', () => {
@@ -1163,18 +1164,18 @@ describe('PopoutManager', () => {
             expect(popoutManager.onViewFurnished).not.toHaveBeenCalled();
         });
 
-        it('should not be made at all when its view was removed before the page opened: the page is closed', async () => {
+        it('should not be made at all when its view was removed before the page opened: the page is discarded', async () => {
             ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
             views = [];
             const opened = makeOpened();
+            const discarded = {id: 'discarded'};
+            discardOpenedPage.mockReturnValue(discarded);
 
             const contents = build(opened);
 
-            // The window open handler still gets the page it opened, which goes right after
-            expect(contents).toBe(opened.webContents);
-            expect(opened.webContents.close).not.toHaveBeenCalled();
-            await new Promise((resolve) => setImmediate(resolve));
-            expect(opened.webContents.close).toHaveBeenCalledTimes(1);
+            // The page is handed to the helper that gives it a hidden window and destroys it
+            expect(discardOpenedPage).toHaveBeenCalledWith(opened);
+            expect(contents).toBe(discarded);
 
             answer(true);
             await flush();
@@ -1183,19 +1184,6 @@ describe('PopoutManager', () => {
             expect(mockBaseWindow.browserWindow.loadURL).not.toHaveBeenCalled();
             expect(popoutManager.onViewFurnished).not.toHaveBeenCalled();
             expect(popoutManager.getWindow('list-view-id')).toBeUndefined();
-        });
-
-        it('should not close a page that is already gone when its view was removed before it opened', async () => {
-            ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
-            views = [];
-            const opened = makeOpened();
-            opened.webContents.isDestroyed.mockReturnValue(true);
-
-            build(opened);
-            await new Promise((resolve) => setImmediate(resolve));
-
-            expect(opened.webContents.close).not.toHaveBeenCalled();
-            expect(BaseWindow).not.toHaveBeenCalled();
         });
 
         it('should not concern an ordinary window, which is made at once and loads its own page', () => {
