@@ -5,7 +5,18 @@
 
 // Must stay first: see earlyDataDir.ts.
 import './earlyDataDir';
+
+import {app} from 'electron';
+
 import {initialize} from './initialize';
+
+// The desktop shows a window under the launcher entry whose name the window announces, with
+// that entry's icon. A packaged build takes the name from package.json; a build run straight
+// from the sources would announce itself as "electron" and get the desktop's default icon.
+// Said here, before any window exists, every run is mm-boosted in the dock and task switcher.
+if (process.platform === 'linux') {
+    app.setDesktopName('mm-boosted.desktop');
+}
 
 // TODO: Singletons, we need DI :D
 import('app/mainWindow/downloadsDropdownMenuView');
