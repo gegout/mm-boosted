@@ -2,6 +2,7 @@
 // See LICENSE.txt for license information.
 
 import {
+    analysedPosts,
     buildBatchRequest,
     buildDashboard,
     buildModelRequest,
@@ -104,6 +105,14 @@ describe('common/boosted/analysis', () => {
             expect(onlyAged(covered, [kept], since)).toBe(false);
             expect(onlyAged(covered, [also, kept], since)).toBe(false);
             expect(onlyAged(undefined, [kept, also], since)).toBe(false);
+        });
+        it('looks only at what a model is given: older messages of a long conversation may come and go', () => {
+            const many = Array.from({length: 120}, (_, i) => post(`line ${i}`));
+            const sent = analysedPosts(many);
+            expect(sent).toHaveLength(80);
+            expect(sent[79]).toBe(many[119]);
+            expect(conversationDigest(analysedPosts(many.slice(7)))).toBe(conversationDigest(sent));
+            expect(conversationDigest(analysedPosts([...many, post('one more')]))).not.toBe(conversationDigest(sent));
         });
         it('holds for a conversation whose messages have all left', () => {
             expect(onlyAged(coveredPosts([old]), [], since)).toBe(true);

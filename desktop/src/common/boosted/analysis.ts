@@ -159,6 +159,11 @@ export function conversationDigest(posts: MMPost[]): string {
     return hashString(posts.map(postMark).join('|'));
 }
 
+/** The messages of a conversation that a model is given: the most recent ones, up to the limit. */
+export function analysedPosts(posts: MMPost[]): MMPost[] {
+    return posts.slice(-MAX_MESSAGES_PER_REQUEST);
+}
+
 const postMark = (p: MMPost) => `${p.id}:${p.edit_at ?? 0}:${p.delete_at}`;
 
 /** What is remembered of each message a model was given: its id, when it was written, its state. */
@@ -234,7 +239,7 @@ export function buildModelRequest(input: {
     const byPost = new Map<string, string>();
     const participants = new Set<string>([input.me.username]);
     const known = new Set([...input.users.values()].map((u) => u.username));
-    const recent = input.posts.slice(-MAX_MESSAGES_PER_REQUEST);
+    const recent = analysedPosts(input.posts);
     const needed = new Set(recent.map((p) => p.root_id).filter(Boolean));
     const context = input.context.filter((p) => needed.has(p.id) && !recent.some((r) => r.id === p.id));
     const all = [...context, ...recent];

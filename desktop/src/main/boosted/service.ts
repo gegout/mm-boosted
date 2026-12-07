@@ -12,6 +12,7 @@ import {
     buildDashboard,
     buildBatchRequest,
     cleanText,
+    analysedPosts,
     conversationDigest,
     coveredPosts,
     onlyAged,
@@ -654,7 +655,11 @@ export class BoostedService extends EventEmitter {
         const now = Date.now();
         let waiting = false; // a paused model still has work to do
         const since = this.windowStart();
-        for (const {channel, posts} of candidates) {
+        for (const {channel, posts: held} of candidates) {
+            // What a model would be given, and nothing else, decides whether to ask it again:
+            // older messages of a long conversation come and go with every fetch (the server
+            // returns a thousand at most) without changing what would be sent.
+            const posts = analysedPosts(held);
             const digest = conversationDigest(posts);
             const cached = this.analyses.get(channel.id);
 
@@ -738,7 +743,7 @@ export class BoostedService extends EventEmitter {
             // Changed while queued: the next sync plans it again. And checked at the last
             // moment: the user may have withdrawn the permission.
             const allowed = channel ? tasksByEndpoint(settings, channel.type).get(batch.endpoint.id) ?? [] : [];
-            if (!channel || conversationDigest(posts) !== job.digest || !batch.tasks.every((t) => allowed.includes(t))) {
+            if (!channel || conversationDigest(analysedPosts(posts)) !== job.digest || !batch.tasks.every((t) => allowed.includes(t))) {
                 continue;
             }
             const context = [...(this.posts.get(job.channelId)?.values() ?? [])].filter((p) => p.create_at < windowStart && !p.delete_at);
