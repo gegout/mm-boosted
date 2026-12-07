@@ -254,21 +254,50 @@ export class Session {
         return (await this.windows()).filter((w) => w.shown).map((w) => w.kind).sort();
     }
 
+    // Which Mattermost page serves which window. The application keeps one page per list
+    // window, and a background page only while no list window is open (or while Main borrows
+    // one of the web app's dialogs), so pages come and go: each is marked from the main
+    // process with the window it sits in ('dms', 'channels', or 'main' for the background
+    // page), and found by that mark.
+    async viewTagged(tag) {
+        await this.node.eval(`(async () => { const {BrowserWindow, webContents} = require('electron'); const inList = new Map(); for (const w of BrowserWindow.getAllWindows()) { const t = w.getTitle(); const kind = t.startsWith('Direct messages') ? 'dms' : (t.startsWith('Channels') ? 'channels' : null); if (kind) { for (const c of w.contentView.children) { if (c.webContents && /^https?:/.test(c.webContents.getURL())) { inList.set(c.webContents.id, kind); } } } } await Promise.all(webContents.getAllWebContents().filter((w) => /^https?:/.test(w.getURL())).map((w) => Promise.race([w.executeJavaScript('window.__mmbKind = ' + JSON.stringify(inList.get(w.id) || 'main')), new Promise((r) => setTimeout(r, 1500))]).catch(() => null))); return [...inList.values()]; })()`, 10000);
+        for (const t of await this.serverTargets()) {
+            const v = await Promise.race([this.cdp.value((x) => x.targetId === t.targetId, 'window.__mmbKind').catch(() => null), sleep(1500).then(() => null)]);
+            if (v === tag) {
+                return t.targetId;
+            }
+        }
+        return null;
+    }
+
     async webView(kind) {
         const targets = await this.cdp.targets();
         if (this.viewOf[kind] && targets.some((t) => t.targetId === this.viewOf[kind])) {
             return (t) => t.targetId === this.viewOf[kind];
         }
-        const known = new Set([this.primaryId, ...Object.values(this.viewOf)]);
-        for (let i = 0; i < 100; i++) {
-            const fresh = (await this.serverTargets()).filter((t) => !known.has(t.targetId));
-            if (fresh.length) {
-                this.viewOf[kind] = fresh[0].targetId;
-                return (t) => t.targetId === this.viewOf[kind];
+        for (let i = 0; i < 60; i++) {
+            const id = await this.viewTagged(kind);
+            if (id) {
+                this.viewOf[kind] = id;
+                return (t) => t.targetId === id;
             }
-            await sleep(200);
+            await sleep(300);
         }
         throw new Error(`no Mattermost view found for the ${kind} window`);
+    }
+
+    // The background page (made again on demand when it had been given up).
+    async mainView(timeoutMs = 25000) {
+        const t0 = Date.now();
+        for (;;) {
+            const id = await this.viewTagged('main');
+            if (id) {
+                this.primaryId = id;
+                return (t) => t.targetId === id;
+            }
+            assert(Date.now() - t0 < timeoutMs, 'the application has no background view');
+            await sleep(300);
+        }
     }
 
     async openFrom(from, to) {

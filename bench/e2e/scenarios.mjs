@@ -137,7 +137,7 @@ export async function functional({label = 'dev', variant = 'dev'} = {}) {
             }
             assert(JSON.stringify(kinds) === JSON.stringify(['channels', 'dms', 'main']), 'windows: ' + kinds);
             const views = await S.serverTargets();
-            assert(views.length === 3, `${views.length} Mattermost views for three windows`);
+            assert(views.length === 2 || views.length === 3, `${views.length} Mattermost views for three windows`); // one per list window, and the background view until it is given up
             for (const kind of ['dms', 'channels']) {
                 const view = await S.webView(kind);
                 const r = await S.cdp.waitFor(view, `!!document.getElementById('post_textbox')`, {timeoutMs: 30000});
@@ -206,7 +206,7 @@ export async function functional({label = 'dev', variant = 'dev'} = {}) {
                 await fx.post(trio[0], g.id, `DMMARK group hello from ${trio.join(' and ')}`);
             }
             await S.saveSettings({dmCount: 12, channelCount: 12});
-            const s = await S.waitState((x) => settled(x) && x.tone.dms.length >= 10 && x.tone.channels.length >= 10 && x.tone.dms.every((t) => t.score !== null) && x.topics.length >= 6, 'the analysis of the seeded messages', 120000).catch(async (e) => {
+            const s = await S.waitState((x) => settled(x) && x.tone.dms.length >= 10 && x.tone.channels.length >= 10 && x.tone.dms.every((t) => t.score !== null) && x.topics.length >= 6 && x.actions.filter((act) => act.status === 'open' && act.owner && act.owner !== 'tester').length >= 6 && x.actions.filter((act) => act.status === 'open' && (!act.owner || act.owner === 'tester')).length >= 6, 'the analysis of the seeded messages', 120000).catch(async (e) => {
                 const x = await S.state();
                 throw new Error(`${e.message} | toneDms ${x.tone.dms.length} (unscored ${x.tone.dms.filter((t) => t.score === null).map((t) => t.name)}), toneChannels ${x.tone.channels.length}, topics ${x.topics.length}: ${x.topics.map((t) => t.title)}, actions ${x.actions.length}, dms ${x.dms.length}, channels ${x.channels.length}`);
             });

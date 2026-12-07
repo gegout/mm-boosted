@@ -106,20 +106,42 @@ const serverTargets = async () => (await cdp.targets()).filter((t) => t.type ===
 // The Mattermost view inside a list window: the server page that is not the background view and
 // whose parent window is that list. Found by elimination and remembered.
 const viewOf = {};
+// Each Mattermost page is marked from the main process with the window it sits in ('dms',
+// 'channels', or 'main' for the background page) and found by that mark: the background page is
+// given up while a list window is open, so pages come and go.
+async function viewTagged(tag) {
+    await node.eval(`(async () => { const {BrowserWindow, webContents} = require('electron'); const inList = new Map(); for (const w of BrowserWindow.getAllWindows()) { const t = w.getTitle(); const kind = t.startsWith('Direct messages') ? 'dms' : (t.startsWith('Channels') ? 'channels' : null); if (kind) { for (const c of w.contentView.children) { if (c.webContents && /^https?:/.test(c.webContents.getURL())) { inList.set(c.webContents.id, kind); } } } } await Promise.all(webContents.getAllWebContents().filter((w) => /^https?:/.test(w.getURL())).map((w) => Promise.race([w.executeJavaScript('window.__mmbKind = ' + JSON.stringify(inList.get(w.id) || 'main')), new Promise((r) => setTimeout(r, 1500))]).catch(() => null))); return [...inList.values()]; })()`, 10000);
+    for (const t of await serverTargets()) {
+        const v = await Promise.race([cdp.value((x) => x.targetId === t.targetId, 'window.__mmbKind').catch(() => null), sleep(1500).then(() => null)]);
+        if (v === tag) {
+            return t.targetId;
+        }
+    }
+    return null;
+}
 async function webView(kind) {
     if (viewOf[kind] && (await cdp.targets()).some((t) => t.targetId === viewOf[kind])) {
         return (t) => t.targetId === viewOf[kind];
     }
-    const known = new Set([primaryId, ...Object.values(viewOf)]);
-    for (let i = 0; i < 100; i++) {
-        const fresh = (await serverTargets()).filter((t) => !known.has(t.targetId));
-        if (fresh.length) {
-            viewOf[kind] = fresh[0].targetId;
-            return (t) => t.targetId === viewOf[kind];
+    for (let i = 0; i < 60; i++) {
+        const id = await viewTagged(kind);
+        if (id) {
+            viewOf[kind] = id;
+            return (t) => t.targetId === id;
         }
-        await sleep(200);
+        await sleep(300);
     }
     throw new Error(`no Mattermost view found for the ${kind} window`);
+}
+async function mainView() {
+    for (let i = 0; i < 80; i++) {
+        const id = await viewTagged('main');
+        if (id) {
+            return (t) => t.targetId === id;
+        }
+        await sleep(300);
+    }
+    throw new Error('the application has no background view');
 }
 async function openFrom(from, to) {
     const where = from === 'main' ? SHELL : LIST[from];
@@ -263,7 +285,7 @@ try {
             for (const kind of ['dms', 'channels']) {
                 assert(targets.filter((t) => t.url.includes(LIST[kind])).length === 1, `${from} -> ${to}: more than one ${kind} window`);
             }
-            assert((await serverTargets()).length === 3, `${from} -> ${to}: expected 3 Mattermost views, found ${(await serverTargets()).length}`);
+            assert((await serverTargets()).length <= 3, `${from} -> ${to}: more than 3 Mattermost views: ${(await serverTargets()).length}`);
             const want = to === 'main' ? null : TITLE[to];
             const focused = w.find((x) => x.focused);
             seen.push(`${from}->${to}:${focused ? focused.title.split(' - ')[0] : 'none'}`);
@@ -392,10 +414,11 @@ try {
     });
 
     await check('F2', "Profile and Mattermost settings open as panels of Main's settings; the account menu, settings and product menu are absent from the list windows", async () => {
-        const primary = (t) => t.targetId === primaryId;
+        let primary;
         const out = {};
         for (const [panel, marker] of [['mattermost', 'Notifications'], ['profile', fx.me]]) {
             await mainSection('settings', panel);
+            primary = await mainView(); // made again for the panel when it had been given up
             const r = await cdp.waitFor(primary, `(() => { const m = document.querySelector('body > .modal'); return !!m && m.innerText.includes(${JSON.stringify(marker)}) && document.visibilityState === 'visible' && getComputedStyle(document.getElementById('root')).opacity === '0'; })()`, {timeoutMs: 15000});
             assert(!r.timeout, `${panel}: the panel did not open in the main window`);
             const bounds = await node.eval(`(() => { const w = require('electron').BrowserWindow.getAllWindows().find((x) => !x.getTitle().startsWith('Direct') && !x.getTitle().startsWith('Channels') && x.getBounds().width > 400); return w.contentView.children.map((c) => c.getBounds()).filter((b) => b.width > 300 && b.y > 60); })()`);
@@ -878,7 +901,7 @@ try {
         assert(!fs.readFileSync(path.join(appDir, 'boosted.json'), 'utf8').includes(API_KEY), 'the key is in the settings file');
         assert(!fs.readFileSync(app.logFile, 'utf8').includes(API_KEY), 'the key is in the log');
         // A page from the server must not be able to use the application's own calls.
-        const outside = await cdp.value((t) => t.targetId === primaryId, `typeof window.desktop?.boosted`);
+        const outside = await cdp.value((await serverTargets())[0], `typeof window.desktop?.boosted`);
         assert(outside === 'undefined', 'the Mattermost page can reach the mm-boosted calls');
         return {encryptedAtRest: encrypted, note: encrypted ? 'encrypted with the system keyring' : 'no keyring in this headless session: stored unencrypted in a file only the user can read'};
     });

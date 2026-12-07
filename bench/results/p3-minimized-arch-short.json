@@ -1,0 +1,148 @@
+{
+ "mode": "minimized",
+ "label": "arch-short",
+ "variant": "p3arch",
+ "at": "2026-12-07T08:22:37.083Z",
+ "commit": "p3arch",
+ "compositor": "labwc",
+ "switches": {},
+ "countersBeforeMinimise": {
+  "messages/@alice": {
+   "housekeeping": 0,
+   "sidebar": 29
+  },
+  "channels/release-9054bf": {
+   "housekeeping": 4,
+   "sidebar": 29
+  }
+ },
+ "minimizedWindows": [
+  "main",
+  "dms",
+  "channels"
+ ],
+ "minimized1": {
+  "seconds": 240,
+  "cpuPct": 0.63,
+  "pssMiB": 565,
+  "ussMiB": 378,
+  "peakPssMiB": 588,
+  "processes": 11,
+  "renderers": 5,
+  "websocketsThroughRelay": 2,
+  "directSockets": 1,
+  "serverCalls": 2,
+  "topCalls": [
+   [
+    "GET /api/v4/users/me/channels",
+    1
+   ],
+   [
+    "GET /api/v4/users/me/channel_members",
+    1
+   ]
+  ],
+  "kBExchanged": 7,
+  "modelRequests": 0,
+  "windows": [
+   "channels:minimized",
+   "dms:minimized",
+   "main:minimized"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 0.258,
+    "pssMiB": 109.5,
+    "ussMiB": 89.4
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-9054bf",
+    "cpuPct": 0.242,
+    "pssMiB": 97.1,
+    "ussMiB": 76.9
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.096,
+    "pssMiB": 125.2,
+    "ussMiB": 94
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.012,
+    "pssMiB": 95.1,
+    "ussMiB": 54.5
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.008,
+    "pssMiB": 26.2,
+    "ussMiB": 15.6
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.008,
+    "pssMiB": 27.5,
+    "ussMiB": 13.3
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.004,
+    "pssMiB": 34.4,
+    "ussMiB": 19
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 8.3,
+    "ussMiB": 0.3
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0,
+    "pssMiB": 27.5,
+    "ussMiB": 13.5
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 12.3,
+    "ussMiB": 1
+   }
+  ]
+ },
+ "minimizedCpuPct": [
+  0.63
+ ],
+ "minimizedCpuMean": 0.63,
+ "budgetPct": 1,
+ "withinBudget": true,
+ "countersAfterRestore": {
+  "messages/@bob": {
+   "housekeeping": 0,
+   "sidebar": 33
+  },
+  "channels/release-9054bf": {
+   "housekeeping": 4,
+   "sidebar": 33
+  }
+ },
+ "whileMinimised": {
+  "unreadAfterMs": 731,
+  "notification": true,
+  "notificationAfterMs": 4402,
+  "usableAfterRestoreMs": 1302,
+  "sendAfterRestoreMs": 998
+ }
+}

@@ -11,6 +11,7 @@ import WebContentsManager from 'app/views/webContentsManager';
 import {
     VIEW_CREATED,
     VIEW_REMOVED,
+    VIEW_PROMOTED,
     MAIN_WINDOW_RESIZED,
     MAIN_WINDOW_FOCUSED,
     LOADSCREEN_END,
@@ -101,6 +102,12 @@ jest.mock('common/views/viewManager', () => {
         getMainView: jest.fn(),
         getViewTitle: jest.fn(),
         isMainView: jest.fn(),
+        getReportingView: jest.fn(),
+        isReportingView: jest.fn(),
+        setReportingView: jest.fn(),
+        getViewsByServerId: jest.fn(),
+        createView: jest.fn(),
+        removeView: jest.fn(),
         getViewLog: jest.fn(() => ({
             debug: jest.fn(),
         })),
@@ -133,6 +140,38 @@ describe('MainView', () => {
         currentURL: 'https://test.com',
         isErrored: jest.fn(),
         needsLoadingScreen: jest.fn(),
+        isReady: jest.fn(),
+    };
+
+    // The view of a list window, and its web contents
+    const mockListView = {
+        id: 'list-view-id',
+        serverId: 'test-server-id',
+        type: ViewType.WINDOW,
+        boostedKind: 'dms',
+        toUniqueView: jest.fn(),
+    };
+    const mockListNativeView = {
+        webContents: {
+            on: jest.fn(),
+            off: jest.fn(),
+        },
+        setBounds: jest.fn(),
+    };
+    const mockListWebContentsView = {
+        id: 'list-view-id',
+        on: jest.fn(),
+        off: jest.fn(),
+        getWebContentsView: jest.fn(),
+        focus: jest.fn(),
+        setBounds: jest.fn(),
+        reload: jest.fn(),
+        currentURL: 'https://test.com/team/messages',
+        isErrored: jest.fn(),
+        needsLoadingScreen: jest.fn(),
+        isReady: jest.fn(),
+        updateParentWindow: jest.fn(),
+        leftInset: 320,
     };
     const mockView = {
         id: 'main-view-id',
@@ -186,7 +225,14 @@ describe('MainView', () => {
         mockWebContentsView.getWebContentsView.mockReturnValue(mockNativeView);
         mockWebContentsView.isErrored.mockReturnValue(false);
         mockWebContentsView.needsLoadingScreen.mockReturnValue(false);
+        mockWebContentsView.isReady.mockReturnValue(true);
+        mockListWebContentsView.getWebContentsView.mockReturnValue(mockListNativeView);
+        mockListWebContentsView.isErrored.mockReturnValue(false);
+        mockListWebContentsView.needsLoadingScreen.mockReturnValue(false);
+        mockListWebContentsView.isReady.mockReturnValue(true);
+        mockListWebContentsView.leftInset = 320;
         mockView.toUniqueView.mockReturnValue({id: 'main-view-id'});
+        MainWindow.window.browserWindow = mockMainWindow;
         mockMainWindow.isFocused.mockReturnValue(true);
 
         MainWindow.get.mockReturnValue(mockMainWindow);
@@ -197,6 +243,10 @@ describe('MainView', () => {
         ViewManager.getView.mockReturnValue(mockView);
         ViewManager.getMainView.mockReturnValue(mockView);
         ViewManager.isMainView.mockImplementation((id) => id === 'main-view-id');
+        ViewManager.getReportingView.mockReturnValue(mockView);
+        ViewManager.isReportingView.mockImplementation((id) => id === 'main-view-id');
+        ViewManager.getViewsByServerId.mockReturnValue([mockView]);
+        ViewManager.createView.mockReturnValue(undefined);
         ViewManager.getViewTitle.mockReturnValue('Town Square');
         getWindowBoundaries.mockReturnValue(windowBounds);
         getAdjustedWindowBoundaries.mockReturnValue(windowBounds);
@@ -215,6 +265,7 @@ describe('MainView', () => {
             expect(ipcMain.handle).toHaveBeenCalledWith(GET_MAIN_VIEW, expect.any(Function));
             expect(ViewManager.on).toHaveBeenCalledWith(VIEW_CREATED, expect.any(Function));
             expect(ViewManager.on).toHaveBeenCalledWith(VIEW_REMOVED, expect.any(Function));
+            expect(ViewManager.on).toHaveBeenCalledWith(VIEW_PROMOTED, expect.any(Function));
             expect(ViewManager.on).toHaveBeenCalledWith(VIEW_TITLE_UPDATED, expect.any(Function));
             expect(ServerManager.on).toHaveBeenCalledWith(SERVER_LOGGED_IN_CHANGED, expect.any(Function));
         });
@@ -496,6 +547,16 @@ describe('MainView', () => {
             expect(mockMainWindow.webContents.focus).not.toHaveBeenCalled();
         });
 
+        it('should focus the main page when signed in without a view', () => {
+            mockServer.isLoggedIn = true;
+            ViewManager.getMainView.mockReturnValue(undefined);
+            const mainView = new MainView();
+            mainView.focus();
+
+            expect(mockMainWindow.webContents.focus).toHaveBeenCalled();
+            expect(mockWebContentsView.focus).not.toHaveBeenCalled();
+        });
+
         it('should focus when the main window is focused, the app menu opens or the downloads dropdown closes', () => {
             createInstance();
 
@@ -508,19 +569,382 @@ describe('MainView', () => {
     });
 
     describe('reload', () => {
-        it('should reload the view at its current URL', () => {
+        it('should reload the reporting view at its current URL', () => {
             const mainView = new MainView();
             mainView.reload();
 
+            expect(WebContentsManager.getView).toHaveBeenCalledWith('main-view-id');
             expect(mockWebContentsView.reload).toHaveBeenCalledWith('https://test.com');
         });
 
-        it('should do nothing without a view', () => {
+        it('should reload a list view that reports while the main view is released', () => {
             ViewManager.getMainView.mockReturnValue(undefined);
+            ViewManager.getReportingView.mockReturnValue(mockListView);
+            WebContentsManager.getView.mockImplementation((id) => (id === 'list-view-id' ? mockListWebContentsView : undefined));
+            const mainView = new MainView();
+            mainView.reload();
+
+            expect(mockListWebContentsView.reload).toHaveBeenCalledWith('https://test.com/team/messages');
+            expect(mockWebContentsView.reload).not.toHaveBeenCalled();
+        });
+
+        it('should reload the reporting view, not the main view, when they differ', () => {
+            ViewManager.getReportingView.mockReturnValue(mockListView);
+            WebContentsManager.getView.mockImplementation((id) => (id === 'list-view-id' ? mockListWebContentsView : mockWebContentsView));
+            const mainView = new MainView();
+            mainView.reload();
+
+            expect(mockListWebContentsView.reload).toHaveBeenCalledTimes(1);
+            expect(mockWebContentsView.reload).not.toHaveBeenCalled();
+        });
+
+        it('should do nothing without a reporting view', () => {
+            ViewManager.getReportingView.mockReturnValue(undefined);
             const mainView = new MainView();
             mainView.reload();
 
             expect(mockWebContentsView.reload).not.toHaveBeenCalled();
+        });
+
+        it('should do nothing when the reporting view has no web contents view', () => {
+            WebContentsManager.getView.mockReturnValue(undefined);
+            const mainView = new MainView();
+
+            expect(() => mainView.reload()).not.toThrow();
+            expect(mockWebContentsView.reload).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('release', () => {
+        // Everything release() asks for: signed in, in the background, a list view that is loaded
+        beforeEach(() => {
+            mockServer.isLoggedIn = true;
+            ViewManager.getViewsByServerId.mockReturnValue([mockView, mockListView]);
+            WebContentsManager.getView.mockImplementation((id) => (id === 'list-view-id' ? mockListWebContentsView : mockWebContentsView));
+        });
+
+        it('should remove the main view and hand the reporting role to the list view first', () => {
+            const mainView = new MainView();
+
+            expect(mainView.release()).toBe(true);
+            expect(ViewManager.getViewsByServerId).toHaveBeenCalledWith('test-server-id');
+            expect(ViewManager.setReportingView).toHaveBeenCalledWith('list-view-id');
+            expect(ViewManager.removeView).toHaveBeenCalledWith('main-view-id');
+            expect(ViewManager.setReportingView.mock.invocationCallOrder[0]).toBeLessThan(ViewManager.removeView.mock.invocationCallOrder[0]);
+        });
+
+        it('should leave the reporting role where it is when the main view does not hold it', () => {
+            ViewManager.isReportingView.mockReturnValue(false);
+            const mainView = new MainView();
+
+            expect(mainView.release()).toBe(true);
+            expect(ViewManager.setReportingView).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).toHaveBeenCalledWith('main-view-id');
+        });
+
+        it('should hand the reporting role to the first list view that is loaded', () => {
+            const otherListView = {id: 'other-list-view-id', serverId: 'test-server-id', type: ViewType.WINDOW, boostedKind: 'channels'};
+            const popoutView = {id: 'popout-view-id', serverId: 'test-server-id', type: ViewType.WINDOW};
+            const notReady = {isReady: jest.fn(() => false)};
+            const ready = {isReady: jest.fn(() => true)};
+            ViewManager.getViewsByServerId.mockReturnValue([mockView, popoutView, mockListView, otherListView]);
+            WebContentsManager.getView.mockImplementation((id) => ({
+                'main-view-id': mockWebContentsView,
+                'popout-view-id': ready,
+                'list-view-id': notReady,
+                'other-list-view-id': ready,
+            }[id]));
+            const mainView = new MainView();
+
+            expect(mainView.release()).toBe(true);
+            expect(ViewManager.setReportingView).toHaveBeenCalledWith('other-list-view-id');
+        });
+
+        it('should do nothing without a main view', () => {
+            ViewManager.getMainView.mockReturnValue(undefined);
+            const mainView = new MainView();
+
+            expect(mainView.release()).toBe(false);
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+        });
+
+        it('should do nothing while signed out', () => {
+            mockServer.isLoggedIn = false;
+            const mainView = new MainView();
+
+            expect(mainView.release()).toBe(false);
+            expect(ViewManager.setReportingView).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+        });
+
+        it('should do nothing while the view is lent to the main page', () => {
+            const mainView = new MainView();
+            mainView.setEmbedded({x: 10, y: 20, width: 300, height: 400});
+
+            expect(mainView.release()).toBe(false);
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+
+            mainView.setEmbedded();
+            expect(mainView.release()).toBe(true);
+            expect(ViewManager.removeView).toHaveBeenCalledWith('main-view-id');
+        });
+
+        it('should do nothing while a modal is displayed', () => {
+            ModalManager.isModalDisplayed.mockReturnValue(true);
+            const mainView = new MainView();
+
+            expect(mainView.release()).toBe(false);
+            expect(ViewManager.setReportingView).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+        });
+
+        it('should do nothing when no list view exists', () => {
+            ViewManager.getViewsByServerId.mockReturnValue([mockView, {id: 'popout-view-id', serverId: 'test-server-id', type: ViewType.WINDOW}]);
+            const mainView = new MainView();
+
+            expect(mainView.release()).toBe(false);
+            expect(ViewManager.setReportingView).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+        });
+
+        it('should do nothing when the list view is not loaded yet', () => {
+            mockListWebContentsView.isReady.mockReturnValue(false);
+            const mainView = new MainView();
+
+            expect(mainView.release()).toBe(false);
+            expect(ViewManager.setReportingView).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+        });
+
+        it('should do nothing when the list view has no web contents view', () => {
+            WebContentsManager.getView.mockImplementation((id) => (id === 'main-view-id' ? mockWebContentsView : undefined));
+            const mainView = new MainView();
+
+            expect(mainView.release()).toBe(false);
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('ensure', () => {
+        // The handler ensure() registered on the view to learn that it has loaded
+        const loadedHandler = () => mockWebContentsView.on.mock.calls.find((call) => call[0] === LOADSCREEN_END)[1];
+        const settle = async (promise) => {
+            let result = 'pending';
+            promise.then((value) => {
+                result = value;
+            });
+            for (let i = 0; i < 5; i++) {
+                await Promise.resolve(); // eslint-disable-line no-await-in-loop
+            }
+            return result;
+        };
+
+        // The view manager makes the main view when asked
+        const createOnDemand = () => {
+            ViewManager.getMainView.mockReturnValue(undefined);
+            ViewManager.createView.mockImplementation(() => {
+                ViewManager.getMainView.mockReturnValue(mockView);
+                return mockView;
+            });
+        };
+
+        beforeEach(() => {
+            jest.useFakeTimers();
+        });
+
+        afterEach(() => {
+            jest.useRealTimers();
+        });
+
+        it('should resolve with the view that exists and is loaded', async () => {
+            const mainView = new MainView();
+
+            await expect(mainView.ensure()).resolves.toBe(mockWebContentsView);
+            expect(ViewManager.createView).not.toHaveBeenCalled();
+            expect(mockWebContentsView.on).not.toHaveBeenCalled();
+        });
+
+        it('should make the main view again when it had been released', async () => {
+            createOnDemand();
+            const mainView = new MainView();
+
+            await expect(mainView.ensure()).resolves.toBe(mockWebContentsView);
+            expect(ViewManager.createView).toHaveBeenCalledTimes(1);
+            expect(ViewManager.createView).toHaveBeenCalledWith(mockServer, ViewType.MAIN);
+        });
+
+        it('should resolve with nothing when there is no server', async () => {
+            ViewManager.getMainView.mockReturnValue(undefined);
+            ServerManager.getCurrentServer.mockReturnValue(undefined);
+            const mainView = new MainView();
+
+            await expect(mainView.ensure()).resolves.toBeUndefined();
+            expect(ViewManager.createView).not.toHaveBeenCalled();
+        });
+
+        it('should resolve with nothing when the view cannot be made', async () => {
+            ViewManager.getMainView.mockReturnValue(undefined);
+            ViewManager.createView.mockReturnValue(undefined);
+            const mainView = new MainView();
+
+            await expect(mainView.ensure()).resolves.toBeUndefined();
+            expect(ViewManager.createView).toHaveBeenCalledWith(mockServer, ViewType.MAIN);
+        });
+
+        it('should resolve with nothing when the view was made without web contents', async () => {
+            createOnDemand();
+            WebContentsManager.getView.mockReturnValue(undefined);
+            const mainView = new MainView();
+
+            await expect(mainView.ensure()).resolves.toBeUndefined();
+        });
+
+        it('should wait for a view that is loading until it has loaded', async () => {
+            createOnDemand();
+            mockWebContentsView.isReady.mockReturnValue(false);
+            const mainView = new MainView();
+            const promise = mainView.ensure();
+
+            expect(await settle(promise)).toBe('pending');
+            jest.advanceTimersByTime(5000);
+            expect(await settle(promise)).toBe('pending');
+
+            const handler = loadedHandler();
+            handler('main-view-id');
+
+            expect(await settle(promise)).toBe(mockWebContentsView);
+            expect(mockWebContentsView.off).toHaveBeenCalledWith(LOADSCREEN_END, handler);
+            expect(jest.getTimerCount()).toBe(0);
+        });
+
+        it('should wait for a view that exists but is still loading', async () => {
+            mockWebContentsView.isReady.mockReturnValue(false);
+            const mainView = new MainView();
+            const promise = mainView.ensure();
+
+            expect(await settle(promise)).toBe('pending');
+            expect(ViewManager.createView).not.toHaveBeenCalled();
+
+            loadedHandler()('main-view-id');
+
+            expect(await settle(promise)).toBe(mockWebContentsView);
+        });
+
+        it('should stop waiting after 20 seconds', async () => {
+            mockWebContentsView.isReady.mockReturnValue(false);
+            const mainView = new MainView();
+            const promise = mainView.ensure();
+            const handler = loadedHandler();
+
+            jest.advanceTimersByTime(19999);
+            expect(await settle(promise)).toBe('pending');
+
+            jest.advanceTimersByTime(1);
+            expect(await settle(promise)).toBe(mockWebContentsView);
+            expect(mockWebContentsView.off).toHaveBeenCalledWith(LOADSCREEN_END, handler);
+        });
+
+        it('should resolve with nothing when the view went away while it loaded', async () => {
+            mockWebContentsView.isReady.mockReturnValue(false);
+            const mainView = new MainView();
+            const promise = mainView.ensure();
+
+            ViewManager.getMainView.mockReturnValue(undefined);
+            jest.advanceTimersByTime(20000);
+
+            expect(await settle(promise)).toBeUndefined();
+        });
+    });
+
+    describe('handleViewPromoted', () => {
+        // The view manager has made the list view the main view
+        const promote = () => {
+            ViewManager.getMainView.mockReturnValue(mockListView);
+            ViewManager.isMainView.mockImplementation((id) => id === 'list-view-id');
+            WebContentsManager.getView.mockImplementation((id) => (id === 'list-view-id' ? mockListWebContentsView : undefined));
+            ViewManager.mockViewManager.emit(VIEW_PROMOTED, 'list-view-id', 'dms');
+        };
+
+        it('should take the web contents view over as it is, for the main window', () => {
+            createInstance();
+            promote();
+
+            expect(WebContentsManager.createView).not.toHaveBeenCalled();
+            expect(mockListWebContentsView.updateParentWindow).toHaveBeenCalledWith(mockMainWindow);
+            expect(mockListWebContentsView.leftInset).toBe(0);
+            expect(mockListWebContentsView.on).toHaveBeenCalledWith(LOADSCREEN_END, expect.any(Function));
+            expect(mockListWebContentsView.on).toHaveBeenCalledWith(LOAD_FAILED, expect.any(Function));
+            expect(mockListWebContentsView.on).toHaveBeenCalledWith(RELOAD_VIEW, expect.any(Function));
+            expect(mockListWebContentsView.on).toHaveBeenCalledWith(UPDATE_TARGET_URL, expect.any(Function));
+            expect(mockListNativeView.webContents.on).toHaveBeenCalledWith('before-input-event', MainWindow.window.handleAltKeyPressed);
+        });
+
+        it('should show the promoted view in the window while signed out', () => {
+            createInstance();
+            promote();
+
+            expect(mockMainWindow.webContents.send).toHaveBeenCalledWith(MAIN_VIEW_CHANGED, 'list-view-id');
+            expect(mockMainWindow.contentView.addChildView).toHaveBeenCalledWith(mockListNativeView);
+            expect(mockListNativeView.setBounds).toHaveBeenCalledWith(windowBounds);
+            expect(mockMainWindow.setTitle).toHaveBeenCalledWith('Town Square - Mattermost');
+        });
+
+        it('should keep the promoted view in the background while signed in', () => {
+            mockServer.isLoggedIn = true;
+            createInstance();
+            promote();
+
+            expect(mockMainWindow.webContents.send).toHaveBeenCalledWith(MAIN_VIEW_CHANGED, 'list-view-id');
+            expect(mockMainWindow.contentView.addChildView).not.toHaveBeenCalled();
+            expect(mockMainWindow.setTitle).toHaveBeenCalledWith('Town Square - Test Server - Mattermost');
+        });
+
+        it('should stop listening to the view it had before', () => {
+            createMainView();
+            promote();
+
+            expect(mockWebContentsView.off).toHaveBeenCalledWith(LOADSCREEN_END, expect.any(Function));
+            expect(mockWebContentsView.off).toHaveBeenCalledWith(LOAD_FAILED, expect.any(Function));
+            expect(mockWebContentsView.off).toHaveBeenCalledWith(RELOAD_VIEW, expect.any(Function));
+            expect(mockWebContentsView.off).toHaveBeenCalledWith(UPDATE_TARGET_URL, expect.any(Function));
+            expect(mockNativeView.webContents.off).toHaveBeenCalledWith('before-input-event', MainWindow.window.handleAltKeyPressed);
+        });
+
+        it('should stop listening to the promoted view when it is removed', () => {
+            createInstance();
+            promote();
+
+            ViewManager.getMainView.mockReturnValue(undefined);
+            ViewManager.mockViewManager.emit(VIEW_REMOVED, 'list-view-id', 'test-server-id');
+
+            expect(mockListWebContentsView.off).toHaveBeenCalledWith(LOADSCREEN_END, expect.any(Function));
+            expect(WebContentsManager.removeView).toHaveBeenCalledWith('list-view-id');
+        });
+
+        it('should do nothing when the view has no web contents view', () => {
+            createInstance();
+            ViewManager.getMainView.mockReturnValue(mockListView);
+            WebContentsManager.getView.mockReturnValue(undefined);
+            ViewManager.mockViewManager.emit(VIEW_PROMOTED, 'list-view-id', 'dms');
+
+            expect(mockListWebContentsView.updateParentWindow).not.toHaveBeenCalled();
+            expect(mockListWebContentsView.on).not.toHaveBeenCalled();
+            expect(mockMainWindow.webContents.send).not.toHaveBeenCalled();
+        });
+
+        it('should do nothing without a main window', () => {
+            const window = MainWindow.window;
+            MainWindow.window = undefined;
+            try {
+                createInstance();
+                promote();
+            } finally {
+                MainWindow.window = window;
+            }
+
+            expect(mockListWebContentsView.updateParentWindow).not.toHaveBeenCalled();
+            expect(mockListWebContentsView.leftInset).toBe(320);
+            expect(mockListWebContentsView.on).not.toHaveBeenCalled();
         });
     });
 

@@ -44,6 +44,7 @@ jest.mock('main/i18nManager', () => ({
 
 jest.mock('app/windows/popoutManager', () => ({
     getWindow: jest.fn(),
+    closeView: jest.fn(),
 }));
 
 describe('main/app/popoutMenu', () => {
@@ -177,13 +178,14 @@ describe('main/app/popoutMenu', () => {
                 expect(labels).not.toContain('main.menus.popoutMenu.closeTab');
             });
 
-            it('should remove view when close window is clicked', () => {
+            it('should close the window through the popout manager, which keeps the last list view', () => {
                 PopoutMenu(mockViewId);
 
                 const closeItem = capturedTemplate.find((item) => item.label === 'Close window');
                 closeItem.click();
 
-                expect(ViewManager.removeView).toHaveBeenCalledWith(mockViewId);
+                expect(PopoutManager.closeView).toHaveBeenCalledWith(mockViewId);
+                expect(ViewManager.removeView).not.toHaveBeenCalled();
             });
 
             it('should open developer tools for the application wrapper', () => {

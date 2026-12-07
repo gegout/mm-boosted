@@ -275,6 +275,13 @@ export class MattermostWebContentsView extends EventEmitter {
         }
     };
 
+    /** The view moves to another window (a list view that becomes the main view). */
+    updateParentWindow = (window: BrowserWindow) => {
+        this.parentWindow.off('blur', this.handleAltBlur);
+        this.parentWindow = window;
+        this.parentWindow.on('blur', this.handleAltBlur);
+    };
+
     /**
      * Status hooks
      */

@@ -102,7 +102,7 @@ jest.mock('macos-notification-state', () => ({
 jest.mock('common/views/viewManager', () => ({
     getViewByWebContentsId: jest.fn(),
     showById: jest.fn(),
-    isMainView: jest.fn(),
+    isReportingView: jest.fn(),
 }));
 jest.mock('app/boosted/windows', () => ({
     init: jest.fn(),
@@ -174,7 +174,7 @@ describe('main/notifications', () => {
 
             WebContentsManager.getViewByWebContentsId.mockReturnValue(mockView);
             ServerManager.getServer.mockReturnValue(mockServer);
-            ViewManager.isMainView.mockReturnValue(true);
+            ViewManager.isReportingView.mockReturnValue(true);
         });
 
         afterEach(() => {
@@ -478,8 +478,8 @@ describe('main/notifications', () => {
             expect(app.dock!.bounce).toHaveBeenCalledWith('critical');
         });
 
-        it('should not send notification when view is not primary', async () => {
-            ViewManager.isMainView.mockReturnValue(false);
+        it('should not send notification when the view is not the reporting view', async () => {
+            ViewManager.isReportingView.mockReturnValue(false);
 
             const result = await NotificationManager.displayMention(
                 'test',
@@ -494,6 +494,22 @@ describe('main/notifications', () => {
 
             expect(result).toEqual({status: 'not_sent', reason: 'view_should_not_notify'});
             expect(mentions.length).toBe(0);
+        });
+
+        it('should ask whether the view that sent the mention is the reporting view', async () => {
+            await NotificationManager.displayMention(
+                'test',
+                'test body',
+                'channel_id',
+                'team_id',
+                'http://server-1.com/team_id/channel_id',
+                false,
+                {id: 1, send: jest.fn()} as unknown as WebContents,
+                '',
+            );
+
+            expect(ViewManager.isReportingView).toHaveBeenCalledWith('view-1');
+            expect(mentions.length).toBe(1);
         });
 
         it('NM-01: should return error when view is not found', async () => {

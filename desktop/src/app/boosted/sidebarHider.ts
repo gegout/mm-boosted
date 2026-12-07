@@ -107,9 +107,14 @@ function watchSidebars(mark: string, everyMs: number) {
     // again later (a reconnection, a change of team). A look every few seconds costs a list of
     // the page's links, and a frozen view does not run it at all.
     check();
-    if (everyMs > 0) {
-        setInterval(check, everyMs);
-    }
+    const timer = everyMs > 0 ? setInterval(check, everyMs) : undefined;
+
+    // The view leaves its list window: the columns come back and nothing is looked for again.
+    (window as unknown as {mmBoostedSidebarsStop?: () => void}).mmBoostedSidebarsStop = () => {
+        clearInterval(timer);
+        w.mmBoostedSidebars = false;
+        document.querySelectorAll(`[${mark}]`).forEach((element) => element.removeAttribute(mark));
+    };
 }
 
 /** The text to run in a view of a list window, once per page. */
@@ -117,3 +122,6 @@ function watchSidebars(mark: string, everyMs: number) {
 const WATCH_MS = process.env.MM_BOOSTED_SIDEBAR_WATCH_MS === undefined ? 2500 : Number(process.env.MM_BOOSTED_SIDEBAR_WATCH_MS) || 0;
 
 export const SIDEBAR_SCRIPT = `(${watchSidebars.toString()})(${JSON.stringify(HIDDEN_MARK)}, ${WATCH_MS})`;
+
+/** The text to run in a view that leaves its list window. */
+export const SIDEBAR_STOP_SCRIPT = '(() => { const stop = window.mmBoostedSidebarsStop; if (stop) { stop(); } })()';

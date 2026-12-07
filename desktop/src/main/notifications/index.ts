@@ -96,7 +96,7 @@ class NotificationManager {
             return {status: 'error', reason: 'missing_server'};
         }
         const serverName = server.name;
-        if (!viewManager.isMainView(view.id)) {
+        if (!viewManager.isReportingView(view.id)) {
             log.debug('should not notify for this view', {webcontentsId: webcontents.id});
             return {status: 'not_sent', reason: 'view_should_not_notify'};
         }

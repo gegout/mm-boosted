@@ -3,7 +3,7 @@
 
 import {WebContentsView} from 'electron';
 
-import {createInternalView, hostInternalViews} from './internalView';
+import {createInternalView, hostInternalViews, openInternalWindow} from './internalView';
 
 jest.mock('electron', () => ({
     WebContentsView: jest.fn().mockImplementation(() => {
@@ -460,6 +460,235 @@ describe('app/views/internalView', () => {
             await flushPromises();
             expect(given).toHaveBeenCalledTimes(1);
             expect(given).toHaveBeenCalledWith(view);
+        });
+    });
+
+    describe('openInternalWindow', () => {
+        const WINDOW_PAGE = 'boosted.html?view=dms';
+
+        // Ask for a window: what builds it, and whether the answer has come yet
+        const requestWindow = (host, page = WINDOW_PAGE) => {
+            const contents = {id: 7};
+            const build = jest.fn(() => contents);
+            const answered = jest.fn();
+            openInternalWindow(host, page, build).then(answered);
+            return {build, answered, contents};
+        };
+
+        it('should ask the window page to open the page under a name of its own', () => {
+            const {host} = makeHostWithHandler();
+            const {build, answered} = requestWindow(host);
+            const {script, url, name} = lastRequest(host);
+
+            expect(host.executeJavaScript).toHaveBeenCalledTimes(1);
+            expect(host.executeJavaScript).toHaveBeenCalledWith(script, true);
+            expect(url).toBe(INTERNAL + WINDOW_PAGE);
+            expect(name).toMatch(/^mm-internal-view-\d+$/);
+            expect(build).not.toHaveBeenCalled();
+            expect(answered).not.toHaveBeenCalled();
+        });
+
+        it('should allow exactly the window that was asked for, once', () => {
+            const {host, handler} = makeHostWithHandler();
+            requestWindow(host);
+            const {url, name} = lastRequest(host);
+
+            expect(handler({url, frameName: `${name}0`})).toEqual({action: 'deny'});
+            expect(handler({url, frameName: ''})).toEqual({action: 'deny'});
+            expect(handler({url: 'https://example.com/', frameName: name})).toEqual({action: 'deny'});
+            expect(handler({url: `${INTERNAL}boosted.html?view=channels`, frameName: name})).toEqual({action: 'deny'});
+            expect(handler({url: `${INTERNAL}boosted.html`, frameName: name})).toEqual({action: 'deny'});
+
+            expect(handler({url, frameName: name})).toEqual({
+                action: 'allow',
+                overrideBrowserWindowOptions: {webPreferences: {preload: '/preload/internalAPI.js'}},
+                createWindow: expect.any(Function),
+            });
+
+            expect(handler({url, frameName: name})).toEqual({action: 'deny'});
+        });
+
+        it('should let the caller build the window around what the page opens, and answer true', async () => {
+            const {host, handler} = makeHostWithHandler();
+            const {build, answered, contents} = requestWindow(host);
+            const {url, name} = lastRequest(host);
+            const {createWindow} = handler({url, frameName: name});
+            await flushPromises();
+            expect(build).not.toHaveBeenCalled();
+            expect(answered).not.toHaveBeenCalled();
+
+            const options = {webPreferences: {preload: '/preload/internalAPI.js'}, webContents: {}};
+            expect(createWindow(options)).toBe(contents);
+
+            expect(build).toHaveBeenCalledTimes(1);
+            expect(build).toHaveBeenCalledWith(options);
+            expect(WebContentsView).not.toHaveBeenCalled();
+            await flushPromises();
+            expect(answered).toHaveBeenCalledTimes(1);
+            expect(answered).toHaveBeenCalledWith(true);
+
+            // The time that was given changes nothing afterwards
+            jest.advanceTimersByTime(OPEN_TIMEOUT_MS * 2);
+            await flushPromises();
+            expect(build).toHaveBeenCalledTimes(1);
+            expect(answered).toHaveBeenCalledTimes(1);
+        });
+
+        it('should give each request a name of its own, views and windows alike', () => {
+            const {host, handler} = makeHostWithHandler();
+            request(host);
+            const view = lastRequest(host);
+            const first = requestWindow(host, 'boosted.html?view=dms');
+            const dms = lastRequest(host);
+            const second = requestWindow(host, 'boosted.html?view=channels');
+            const channels = lastRequest(host);
+
+            expect(new Set([view.name, dms.name, channels.name]).size).toBe(3);
+            expect(handler({url: channels.url, frameName: dms.name})).toEqual({action: 'deny'});
+            expect(handler({url: dms.url, frameName: channels.name})).toEqual({action: 'deny'});
+
+            handler({url: channels.url, frameName: channels.name}).createWindow({});
+            expect(second.build).toHaveBeenCalledTimes(1);
+            expect(first.build).not.toHaveBeenCalled();
+
+            handler({url: dms.url, frameName: dms.name}).createWindow({});
+            expect(first.build).toHaveBeenCalledTimes(1);
+            expect(WebContentsView).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['there is no window page', () => undefined],
+            ['the window page is destroyed', () => {
+                const host = makeHost();
+                host.isDestroyed.mockReturnValue(true);
+                return host;
+            }],
+            ['the window page has crashed', () => {
+                const host = makeHost();
+                host.isCrashed.mockReturnValue(true);
+                return host;
+            }],
+            ['the window page is still loading', () => {
+                const host = makeHost();
+                host.isLoading.mockReturnValue(true);
+                return host;
+            }],
+            ['the window page has no address yet', () => {
+                const host = makeHost();
+                host.getURL.mockReturnValue('');
+                return host;
+            }],
+            ['the window page is not a page of the application', () => {
+                const host = makeHost();
+                host.getURL.mockReturnValue('https://example.com/index.html');
+                return host;
+            }],
+            ['MM_BOOSTED_OWN_PROCESS_VIEWS is 1', () => {
+                process.env.MM_BOOSTED_OWN_PROCESS_VIEWS = '1';
+                return makeHost();
+            }],
+        ])('should answer false at once, having asked and built nothing, when %s', async (why, makeTheHost) => {
+            const host = makeTheHost();
+            const {build, answered} = requestWindow(host);
+
+            await flushPromises();
+            expect(answered).toHaveBeenCalledTimes(1);
+            expect(answered).toHaveBeenCalledWith(false);
+            expect(build).not.toHaveBeenCalled();
+            expect(WebContentsView).not.toHaveBeenCalled();
+            if (host) {
+                expect(host.executeJavaScript).not.toHaveBeenCalled();
+            }
+        });
+
+        it('should ask the window page for another value of MM_BOOSTED_OWN_PROCESS_VIEWS', async () => {
+            process.env.MM_BOOSTED_OWN_PROCESS_VIEWS = '0';
+            const host = makeHost();
+            const {answered} = requestWindow(host);
+
+            await flushPromises();
+            expect(host.executeJavaScript).toHaveBeenCalledTimes(1);
+            expect(answered).not.toHaveBeenCalled();
+        });
+
+        it('should answer false when the window page cannot run the request, and deny what it opens later', async () => {
+            const {host, handler} = makeHostWithHandler();
+            host.executeJavaScript.mockImplementation(() => Promise.reject(new Error('Script failed to execute')));
+            const {build, answered} = requestWindow(host);
+            const {url, name} = lastRequest(host);
+
+            await flushPromises();
+            expect(answered).toHaveBeenCalledTimes(1);
+            expect(answered).toHaveBeenCalledWith(false);
+
+            expect(handler({url, frameName: name})).toEqual({action: 'deny'});
+            jest.advanceTimersByTime(OPEN_TIMEOUT_MS * 2);
+            await flushPromises();
+            expect(build).not.toHaveBeenCalled();
+            expect(answered).toHaveBeenCalledTimes(1);
+        });
+
+        it('should answer false when the window page does not open the window in time', async () => {
+            const {host} = makeHostWithHandler();
+            host.executeJavaScript.mockImplementation(() => new Promise(() => {}));
+            const {build, answered} = requestWindow(host);
+
+            jest.advanceTimersByTime(OPEN_TIMEOUT_MS - 1);
+            await flushPromises();
+            expect(answered).not.toHaveBeenCalled();
+
+            jest.advanceTimersByTime(1);
+            await flushPromises();
+            expect(answered).toHaveBeenCalledTimes(1);
+            expect(answered).toHaveBeenCalledWith(false);
+            expect(build).not.toHaveBeenCalled();
+        });
+
+        it('should deny a window that the window page opens after the time is up', async () => {
+            const {host, handler} = makeHostWithHandler();
+            const {build, answered} = requestWindow(host);
+            const {url, name} = lastRequest(host);
+
+            jest.advanceTimersByTime(OPEN_TIMEOUT_MS);
+            await flushPromises();
+            expect(answered).toHaveBeenCalledWith(false);
+
+            expect(handler({url, frameName: name})).toEqual({action: 'deny'});
+            expect(build).not.toHaveBeenCalled();
+            expect(answered).toHaveBeenCalledTimes(1);
+        });
+
+        it('should build a window that is opened just in time', async () => {
+            const {host, handler} = makeHostWithHandler();
+            const {build, answered} = requestWindow(host);
+            const {url, name} = lastRequest(host);
+
+            jest.advanceTimersByTime(OPEN_TIMEOUT_MS - 1);
+            handler({url, frameName: name}).createWindow({});
+            jest.advanceTimersByTime(OPEN_TIMEOUT_MS);
+            await flushPromises();
+
+            expect(build).toHaveBeenCalledTimes(1);
+            expect(answered).toHaveBeenCalledTimes(1);
+            expect(answered).toHaveBeenCalledWith(true);
+        });
+
+        it('should still answer true when the request fails after the page has opened the window', async () => {
+            const {host, handler} = makeHostWithHandler();
+            let fail;
+            host.executeJavaScript.mockImplementation(() => new Promise((resolve, reject) => {
+                fail = reject;
+            }));
+            const {build, answered} = requestWindow(host);
+            const {url, name} = lastRequest(host);
+            handler({url, frameName: name}).createWindow({});
+
+            fail(new Error('Script failed to execute'));
+            await flushPromises();
+
+            expect(build).toHaveBeenCalledTimes(1);
+            expect(answered).toHaveBeenCalledTimes(1);
+            expect(answered).toHaveBeenCalledWith(true);
         });
     });
 });

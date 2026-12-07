@@ -228,7 +228,7 @@ try {
                 const w = await S.openWindows();
                 assert(w.length === 3, `${from}->${to}: ${w.length} windows`);
                 assert(new Set(w.map((x) => x.windowId)).size === 3 && w.every((x) => x.windowId), `${from}->${to}: window identities are not distinct: ${JSON.stringify(w.map((x) => [x.kind, x.windowId]))}`);
-                assert((await S.serverTargets()).length === 3, `${from}->${to}: ${(await S.serverTargets()).length} Mattermost views`);
+                assert((await S.serverTargets()).length <= 3, `${from}->${to}: ${(await S.serverTargets()).length} Mattermost views`); // one per list window, and the background view until it is given up
                 seen.push(`${from}->${to}`);
             }
             return {paths: seen.length};
@@ -240,7 +240,7 @@ try {
             await sleep(4000);
             const w = await S.openWindows();
             assert(w.filter((x) => x.kind === 'dms').length === 1 && w.length === 3, 'windows after the race: ' + JSON.stringify(w.map((x) => x.kind)));
-            assert((await S.serverTargets()).length === 3, 'a second Mattermost view was created');
+            assert((await S.serverTargets()).length <= 3, 'a second Mattermost view was created');
             await S.webView('dms');
             return {};
         });
@@ -373,9 +373,10 @@ try {
             const seen = await api('bob', 'GET', `/users/${fx.meId}`);
             assert(seen.nickname === `Nick ${fx.runId}` && seen.position === 'E2E tester', 'another account does not see the new profile');
             await S.mainSection('settings', 'profile');
-            const dialog = await S.cdp.waitFor((t) => t.targetId === S.primaryId, `(() => { const m = document.querySelector('body > .modal'); return !!m && m.innerText.includes('Nick ${fx.runId}'); })()`, {timeoutMs: 15000});
+            const background = await S.mainView(); // made again for the panel when it had been given up
+            const dialog = await S.cdp.waitFor(background, `(() => { const m = document.querySelector('body > .modal'); return !!m && m.innerText.includes('Nick ${fx.runId}'); })()`, {timeoutMs: 15000});
             assert(!dialog.timeout, 'the profile panel does not show the stored value');
-            await S.cdp.value((t) => t.targetId === S.primaryId, `(() => { document.querySelector('body > .modal .close, body > .modal [aria-label="Close"]').click(); return true; })()`);
+            await S.cdp.value(background, `(() => { document.querySelector('body > .modal .close, body > .modal [aria-label="Close"]').click(); return true; })()`);
             await sleep(1200);
             return {};
         });

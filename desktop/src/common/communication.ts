@@ -193,6 +193,7 @@ export const SERVER_PRE_AUTH_SECRET_CHANGED = 'server-pre-auth-secret-changed';
 export const VIEW_CREATED = 'view-created';
 export const VIEW_TITLE_UPDATED = 'view-title-updated';
 export const VIEW_REMOVED = 'view-removed';
+export const VIEW_PROMOTED = 'view-promoted';
 
 // Main view
 export const MAIN_VIEW_CHANGED = 'main-view-changed';

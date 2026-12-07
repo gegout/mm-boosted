@@ -1,0 +1,156 @@
+{
+ "scenario": "two",
+ "label": "shared",
+ "variant": "dev",
+ "at": "2026-12-07T09:22:26.431Z",
+ "commit": "eaca9ef",
+ "compositor": "labwc",
+ "passed": 8,
+ "failed": 0,
+ "checks": [
+  {
+   "id": "T1",
+   "title": "Setup: signed in, three windows, a channel long enough to scroll",
+   "pass": true,
+   "ms": 9619,
+   "detail": {
+    "views": 3,
+    "subscriptions": {
+     "opened": 3,
+     "open": 3,
+     "peak": 3
+    }
+   }
+  },
+  {
+   "id": "T2",
+   "title": "One conversation, four ways in: the list, a dashboard link, a link request and the other window. Always the same window and view",
+   "pass": true,
+   "ms": 2042,
+   "detail": {
+    "list entry": 82,
+    "dashboard link": 658,
+    "link request (as a notification click does)": 214,
+    "asked from the Channels window": 143
+   }
+  },
+  {
+   "id": "T3",
+   "title": "Exact-message navigation from the dashboard while the other window is in use",
+   "pass": true,
+   "ms": 537,
+   "detail": {
+    "ms": 399
+   }
+  },
+  {
+   "id": "T4",
+   "title": "Drafts: one in each window at the same time, each kept through switching away and back",
+   "pass": true,
+   "ms": 3153,
+   "detail": {}
+  },
+  {
+   "id": "T5",
+   "title": "Scroll position: a window scrolled up stays where it is while the other window is used and messages arrive elsewhere",
+   "pass": true,
+   "ms": 7313,
+   "detail": {
+    "before": {
+     "top": 1900,
+     "fromBottom": 900,
+     "first": "post_r6wafqxnmfgruyn8ugebwnjm9y"
+    },
+    "after": {
+     "top": 1900,
+     "fromBottom": 900,
+     "first": "post_r6wafqxnmfgruyn8ugebwnjm9y"
+    }
+   }
+  },
+  {
+   "id": "T6",
+   "title": "Unread state: the same count in the list, in Main's state and on the server; reading in one window clears it everywhere",
+   "pass": true,
+   "ms": 2010,
+   "detail": {
+    "before": 1,
+    "added": 2,
+    "afterReading": 0
+   }
+  },
+  {
+   "id": "T7",
+   "title": "Typing in both windows at the same moment: both messages arrive once",
+   "pass": true,
+   "ms": 2027,
+   "detail": {
+    "dmMs": 743,
+    "channelMs": 657
+   }
+  },
+  {
+   "id": "T8",
+   "title": "What the three views cost the server: websockets held and calls repeated across views",
+   "pass": true,
+   "ms": 7816,
+   "detail": {
+    "openWebsocketsThroughTheRelay": 2,
+    "callsToReopenChannels": 51,
+    "views": 2
+   }
+  }
+ ],
+ "multiServer": "not applicable: the application works with one server since 51bf877",
+ "subscriptionsAtStart": {
+  "opened": 3,
+  "open": 3,
+  "peak": 3
+ },
+ "reopenChannels": {
+  "calls": 51,
+  "repeated": [
+   [
+    "POST /api/v4/roles/names",
+    3
+   ],
+   [
+    "GET /api/v4/properties/groups/access_control/system/fields",
+    2
+   ],
+   [
+    "GET /api/v4/limits/server",
+    2
+   ],
+   [
+    "GET /api/v4/users/me/preferences",
+    2
+   ],
+   [
+    "GET /api/v4/trial-license/prev",
+    2
+   ],
+   [
+    "GET /api/v4/users/me/channels",
+    2
+   ],
+   [
+    "POST /api/v4/users/status/ids",
+    2
+   ],
+   [
+    "GET /api/v4/agents",
+    2
+   ],
+   [
+    "POST /api/v4/channels/members/me/view",
+    2
+   ]
+  ]
+ },
+ "subscriptions": {
+  "opened": 4,
+  "open": 2,
+  "peak": 3
+ }
+}

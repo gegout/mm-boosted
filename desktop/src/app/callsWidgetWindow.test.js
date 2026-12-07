@@ -96,6 +96,7 @@ jest.mock('common/views/viewManager', () => ({
     showById: jest.fn(),
     on: jest.fn(),
     getMainView: jest.fn(),
+    getReportingView: jest.fn(),
 }));
 jest.mock('main/utils', () => ({
     openScreensharePermissionsSettingsMacOS: jest.fn(),
@@ -759,7 +760,7 @@ describe('main/windows/callsWidgetWindow', () => {
             callsWidgetWindow.getWidgetURL.mockReturnValue('http://server-1.com/widget');
             WebContentsManager.getViewByWebContentsId.mockReturnValue(view);
             WebContentsManager.getView.mockReturnValue(view);
-            ViewManager.getMainView.mockReturnValue({id: 'server-1_view-messaging'});
+            ViewManager.getReportingView.mockReturnValue({id: 'server-1_view-messaging'});
         });
 
         afterEach(() => {
@@ -787,12 +788,12 @@ describe('main/windows/callsWidgetWindow', () => {
             expect(callsWidgetWindow.win).toBeDefined();
         });
 
-        it('should create calls widget window with main view', async () => {
+        it('should create calls widget window with the reporting view', async () => {
             const primaryView = {
                 id: 'primary-view',
                 webContentsId: 3,
             };
-            ViewManager.getMainView.mockReturnValue({id: 'primary-view'});
+            ViewManager.getReportingView.mockReturnValue({id: 'primary-view'});
             WebContentsManager.getView.mockImplementation((id) => {
                 if (id === primaryView.id) {
                     return primaryView;
@@ -1451,8 +1452,8 @@ describe('main/windows/callsWidgetWindow', () => {
             expect(callsWidgetWindow.close).not.toHaveBeenCalled();
         });
 
-        it('should fall back to the main view when its view is removed', () => {
-            ViewManager.getMainView.mockReturnValue({id: 'main-view'});
+        it('should fall back to the reporting view when its view is removed', () => {
+            ViewManager.getReportingView.mockReturnValue({id: 'main-view'});
             WebContentsManager.getView.mockReturnValue(mainWebContentsView);
 
             callsWidgetWindow.handleViewRemoved('popout-view');
@@ -1462,16 +1463,16 @@ describe('main/windows/callsWidgetWindow', () => {
             expect(callsWidgetWindow.close).not.toHaveBeenCalled();
         });
 
-        it('should close when there is no main view', () => {
-            ViewManager.getMainView.mockReturnValue(undefined);
+        it('should close when there is no reporting view', () => {
+            ViewManager.getReportingView.mockReturnValue(undefined);
 
             callsWidgetWindow.handleViewRemoved('popout-view');
 
             expect(callsWidgetWindow.close).toHaveBeenCalled();
         });
 
-        it('should close when the main view has no web contents view', () => {
-            ViewManager.getMainView.mockReturnValue({id: 'main-view'});
+        it('should close when the reporting view has no web contents view', () => {
+            ViewManager.getReportingView.mockReturnValue({id: 'main-view'});
             WebContentsManager.getView.mockReturnValue(undefined);
 
             callsWidgetWindow.handleViewRemoved('popout-view');

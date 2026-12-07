@@ -16,7 +16,7 @@ const NAME_PREFIX = 'mm-internal-view-';
 // made instead. Opening normally takes a few milliseconds.
 const OPEN_TIMEOUT_MS = 1500;
 
-type Waiting = {page: string; transparent: boolean; resolve: (view: WebContentsView) => void};
+type Waiting = {page: string; build: (options: Electron.BrowserWindowConstructorOptions) => WebContents};
 const waiting = new Map<string, Waiting>();
 let sequence = 0;
 
@@ -42,14 +42,7 @@ export function hostInternalViews(host: WebContents) {
         return {
             action: 'allow',
             overrideBrowserWindowOptions: {webPreferences: {preload: getLocalPreload('internalAPI.js')}},
-            createWindow: (options) => {
-                const view = new WebContentsView(options as Electron.WebContentsViewConstructorOptions);
-                if (request.transparent) {
-                    view.setBackgroundColor('#00000000');
-                }
-                request.resolve(view);
-                return view.webContents;
-            },
+            createWindow: request.build,
         };
     });
 }
@@ -118,7 +111,61 @@ export function createInternalView(host: WebContents | undefined, page: string, 
             }
         };
         const timer = setTimeout(() => fallback('the window page did not open it in time'), OPEN_TIMEOUT_MS);
-        waiting.set(name, {page, transparent, resolve: whenLoaded});
+        waiting.set(name, {
+            page,
+            build: (options) => {
+                const view = new WebContentsView(options as Electron.WebContentsViewConstructorOptions);
+                if (transparent) {
+                    view.setBackgroundColor('#00000000');
+                }
+                whenLoaded(view);
+                return view.webContents;
+            },
+        });
         host.executeJavaScript(`void window.open(${JSON.stringify(INTERNAL + page)}, ${JSON.stringify(name)})`, true).catch((error) => fallback((error as Error).message));
+    });
+}
+
+/**
+ * The same for a whole window: asks the page of `host` to open one of the application's pages
+ * and lets `build` make the window around it (with the options it is given, which carry the
+ * page). The new window's page then lives in the process of the host's page. Resolves with
+ * false, having built nothing, when the host cannot open it; the caller then makes the window
+ * the usual way.
+ */
+export function openInternalWindow(host: WebContents | undefined, page: string, build: (options: Electron.BrowserWindowConstructorOptions) => WebContents): Promise<boolean> {
+    if (process.env.MM_BOOSTED_OWN_PROCESS_VIEWS === '1' || !host || host.isDestroyed() || host.isCrashed() || host.isLoading() || !host.getURL().startsWith(INTERNAL)) {
+        return Promise.resolve(false);
+    }
+    return new Promise((resolve) => {
+        const name = `${NAME_PREFIX}${++sequence}`;
+        let done = false;
+        const finish = (opened: boolean) => {
+            if (!done) {
+                done = true;
+                clearTimeout(timer);
+                waiting.delete(name);
+                resolve(opened);
+            }
+        };
+        const timer = setTimeout(() => finish(false), OPEN_TIMEOUT_MS);
+        waiting.set(name, {
+            page,
+            build: (options) => {
+                try {
+                    const contents = build(options);
+                    finish(true);
+                    return contents;
+                } catch (error) {
+                    // Nothing was built around the page: it is let go and the caller told so
+                    log.error('a window could not be built around its page', {page, message: (error as Error).message});
+                    const opened = (options as {webContents: WebContents}).webContents;
+                    setImmediate(() => !opened.isDestroyed() && opened.close());
+                    finish(false);
+                    return opened;
+                }
+            },
+        });
+        host.executeJavaScript(`void window.open(${JSON.stringify(INTERNAL + page)}, ${JSON.stringify(name)})`, true).catch(() => finish(false));
     });
 }

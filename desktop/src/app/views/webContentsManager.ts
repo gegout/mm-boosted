@@ -208,9 +208,10 @@ export class WebContentsManager {
         // All views share the server session. A view that is still loading can report a logout
         // before the session is visible to it; taking that as a logout of the application would
         // close the list windows. Only the main view may mark the server logged out. A login
-        // may be reported by any view.
-        if (!loggedIn && !ViewManager.isMainView(view.id)) {
-            log.debug('handleTabLoginChanged: ignoring logout from a view other than the main one', {viewId: view.id});
+        // may be reported by any view. (While the main view is released, a list view speaks for
+        // the server: see ViewManager.getReportingView.)
+        if (!loggedIn && !ViewManager.isReportingView(view.id)) {
+            log.debug('handleTabLoginChanged: ignoring logout from a view that does not speak for the server', {viewId: view.id});
             return;
         }
 
@@ -266,7 +267,7 @@ export class WebContentsManager {
             return;
         }
 
-        if (!ViewManager.isMainView(view.id)) {
+        if (!ViewManager.isReportingView(view.id)) {
             return;
         }
 
@@ -281,8 +282,8 @@ export class WebContentsManager {
         ViewManager.getViewLog(view.id).debug('handleSessionExpired', isExpired);
 
         // Same as handleTabLoginChanged: only the main view may end the session for the application.
-        if (isExpired && !ViewManager.isMainView(view.id)) {
-            log.debug('handleSessionExpired: ignoring expiry from a view other than the main one', {viewId: view.id});
+        if (isExpired && !ViewManager.isReportingView(view.id)) {
+            log.debug('handleSessionExpired: ignoring expiry from a view that does not speak for the server', {viewId: view.id});
             return;
         }
 
@@ -320,7 +321,7 @@ export class WebContentsManager {
         if (!view) {
             return;
         }
-        if (ViewManager.getView(view.id)?.type === ViewType.WINDOW) {
+        if (ViewManager.getView(view.id)?.type === ViewType.WINDOW && !ViewManager.isReportingView(view.id)) {
             return;
         }
         ServerManager.updateTheme(view.serverId, theme);
@@ -334,6 +335,9 @@ export class WebContentsManager {
         const viewType = ViewManager.getView(view.id)?.type;
         if (viewType === ViewType.WINDOW) {
             ThemeManager.updatePopoutTheme(view.id, theme);
+            if (ViewManager.isReportingView(view.id)) {
+                ServerManager.updateTheme(view.serverId, theme);
+            }
         } else {
             ServerManager.updateTheme(view.serverId, theme);
         }

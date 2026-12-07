@@ -9,6 +9,7 @@ import {
     VIEW_CREATED,
     VIEW_TITLE_UPDATED,
     VIEW_REMOVED,
+    VIEW_PROMOTED,
     SERVER_ADDED,
     SERVER_REMOVED,
     SERVER_NAME_CHANGED,
@@ -24,6 +25,7 @@ const log = new Logger('ViewManager');
 export class ViewManager extends EventEmitter {
     private views: Map<string, MattermostView>;
     private mainViewId?: string;
+    private reportingViewId?: string;
 
     constructor() {
         super();
@@ -82,6 +84,60 @@ export class ViewManager extends EventEmitter {
 
     isMainView = (viewId: string): boolean => {
         return this.mainViewId === viewId;
+    };
+
+    /**
+     * The view that speaks for the server: the one whose notifications, unread counts and
+     * session state the application acts on. Every view runs the same web app for the same
+     * account and would report the same things, so exactly one is listened to.
+     *
+     * It is the first view there is (the main view, at start-up) and stays the same view for
+     * as long as that view lives, so that there is never a moment without one: a main view
+     * made again later, for a panel of Main, does not take over from a list view that is doing
+     * the work. When it goes away the main view succeeds it if there is one, otherwise the list
+     * view that has been open longest, unless setReportingView named another.
+     */
+    getReportingView = () => {
+        const current = this.reportingViewId ? this.views.get(this.reportingViewId) : undefined;
+        if (current) {
+            return current;
+        }
+        const next = this.getMainView() ?? [...this.views.values()].find((view) => view.boostedKind);
+        this.reportingViewId = next?.id;
+        return next;
+    };
+
+    isReportingView = (viewId: string): boolean => {
+        return this.getReportingView()?.id === viewId;
+    };
+
+    /** Names the view that speaks for the server from now on (one that is loaded and running). */
+    setReportingView = (viewId: string) => {
+        if (this.views.has(viewId)) {
+            this.reportingViewId = viewId;
+        }
+    };
+
+    /**
+     * Makes the view of a list window the main view, as it is: its page keeps running. Used
+     * when the last list window goes away while no main view exists, so that the application
+     * is never without a view. Returns false when there is a main view already.
+     */
+    promoteToMain = (viewId: string): boolean => {
+        const view = this.views.get(viewId);
+        if (!view || this.getMainView()) {
+            return false;
+        }
+        log.debug('promoteToMain', {viewId});
+        const kind = view.boostedKind;
+        view.type = ViewType.MAIN;
+        view.boostedKind = undefined;
+        view.initialPath = undefined;
+        view.parentViewId = undefined;
+        view.props = undefined;
+        this.mainViewId = viewId;
+        this.emit(VIEW_PROMOTED, viewId, kind);
+        return true;
     };
 
     isViewLimitReached = () => {
@@ -158,6 +214,9 @@ export class ViewManager extends EventEmitter {
         this.views.delete(viewId);
         if (this.mainViewId === viewId) {
             this.mainViewId = undefined;
+        }
+        if (this.reportingViewId === viewId) {
+            this.reportingViewId = undefined;
         }
         this.emit(VIEW_REMOVED, viewId, view.serverId);
     };

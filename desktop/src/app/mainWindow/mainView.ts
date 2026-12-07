@@ -10,6 +10,7 @@ import WebContentsManager from 'app/views/webContentsManager';
 import {
     VIEW_CREATED,
     VIEW_REMOVED,
+    VIEW_PROMOTED,
     MAIN_WINDOW_RESIZED,
     MAIN_WINDOW_FOCUSED,
     LOADSCREEN_END,
@@ -26,10 +27,14 @@ import {
 } from 'common/communication';
 import {Logger} from 'common/log';
 import ServerManager from 'common/servers/serverManager';
+import {ViewType} from 'common/views/MattermostView';
 import ViewManager from 'common/views/viewManager';
 import {getAdjustedWindowBoundaries, getWindowBoundaries} from 'main/utils';
 
 const log = new Logger('MainView');
+
+// How long a main view made on demand gets to load before whoever asked for it gives up.
+const ENSURE_TIMEOUT_MS = 20 * 1000;
 
 /**
  * The server view of the main window. There is one, created with the server.
@@ -55,6 +60,7 @@ export class MainView {
 
         ViewManager.on(VIEW_CREATED, this.handleViewCreated);
         ViewManager.on(VIEW_REMOVED, this.handleViewRemoved);
+        ViewManager.on(VIEW_PROMOTED, this.handleViewPromoted);
         ViewManager.on(VIEW_TITLE_UPDATED, this.handleViewTitleUpdated);
 
         ServerManager.on(SERVER_LOGGED_IN_CHANGED, this.handleServerLoggedInChanged);
@@ -80,17 +86,75 @@ export class MainView {
             return;
         }
 
-        const view = this.getWebContentsView();
-        if (view && this.isCovered()) {
+        // Signed in, the window shows its own page, whether or not there is a background view
+        if (this.isCovered()) {
             this.focusMainPage();
             return;
         }
-        view?.focus();
+        this.getWebContentsView()?.focus();
     };
 
+    /**
+     * Loads the server's page again in the view that speaks for the server: the main view, or
+     * a list view while the main view is released. After a sign-out this is what brings the
+     * login page up.
+     */
     reload = () => {
-        const view = this.getWebContentsView();
+        const reporting = ViewManager.getReportingView();
+        const view = reporting ? WebContentsManager.getView(reporting.id) : undefined;
         view?.reload(view.currentURL);
+    };
+
+    /**
+     * Gives the main view up while list windows do its work: one Mattermost page less to keep
+     * in memory and to keep current. It comes back by ensure(), or by a list view being
+     * promoted when the last list window closes. Nothing happens while the view is on screen
+     * (signed out, or lent to the main page) or when no list view could take over.
+     */
+    release = (): boolean => {
+        const view = this.get();
+        if (!view || !this.isCovered() || this.embedded || ModalManager.isModalDisplayed()) {
+            return false;
+        }
+        const others = ViewManager.getViewsByServerId(view.serverId).filter((v) => v.boostedKind && WebContentsManager.getView(v.id)?.isReady());
+        if (!others.length) {
+            return false;
+        }
+        if (ViewManager.isReportingView(view.id)) {
+            ViewManager.setReportingView(others[0].id); // a list view that is loaded takes over
+        }
+        log.info('the background view is released');
+        ViewManager.removeView(view.id);
+        return true;
+    };
+
+    /**
+     * The main view, made again when it had been released, once its page is ready (or after
+     * twenty seconds, ready or not). Resolves with nothing when it cannot be made.
+     */
+    ensure = (): Promise<MattermostWebContentsView | undefined> => {
+        let view = this.getWebContentsView();
+        if (!view) {
+            const server = ServerManager.getCurrentServer();
+            if (!server || !ViewManager.createView(server, ViewType.MAIN)) {
+                return Promise.resolve(undefined);
+            }
+            log.info('the background view is made again');
+            view = this.getWebContentsView();
+        }
+        if (!view || view.isReady()) {
+            return Promise.resolve(view);
+        }
+        const made = view;
+        return new Promise((resolve) => {
+            const done = () => {
+                clearTimeout(timer);
+                made.off(LOADSCREEN_END, done);
+                resolve(this.getWebContentsView() === made ? made : undefined);
+            };
+            const timer = setTimeout(done, ENSURE_TIMEOUT_MS);
+            made.on(LOADSCREEN_END, done);
+        });
     };
 
     /**
@@ -208,7 +272,29 @@ export class MainView {
             return;
         }
 
-        const webContentsView = WebContentsManager.createView(view, mainWindow);
+        this.adopt(WebContentsManager.createView(view, mainWindow));
+    };
+
+    // A list view became the main view (the last list window went away while the main view was
+    // released). Its page goes on as it is; only where it belongs changes.
+    private handleViewPromoted = (viewId: string) => {
+        const mainWindow = MainWindow.window;
+        const webContentsView = WebContentsManager.getView(viewId);
+        if (!mainWindow || !webContentsView) {
+            log.error('handleViewPromoted: nothing to take over', {viewId});
+            return;
+        }
+        webContentsView.updateParentWindow(mainWindow.browserWindow);
+        webContentsView.leftInset = 0;
+        this.adopt(webContentsView);
+    };
+
+    private adopt = (webContentsView: MattermostWebContentsView) => {
+        const mainWindow = MainWindow.window;
+        if (!mainWindow) {
+            return;
+        }
+        this.removeListeners?.();
         webContentsView.on(LOADSCREEN_END, this.finishLoading);
         webContentsView.on(LOAD_FAILED, this.failLoading);
         webContentsView.on(RELOAD_VIEW, this.onReloadView);

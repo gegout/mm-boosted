@@ -42,7 +42,7 @@ function createTemplate(viewId: string) {
         }, {
             label: localizeMessage('main.menus.popoutMenu.closeWindow', 'Close window'),
             click() {
-                ViewManager.removeView(viewId);
+                PopoutManager.closeView(viewId);
             },
         }, {
             type: 'separator',

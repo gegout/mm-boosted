@@ -7,6 +7,7 @@ import {
     VIEW_CREATED,
     VIEW_TITLE_UPDATED,
     VIEW_REMOVED,
+    VIEW_PROMOTED,
     SERVER_ADDED,
     SERVER_REMOVED,
     SERVER_NAME_CHANGED,
@@ -89,6 +90,184 @@ describe('ViewManager', () => {
             const view = viewManager.createView(mockServer, ViewType.MAIN);
             const result = viewManager.isMainView(view.id);
             expect(result).toBe(true);
+        });
+    });
+
+    describe('getReportingView', () => {
+        let viewManager;
+        const createList = (kind) => viewManager.createView(mockServer, ViewType.WINDOW, undefined, undefined, undefined, kind);
+        beforeEach(() => {
+            viewManager = new ViewManager();
+        });
+
+        it('should return undefined when there is no view', () => {
+            expect(viewManager.getReportingView()).toBeUndefined();
+            expect(viewManager.isReportingView('non-existent-id')).toBe(false);
+        });
+
+        it('should be the main view at start-up', () => {
+            const main = viewManager.createView(mockServer, ViewType.MAIN);
+            const list = createList('dms');
+
+            expect(viewManager.getReportingView()).toBe(main);
+            expect(viewManager.isReportingView(main.id)).toBe(true);
+            expect(viewManager.isReportingView(list.id)).toBe(false);
+        });
+
+        it('should be a list view when there is no main view, never an ordinary window view', () => {
+            const popout = viewManager.createView(mockServer, ViewType.WINDOW);
+            expect(viewManager.getReportingView()).toBeUndefined();
+
+            const list = createList('dms');
+            expect(viewManager.getReportingView()).toBe(list);
+            expect(viewManager.isReportingView(popout.id)).toBe(false);
+        });
+
+        it('should stay the same view for as long as that view lives', () => {
+            const list = createList('dms');
+            expect(viewManager.getReportingView()).toBe(list);
+
+            // A main view made later does not take over from the list view that does the work
+            const main = viewManager.createView(mockServer, ViewType.MAIN);
+            createList('channels');
+
+            expect(viewManager.getReportingView()).toBe(list);
+            expect(viewManager.isReportingView(main.id)).toBe(false);
+        });
+
+        it('should be succeeded by the main view when it goes away', () => {
+            const dms = createList('dms');
+            expect(viewManager.getReportingView()).toBe(dms);
+            const channels = createList('channels');
+            const main = viewManager.createView(mockServer, ViewType.MAIN);
+
+            viewManager.removeView(dms.id);
+
+            expect(viewManager.getReportingView()).toBe(main);
+            expect(viewManager.isReportingView(channels.id)).toBe(false);
+        });
+
+        it('should be succeeded by the list view open longest when there is no main view', () => {
+            const main = viewManager.createView(mockServer, ViewType.MAIN);
+            expect(viewManager.getReportingView()).toBe(main);
+            viewManager.createView(mockServer, ViewType.WINDOW);
+            const dms = createList('dms');
+            createList('channels');
+
+            viewManager.removeView(main.id);
+
+            expect(viewManager.getReportingView()).toBe(dms);
+        });
+
+        it('should not change when another view is removed', () => {
+            const main = viewManager.createView(mockServer, ViewType.MAIN);
+            const dms = createList('dms');
+            const channels = createList('channels');
+            viewManager.setReportingView(channels.id);
+
+            viewManager.removeView(dms.id);
+            viewManager.removeView(main.id);
+
+            expect(viewManager.getReportingView()).toBe(channels);
+        });
+
+        it('should leave no reporting view when the last view is removed', () => {
+            const main = viewManager.createView(mockServer, ViewType.MAIN);
+            expect(viewManager.getReportingView()).toBe(main);
+
+            viewManager.removeView(main.id);
+
+            expect(viewManager.getReportingView()).toBeUndefined();
+        });
+    });
+
+    describe('setReportingView', () => {
+        let viewManager;
+        beforeEach(() => {
+            viewManager = new ViewManager();
+        });
+
+        it('should name the view that reports from now on', () => {
+            const main = viewManager.createView(mockServer, ViewType.MAIN);
+            const list = viewManager.createView(mockServer, ViewType.WINDOW, undefined, undefined, undefined, 'dms');
+            expect(viewManager.getReportingView()).toBe(main);
+
+            viewManager.setReportingView(list.id);
+
+            expect(viewManager.getReportingView()).toBe(list);
+            expect(viewManager.isReportingView(main.id)).toBe(false);
+        });
+
+        it('should ignore a view that does not exist', () => {
+            const main = viewManager.createView(mockServer, ViewType.MAIN);
+
+            viewManager.setReportingView('non-existent-id');
+
+            expect(viewManager.getReportingView()).toBe(main);
+        });
+    });
+
+    describe('promoteToMain', () => {
+        let viewManager;
+        beforeEach(() => {
+            viewManager = new ViewManager();
+        });
+
+        it('should turn a list view into the main view and emit event', () => {
+            const parent = viewManager.createView(mockServer, ViewType.WINDOW);
+            const list = viewManager.createView(mockServer, ViewType.WINDOW, '/team/messages', parent.id, {titleTemplate: 'x'}, 'dms');
+            const emitSpy = jest.spyOn(viewManager, 'emit');
+
+            expect(viewManager.promoteToMain(list.id)).toBe(true);
+
+            expect(viewManager.getMainView()).toBe(list);
+            expect(viewManager.isMainView(list.id)).toBe(true);
+            expect(list.type).toBe(ViewType.MAIN);
+            expect(list.boostedKind).toBeUndefined();
+            expect(list.initialPath).toBeUndefined();
+            expect(list.parentViewId).toBeUndefined();
+            expect(list.props).toBeUndefined();
+            expect(viewManager.getView(list.id)).toBe(list);
+            expect(emitSpy).toHaveBeenCalledWith(VIEW_PROMOTED, list.id, 'dms');
+            expect(emitSpy).not.toHaveBeenCalledWith(VIEW_REMOVED, expect.anything(), expect.anything());
+        });
+
+        it('should keep the promoted view as the reporting view', () => {
+            const list = viewManager.createView(mockServer, ViewType.WINDOW, undefined, undefined, undefined, 'channels');
+            expect(viewManager.getReportingView()).toBe(list);
+
+            viewManager.promoteToMain(list.id);
+
+            expect(viewManager.getReportingView()).toBe(list);
+        });
+
+        it('should refuse when a main view exists', () => {
+            const main = viewManager.createView(mockServer, ViewType.MAIN);
+            const list = viewManager.createView(mockServer, ViewType.WINDOW, undefined, undefined, undefined, 'dms');
+            const emitSpy = jest.spyOn(viewManager, 'emit');
+
+            expect(viewManager.promoteToMain(list.id)).toBe(false);
+
+            expect(viewManager.getMainView()).toBe(main);
+            expect(list.type).toBe(ViewType.WINDOW);
+            expect(list.boostedKind).toBe('dms');
+            expect(emitSpy).not.toHaveBeenCalled();
+        });
+
+        it('should refuse a view that does not exist', () => {
+            const emitSpy = jest.spyOn(viewManager, 'emit');
+
+            expect(viewManager.promoteToMain('non-existent-id')).toBe(false);
+
+            expect(viewManager.getMainView()).toBeUndefined();
+            expect(emitSpy).not.toHaveBeenCalled();
+        });
+
+        it('should refuse a second main view once a view was promoted', () => {
+            const list = viewManager.createView(mockServer, ViewType.WINDOW, undefined, undefined, undefined, 'dms');
+            viewManager.promoteToMain(list.id);
+
+            expect(viewManager.createView(mockServer, ViewType.MAIN)).toBeUndefined();
         });
     });
 

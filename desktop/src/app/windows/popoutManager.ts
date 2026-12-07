@@ -7,11 +7,12 @@ import Joi from 'joi';
 
 import type {PopoutViewProps} from '@mattermost/desktop-api';
 
-import {SIDEBAR_CSS, SIDEBAR_SCRIPT} from 'app/boosted/sidebarHider';
+import {SIDEBAR_CSS, SIDEBAR_SCRIPT, SIDEBAR_STOP_SCRIPT} from 'app/boosted/sidebarHider';
 import CallsWidgetWindow from 'app/callsWidgetWindow';
 import MainWindow from 'app/mainWindow/mainWindow';
 import MenuManager from 'app/menus';
 import {createSetNativeTitleBar} from 'app/popoutMenu';
+import {openInternalWindow} from 'app/views/internalView';
 import type {MattermostWebContentsView} from 'app/views/MattermostWebContentsView';
 import WebContentsManager from 'app/views/webContentsManager';
 import BaseWindow from 'app/windows/baseWindow';
@@ -79,6 +80,7 @@ const BOOSTED_EMBED_CSS = [
 export class PopoutManager {
     private popoutWindows: Map<string, BaseWindow>;
     private popoutListeners: Map<string, () => void>;
+    private popoutUndress: Map<string, () => void> = new Map();
 
     private debouncePopout: boolean;
 
@@ -130,19 +132,48 @@ export class PopoutManager {
 
         const view = ViewManager.getView(viewId);
         if (view && view.type === ViewType.WINDOW) {
-            const window = this.createPopoutWindow(view);
-            const mattermostWebContentsView = WebContentsManager.createView(view, window);
-            this.setupView(viewId, window, mattermostWebContentsView);
+            const furnish = (window: BaseWindow, adopted: boolean) => {
+                const mattermostWebContentsView = WebContentsManager.createView(view, window);
+                this.setupView(viewId, window, mattermostWebContentsView);
 
-            if (mattermostWebContentsView.needsLoadingScreen()) {
-                window.showLoadingScreen();
+                if (mattermostWebContentsView.needsLoadingScreen()) {
+                    window.showLoadingScreen();
+                }
+
+                this.startPopoutWindow(viewId, window, adopted);
+                this.onViewFurnished?.(viewId);
+            };
+            if (!view.boostedKind) {
+                furnish(this.createPopoutWindow(view), false);
+                return;
             }
 
-            this.startPopoutWindow(viewId, window);
+            // A list window's own page (the list) is opened by the main window's page, so
+            // that it lives in that page's process instead of one of its own.
+            openInternalWindow(MainWindow.get()?.webContents, `boosted.html?view=${view.boostedKind}`, (options) => {
+                // The options carry the page that was opened (not in Electron's type for them)
+                const page = options as Electron.BrowserWindowConstructorOptions & {webContents: Electron.WebContents};
+                if (!ViewManager.getView(viewId)) {
+                    // Asked to close before it existed: the page that was opened is let go
+                    setImmediate(() => !page.webContents.isDestroyed() && page.webContents.close());
+                    return page.webContents;
+                }
+                const window = this.createPopoutWindow(view, {webContents: page.webContents, webPreferences: page.webPreferences} as Electron.BrowserWindowConstructorOptions);
+                furnish(window, true);
+                return window.browserWindow.webContents;
+            }).then((opened) => {
+                // Closed again in the meantime, or made by the page: nothing more to do
+                if (!opened && ViewManager.getView(viewId) && !this.popoutWindows.has(viewId)) {
+                    furnish(this.createPopoutWindow(view), false);
+                }
+            });
         }
     };
 
-    private createPopoutWindow = (view: MattermostView) => {
+    /** Called once a window's Mattermost view exists (a list window is made in two steps). */
+    onViewFurnished?: (viewId: string) => void;
+
+    private createPopoutWindow = (view: MattermostView, adopt: Electron.BrowserWindowConstructorOptions = {}) => {
         let options = {} as Electron.BrowserWindowConstructorOptions;
         const mainWindow = MainWindow.get();
         if (mainWindow) {
@@ -161,7 +192,7 @@ export class PopoutManager {
             options.height = 760;
             options.minWidth = 760;
         }
-        const window = new BaseWindow(options);
+        const window = new BaseWindow({...options, ...adopt});
         performanceMonitor.registerView(`PopoutWindow-${view.id}`, window.browserWindow.webContents);
         window.registerThemeManager((webContents) => ThemeManager.registerPopoutView(webContents, view.id));
         this.popoutWindows.set(view.id, window);
@@ -173,7 +204,7 @@ export class PopoutManager {
         return window;
     };
 
-    private startPopoutWindow = (viewId: string, window: BaseWindow) => {
+    private startPopoutWindow = (viewId: string, window: BaseWindow, adopted = false) => {
         window.browserWindow.webContents.once('did-finish-load', () => {
             if (!window.browserWindow || window.browserWindow.isDestroyed() || window.browserWindow.webContents.isDestroyed()) {
                 return;
@@ -181,6 +212,9 @@ export class PopoutManager {
             this.handleViewUpdated(viewId);
             window.browserWindow.show();
         });
+        if (adopted) {
+            return; // its page is already on its way: the main window's page opened it
+        }
         const boostedKind = ViewManager.getView(viewId)?.boostedKind;
         const page = boostedKind ? `boosted.html?view=${boostedKind}` : 'popout.html';
         window.browserWindow.loadURL(`mattermost-desktop://renderer/${page}`).catch(
@@ -209,24 +243,45 @@ export class PopoutManager {
         mattermostWebContentsView.leftInset = boostedKind ? BOOSTED_LIST_WIDTH : 0;
         const setBounds = this.setBounds(window, webContentsView, boostedKind ? BOOSTED_LIST_WIDTH : 0);
         const close = this.onClosePopout(viewId);
+        let undress = () => {};
         if (boostedKind) {
             // The window's own list replaces the web app's sidebars.
-            webContentsView.webContents.on('dom-ready', () => {
-                webContentsView.webContents.insertCSS(BOOSTED_EMBED_CSS).catch(() => {});
+            let css: string | undefined;
+            const dress = () => {
+                webContentsView.webContents.insertCSS(BOOSTED_EMBED_CSS).then((key) => {
+                    css = key;
+                }).catch(() => {});
                 webContentsView.webContents.executeJavaScript(SIDEBAR_SCRIPT).catch(() => {});
-            });
+            };
+            webContentsView.webContents.on('dom-ready', dress);
 
             // A Playbooks panel left open in an earlier session would keep its space reserved
             // although it is hidden: close it once the page has settled.
-            webContentsView.webContents.on('did-finish-load', () => {
+            const settle = () => {
                 setTimeout(() => {
                     // The window may have been closed in the meantime: its view is then gone.
                     const contents = webContentsView.webContents as Electron.WebContents | undefined;
-                    if (contents && !contents.isDestroyed()) {
+                    if (contents && !contents.isDestroyed() && ViewManager.getView(viewId)?.boostedKind) {
                         contents.executeJavaScript(BOOSTED_CLOSE_PLUGIN_PANEL).catch(() => {});
                     }
                 }, 4000);
-            });
+            };
+            webContentsView.webContents.on('did-finish-load', settle);
+
+            // The view leaves its list window and lives on as the main view: what was put on
+            // its page for the list window is taken off, now and for every later page.
+            undress = () => {
+                const contents = webContentsView.webContents as Electron.WebContents | undefined;
+                if (!contents || contents.isDestroyed()) {
+                    return;
+                }
+                contents.off('dom-ready', dress);
+                contents.off('did-finish-load', settle);
+                if (css) {
+                    contents.removeInsertedCSS(css).catch(() => {});
+                }
+                contents.executeJavaScript(SIDEBAR_STOP_SCRIPT).catch(() => {});
+            };
         }
 
         mattermostWebContentsView.on(LOADSCREEN_END, loadScreenEnd);
@@ -249,6 +304,7 @@ export class PopoutManager {
             }
         }
 
+        this.popoutUndress.set(viewId, undress);
         this.popoutListeners.set(viewId, () => {
             mattermostWebContentsView.off(LOADSCREEN_END, loadScreenEnd);
             mattermostWebContentsView.off(LOAD_FAILED, loadFailed);
@@ -280,8 +336,50 @@ export class PopoutManager {
                     parentView.sendToRenderer(POPOUT_CLOSED, view.id);
                 }
             }
-            ViewManager.removeView(viewId);
+            this.removeOrPromote(viewId, false);
         };
+    };
+
+    /**
+     * Closes the window of a view on the application's own initiative (a menu entry, the page
+     * asking for it): its window goes, and its view too unless it is the last one.
+     */
+    closeView = (viewId: string) => {
+        const view = ViewManager.getView(viewId);
+        if (view?.parentViewId) {
+            WebContentsManager.getView(view.parentViewId)?.sendToRenderer(POPOUT_CLOSED, view.id);
+        }
+        this.removeOrPromote(viewId, true);
+    };
+
+    /**
+     * A window's view goes away with its window, unless it is the last view the application
+     * has: while list windows are open the main view is released, and the last list view to go
+     * takes its place, page and all, so that notifications, unread counts and the session
+     * state never lack a view (see ViewManager.getReportingView).
+     */
+    private removeOrPromote = (viewId: string, closeWindow: boolean) => {
+        const view = ViewManager.getView(viewId);
+        const window = this.popoutWindows.get(viewId);
+        const webContentsView = WebContentsManager.getView(viewId);
+        const last = view?.boostedKind && !ViewManager.getMainView() && !ViewManager.getViewsByServerId(view.serverId).some((v) => v.id !== viewId && v.boostedKind);
+        if (!view || !window || !webContentsView || !last || global.willAppQuit || webContentsView.isDestroyed()) {
+            ViewManager.removeView(viewId);
+            return;
+        }
+        log.info('the last list view becomes the background view', {viewId});
+        this.popoutListeners.get(viewId)?.();
+        this.popoutListeners.delete(viewId);
+        this.popoutUndress.get(viewId)?.();
+        this.popoutUndress.delete(viewId);
+        this.popoutWindows.delete(viewId);
+        if (window.browserWindow && !window.browserWindow.isDestroyed()) {
+            window.browserWindow.contentView.removeChildView(webContentsView.getWebContentsView());
+            if (closeWindow) {
+                window.browserWindow.close();
+            }
+        }
+        ViewManager.promoteToMain(viewId);
     };
 
     private onPopoutLoadFailed = (window: BaseWindow, webContentsView: WebContentsView) => {
@@ -323,6 +421,7 @@ export class PopoutManager {
         if (window) {
             this.popoutListeners.get(viewId)?.();
             this.popoutListeners.delete(viewId);
+            this.popoutUndress.delete(viewId);
             WebContentsManager.removeView(viewId);
             window.browserWindow?.close();
             this.popoutWindows.delete(viewId);
@@ -348,7 +447,7 @@ export class PopoutManager {
             // But that's not easily feasible yet, so for now we just remove them
             [...this.popoutWindows.keys()].forEach((viewId) => {
                 if (ViewManager.getView(viewId)?.serverId === serverId) {
-                    ViewManager.removeView(viewId);
+                    this.removeOrPromote(viewId, true);
                 }
             });
         }
@@ -452,7 +551,7 @@ export class PopoutManager {
             return;
         }
 
-        this.onClosePopout(view.id)();
+        this.closeView(view.id);
     };
 
     private handleUpdatePopoutTitleTemplate = (event: IpcMainEvent, titleTemplate: string) => {

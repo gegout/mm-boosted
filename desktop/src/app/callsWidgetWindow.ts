@@ -635,7 +635,7 @@ export class CallsWidgetWindow {
             log.error('unable to create calls widget window: currentView is missing');
             return Promise.resolve();
         }
-        const primaryView = ViewManager.getMainView();
+        const primaryView = ViewManager.getReportingView();
         if (!primaryView) {
             log.error('unable to create calls widget window: primaryView is missing');
             return Promise.resolve();
@@ -749,7 +749,7 @@ export class CallsWidgetWindow {
 
     private handleViewRemoved = (viewId: string) => {
         if (viewId === this.mainView?.id) {
-            const primaryView = ViewManager.getMainView();
+            const primaryView = ViewManager.getReportingView();
             if (primaryView) {
                 const primaryWebContentsView = WebContentsManager.getView(primaryView.id);
                 if (primaryWebContentsView) {

@@ -1,0 +1,243 @@
+{
+ "mode": "cycles",
+ "label": "base",
+ "variant": "p3base",
+ "at": "2026-12-07T07:59:10.345Z",
+ "commit": "p3base",
+ "compositor": "labwc",
+ "switches": {},
+ "workCycles": [
+  9,
+  35
+ ],
+ "rest0": {
+  "seconds": 90,
+  "cpuPct": 2.53,
+  "pssMiB": 768,
+  "ussMiB": 579,
+  "peakPssMiB": 772,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 3,
+  "topCalls": [
+   [
+    "POST /api/v4/client_perf",
+    2
+   ],
+   [
+    "POST /api/v4/channels/members/me/view",
+    1
+   ]
+  ],
+  "kBExchanged": 1,
+  "modelRequests": 0,
+  "windows": [
+   "channels:normal",
+   "dms:normal",
+   "main:normal"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 1.021,
+    "pssMiB": 109.2,
+    "ussMiB": 92.1
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 0.721,
+    "pssMiB": 132.6,
+    "ussMiB": 115.5
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/infra-32f811",
+    "cpuPct": 0.61,
+    "pssMiB": 127,
+    "ussMiB": 109.8
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.1,
+    "pssMiB": 135.8,
+    "ussMiB": 106.1
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.044,
+    "pssMiB": 95.7,
+    "ussMiB": 55.7
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0.022,
+    "pssMiB": 26.7,
+    "ussMiB": 14.2
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.011,
+    "pssMiB": 25.9,
+    "ussMiB": 13.5
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 25.7,
+    "ussMiB": 15.7
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 8,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0,
+    "pssMiB": 32.5,
+    "ussMiB": 19.2
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 11.9,
+    "ussMiB": 0.9
+   }
+  ],
+  "main": {
+   "heapUsedMiB": 18.6,
+   "externalMiB": 7.9,
+   "rssMiB": 271
+  }
+ },
+ "rest1": {
+  "seconds": 90,
+  "cpuPct": 4.15,
+  "pssMiB": 783,
+  "ussMiB": 592,
+  "peakPssMiB": 794,
+  "processes": 12,
+  "renderers": 6,
+  "websocketsThroughRelay": 3,
+  "directSockets": 1,
+  "serverCalls": 5,
+  "topCalls": [
+   [
+    "POST /api/v4/client_perf",
+    3
+   ],
+   [
+    "POST /api/v4/users/status/ids",
+    1
+   ],
+   [
+    "POST /api/v4/channels/members/me/view",
+    1
+   ]
+  ],
+  "kBExchanged": 10,
+  "modelRequests": 0,
+  "windows": [
+   "channels:normal",
+   "dms:normal",
+   "main:normal"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 1.499,
+    "pssMiB": 136.5,
+    "ussMiB": 119.3
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/release-32f811",
+    "cpuPct": 1.421,
+    "pssMiB": 133.3,
+    "ussMiB": 116.1
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/town-square",
+    "cpuPct": 0.91,
+    "pssMiB": 116.2,
+    "ussMiB": 99.1
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.211,
+    "pssMiB": 132.9,
+    "ussMiB": 103.2
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.044,
+    "pssMiB": 96.5,
+    "ussMiB": 56.5
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.022,
+    "pssMiB": 26.3,
+    "ussMiB": 16.1
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=dms",
+    "cpuPct": 0.022,
+    "pssMiB": 26.3,
+    "ussMiB": 13.9
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels",
+    "cpuPct": 0.011,
+    "pssMiB": 26.9,
+    "ussMiB": 14.5
+   },
+   {
+    "role": "renderer",
+    "what": "index.html",
+    "cpuPct": 0.011,
+    "pssMiB": 33.3,
+    "ussMiB": 19.5
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 8,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 11.9,
+    "ussMiB": 0.9
+   }
+  ],
+  "main": {
+   "heapUsedMiB": 16.3,
+   "externalMiB": 7.7,
+   "rssMiB": 268
+  }
+ }
+}

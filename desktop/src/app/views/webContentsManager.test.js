@@ -7,6 +7,7 @@ import AppState from 'common/appState';
 import ServerManager from 'common/servers/serverManager';
 import ViewManager from 'common/views/viewManager';
 import {flushCookiesStore} from 'main/app/utils';
+import ThemeManager from 'main/themeManager';
 import {openExternalSafely} from 'main/utils';
 
 import {MattermostWebContentsView} from './MattermostWebContentsView';
@@ -101,6 +102,7 @@ jest.mock('common/views/viewManager', () => ({
     getView: jest.fn(),
     getMainView: jest.fn(),
     isMainView: jest.fn(),
+    isReportingView: jest.fn(),
 }));
 
 jest.mock('main/app/utils', () => ({
@@ -162,6 +164,9 @@ jest.mock('main/utils', () => ({
 jest.mock('common/appState', () => ({
     updateExpired: jest.fn(),
     updateUnreadsAndMentionsPerServer: jest.fn(),
+}));
+jest.mock('main/themeManager', () => ({
+    updatePopoutTheme: jest.fn(),
 }));
 jest.mock('app/popoutMenu', () => ({
     default: jest.fn(),
@@ -369,7 +374,7 @@ describe('app/views/webContentsManager', () => {
         beforeEach(() => {
             webContentsManager.webContentsIdToView = new Map();
             ServerManager.setLoggedIn = jest.fn();
-            ViewManager.isMainView.mockReturnValue(true);
+            ViewManager.isReportingView.mockReturnValue(true);
         });
 
         afterEach(() => {
@@ -385,9 +390,9 @@ describe('app/views/webContentsManager', () => {
             expect(flushCookiesStore).toHaveBeenCalled();
         });
 
-        it('should handle logout state change for main view', () => {
+        it('should handle logout state change for the reporting view', () => {
             webContentsManager.webContentsIdToView.set(123, mockView);
-            ViewManager.isMainView.mockReturnValue(true);
+            ViewManager.isReportingView.mockReturnValue(true);
 
             ipcMain.emit('tab-login-changed', mockEvent, false);
 
@@ -395,9 +400,9 @@ describe('app/views/webContentsManager', () => {
             expect(flushCookiesStore).toHaveBeenCalled();
         });
 
-        it('should ignore logout from a view other than the main one', () => {
+        it('should ignore logout from a view other than the reporting one', () => {
             webContentsManager.webContentsIdToView.set(123, mockView);
-            ViewManager.isMainView.mockReturnValue(false);
+            ViewManager.isReportingView.mockReturnValue(false);
 
             ipcMain.emit('tab-login-changed', mockEvent, false);
 
@@ -405,9 +410,9 @@ describe('app/views/webContentsManager', () => {
             expect(flushCookiesStore).not.toHaveBeenCalled();
         });
 
-        it('should still accept login from a view other than the main one', () => {
+        it('should still accept login from a view other than the reporting one', () => {
             webContentsManager.webContentsIdToView.set(123, mockView);
-            ViewManager.isMainView.mockReturnValue(false);
+            ViewManager.isReportingView.mockReturnValue(false);
 
             ipcMain.emit('tab-login-changed', mockEvent, true);
 
@@ -437,7 +442,7 @@ describe('app/views/webContentsManager', () => {
             webContentsManager.webContentsIdToView = new Map();
             ServerManager.setLoggedIn = jest.fn();
             ViewManager.getViewLog.mockReturnValue({debug: jest.fn()});
-            ViewManager.isMainView.mockReturnValue(true);
+            ViewManager.isReportingView.mockReturnValue(true);
             AppState.updateExpired.mockClear();
         });
 
@@ -445,9 +450,9 @@ describe('app/views/webContentsManager', () => {
             jest.clearAllMocks();
         });
 
-        it('should mark logged out when main view session expires', () => {
+        it('should mark logged out when the reporting view session expires', () => {
             webContentsManager.webContentsIdToView.set(123, mockView);
-            ViewManager.isMainView.mockReturnValue(true);
+            ViewManager.isReportingView.mockReturnValue(true);
 
             ipcMain.emit('session_expired', mockEvent, true);
 
@@ -455,14 +460,103 @@ describe('app/views/webContentsManager', () => {
             expect(AppState.updateExpired).toHaveBeenCalledWith('server-1', true);
         });
 
-        it('should ignore session expiry from a view other than the main one', () => {
+        it('should ignore session expiry from a view other than the reporting one', () => {
             webContentsManager.webContentsIdToView.set(123, mockView);
-            ViewManager.isMainView.mockReturnValue(false);
+            ViewManager.isReportingView.mockReturnValue(false);
 
             ipcMain.emit('session_expired', mockEvent, true);
 
             expect(ServerManager.setLoggedIn).not.toHaveBeenCalled();
             expect(AppState.updateExpired).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('handleUnreadsAndMentionsChanged', () => {
+        const webContentsManager = new WebContentsManager();
+        const mockEvent = {
+            sender: {id: 456}, // an id of its own: the managers of the other blocks listen too
+        };
+        const mockView = {
+            id: 'test-view',
+            serverId: 'server-1',
+        };
+
+        beforeEach(() => {
+            jest.clearAllMocks();
+            webContentsManager.webContentsIdToView = new Map();
+            webContentsManager.webContentsIdToView.set(456, mockView);
+        });
+
+        it('should take the unread counts of the reporting view', () => {
+            ViewManager.isReportingView.mockReturnValue(true);
+
+            ipcMain.emit('unreads-and-mentions', mockEvent, true, 3);
+
+            expect(ViewManager.isReportingView).toHaveBeenCalledWith('test-view');
+            expect(AppState.updateUnreadsAndMentionsPerServer).toHaveBeenCalledWith('server-1', 3, true);
+        });
+
+        it('should ignore the unread counts of any other view', () => {
+            ViewManager.isReportingView.mockReturnValue(false);
+
+            ipcMain.emit('unreads-and-mentions', mockEvent, true, 3);
+
+            expect(AppState.updateUnreadsAndMentionsPerServer).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('theme updates', () => {
+        const webContentsManager = new WebContentsManager();
+        const mockEvent = {
+            sender: {id: 789}, // an id of its own: the managers of the other blocks listen too
+        };
+        const mockView = {
+            id: 'test-view',
+            serverId: 'server-1',
+        };
+        const theme = {sidebarBg: '#111111'};
+
+        beforeEach(() => {
+            jest.clearAllMocks();
+            webContentsManager.webContentsIdToView = new Map();
+            webContentsManager.webContentsIdToView.set(789, mockView);
+            ServerManager.updateTheme = jest.fn();
+        });
+
+        it('should update the server theme from the main view', () => {
+            ViewManager.getView.mockReturnValue({id: 'test-view', type: 'main'});
+            ViewManager.isReportingView.mockReturnValue(true);
+
+            ipcMain.emit('update-server-theme', mockEvent, theme);
+            ipcMain.emit('update-theme', mockEvent, theme);
+
+            expect(ServerManager.updateTheme).toHaveBeenCalledTimes(2);
+            expect(ServerManager.updateTheme).toHaveBeenCalledWith('server-1', theme);
+            expect(ThemeManager.updatePopoutTheme).not.toHaveBeenCalled();
+        });
+
+        it('should not update the server theme from a window view that is not the reporting view', () => {
+            ViewManager.getView.mockReturnValue({id: 'test-view', type: 'window'});
+            ViewManager.isReportingView.mockReturnValue(false);
+
+            ipcMain.emit('update-server-theme', mockEvent, theme);
+            ipcMain.emit('update-theme', mockEvent, theme);
+
+            expect(ServerManager.updateTheme).not.toHaveBeenCalled();
+            expect(ThemeManager.updatePopoutTheme).toHaveBeenCalledWith('test-view', theme);
+        });
+
+        it('should update the server theme from a window view that is the reporting view', () => {
+            ViewManager.getView.mockReturnValue({id: 'test-view', type: 'window'});
+            ViewManager.isReportingView.mockReturnValue(true);
+
+            ipcMain.emit('update-server-theme', mockEvent, theme);
+            expect(ServerManager.updateTheme).toHaveBeenCalledTimes(1);
+
+            ipcMain.emit('update-theme', mockEvent, theme);
+            expect(ServerManager.updateTheme).toHaveBeenCalledTimes(2);
+            expect(ServerManager.updateTheme).toHaveBeenCalledWith('server-1', theme);
+            expect(ThemeManager.updatePopoutTheme).toHaveBeenCalledWith('test-view', theme);
         });
     });
 
@@ -489,7 +583,7 @@ describe('app/views/webContentsManager', () => {
             webContentsManager.webContentsViews = new Map();
             webContentsManager.webContentsIdToView = new Map();
             MattermostWebContentsView.mockImplementation(() => mockWebContentsView);
-            ViewManager.isMainView.mockReturnValue(false);
+            ViewManager.isReportingView.mockReturnValue(false);
         });
 
         it('should create the view in the parent window, load it and register it', () => {

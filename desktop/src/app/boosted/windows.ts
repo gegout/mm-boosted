@@ -31,6 +31,7 @@ import {
     LOADSCREEN_END,
     SERVER_LOGGED_IN_CHANGED,
     VIEW_REMOVED,
+    VIEW_PROMOTED,
 } from 'common/communication';
 import Config from 'common/config';
 import {Logger} from 'common/log';
@@ -50,7 +51,14 @@ type PanelHost = {
     setEmbedded: (rect?: Electron.Rectangle) => boolean;
     getWebContentsView: () => MattermostWebContentsView | undefined;
     reload: () => void;
+    release: () => boolean;
+    ensure: () => Promise<MattermostWebContentsView | undefined>;
 };
+
+// The background view is given up this long after a list view is ready to do its work, and
+// this long after a panel of the web app was last used in Main.
+const RELEASE_BACKGROUND_AFTER_MS = Number(process.env.MM_BOOSTED_RELEASE_BACKGROUND_MS) || 5000;
+const KEEP_BACKGROUND = process.env.MM_BOOSTED_KEEP_BACKGROUND_VIEW === '1';
 
 // How the web app's panels are reached. These depend on element ids of the Mattermost web app.
 const PANEL_CSS = [
@@ -172,11 +180,19 @@ export class BoostedWindows {
         this.service.on('server-event', IdleFreezer.wakeAll);
         ServerManager.on(SERVER_LOGGED_IN_CHANGED, this.handleLoggedInChanged);
         ViewManager.on(VIEW_REMOVED, this.handleViewRemoved);
+        PopoutManager.onViewFurnished = (viewId) => {
+            this.furnish[viewId]?.();
+            delete this.furnish[viewId];
+        };
+        ViewManager.on(VIEW_PROMOTED, this.handleViewRemoved);
 
         if (ServerManager.getCurrentServer()?.isLoggedIn) {
             this.service.start();
         }
     };
+
+    private furnish: Record<string, () => void> = {};
+    private wantedPath: Partial<Record<ListKind, string>> = {};
 
     getService = () => this.service;
 
@@ -214,10 +230,12 @@ export class BoostedWindows {
     };
 
     private handleViewRemoved = (viewId: string) => {
+        delete this.furnish[viewId];
         for (const kind of ['dms', 'channels'] as ListKind[]) {
             if (this.views[kind] === viewId) {
                 delete this.views[kind];
                 delete this.pendingPath[kind];
+                delete this.wantedPath[kind];
                 this.service.setSelected(kind, null);
             }
         }
@@ -262,7 +280,11 @@ export class BoostedWindows {
             throw new Error('Invalid rectangle');
         }
         const bounds = {x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height)};
-        const view = this.host?.getWebContentsView();
+
+        // The background view may have been given up while a list window does its work: it is
+        // made again for the panel, and given up again some time after the panel was closed.
+        clearTimeout(this.releaseTimer);
+        const view = await this.host?.ensure();
         const contents = view?.getWebContentsView().webContents;
         IdleFreezer.wake(contents);
         if (!contents || !this.host?.setEmbedded(bounds)) {
@@ -276,7 +298,18 @@ export class BoostedWindows {
             await contents.executeJavaScript(PANEL_DISMISS).catch(() => {});
         }
         const css = this.panel?.css ?? await contents.insertCSS(PANEL_CSS);
-        if (!await contents.executeJavaScript(PANEL_OPEN[kind])) {
+
+        // A view made for this panel a moment ago may not have drawn the control yet.
+        let opened = false;
+        /* eslint-disable no-await-in-loop -- one attempt after the other, by design */
+        for (let attempt = 0; attempt < 15 && !opened && !contents.isDestroyed(); attempt++) {
+            opened = Boolean(await contents.executeJavaScript(PANEL_OPEN[kind]).catch(() => false));
+            if (!opened) {
+                await new Promise((resolve) => setTimeout(resolve, 400));
+            }
+        }
+        /* eslint-enable no-await-in-loop */
+        if (!opened) {
             await contents.removeInsertedCSS(css).catch(() => {});
             this.host?.setEmbedded(undefined);
             throw new Error('This panel could not be opened');
@@ -314,6 +347,33 @@ export class BoostedWindows {
         if (notify) {
             MainWindow.get()?.webContents.send(BOOSTED_PANEL_CLOSED);
         }
+        this.releaseBackgroundSoon();
+    };
+
+    // ---- the background view ----------------------------------------------------
+
+    private releaseTimer?: NodeJS.Timeout;
+
+    /**
+     * With a list window open there are two or three Mattermost pages for one account: the
+     * background view of the main window and one per list window. They hold the same data,
+     * the same connection to the server's events and do the same work on every message. The
+     * background view is only needed for what a list view does just as well (notifications,
+     * unread counts, noticing the end of the session), so it is given up while a list view is
+     * there, and comes back when the last list window closes or Main needs a panel of the web
+     * app. Set MM_BOOSTED_KEEP_BACKGROUND_VIEW=1 to keep it always, for comparison.
+     */
+    private releaseBackgroundSoon = () => {
+        clearTimeout(this.releaseTimer);
+        if (KEEP_BACKGROUND) {
+            return;
+        }
+        this.releaseTimer = setTimeout(() => {
+            if (!this.panel && this.service.isRunning) {
+                this.host?.release();
+            }
+        }, RELEASE_BACKGROUND_AFTER_MS);
+        this.releaseTimer.unref?.();
     };
 
     /** Opens the window of that kind, or focuses it when it exists. Never creates a second one. */
@@ -332,6 +392,12 @@ export class BoostedWindows {
         }
         const existingId = this.views[kind];
         const existing = existingId ? PopoutManager.getWindow(existingId)?.browserWindow : undefined;
+        if (existingId && !existing && ViewManager.getView(existingId)) {
+            if (path) {
+                this.wantedPath[kind] = path; // the window is being made: it goes there once it exists
+            }
+            return true;
+        }
         if (existingId && existing && !existing.isDestroyed()) {
             if (existing.isMinimized()) {
                 existing.restore();
@@ -358,13 +424,29 @@ export class BoostedWindows {
         this.homePath[kind] = path ?? first?.path;
         this.sentBack[kind] = [];
         const viewId = view.id;
-        const contents = WebContentsManager.getView(viewId)?.getWebContentsView().webContents;
-        contents?.on('input-event', (_event: unknown, input: {type: string}) => {
-            if (input.type === 'mouseDown' || input.type === 'keyDown' || input.type === 'rawKeyDown') {
-                this.lastInput[kind] = Date.now();
+
+        // The window's Mattermost view is made a moment later (see PopoutManager): what is
+        // attached to it waits for that.
+        this.furnish[viewId] = () => {
+            const made = WebContentsManager.getView(viewId);
+            made?.once(LOADSCREEN_END, this.releaseBackgroundSoon);
+            const contents = made?.getWebContentsView().webContents;
+            contents?.on('input-event', (_event: unknown, input: {type: string}) => {
+                if (input.type === 'mouseDown' || input.type === 'keyDown' || input.type === 'rawKeyDown') {
+                    this.lastInput[kind] = Date.now();
+                }
+            });
+            contents?.on('did-navigate-in-page', (_event: unknown, url: string) => this.keepInItsWindow(kind, viewId, url));
+            const wanted = this.wantedPath[kind];
+            delete this.wantedPath[kind];
+            if (wanted) {
+                this.navigate(kind, viewId, wanted);
             }
-        });
-        contents?.on('did-navigate-in-page', (_event: unknown, url: string) => this.keepInItsWindow(kind, viewId, url));
+        };
+        if (WebContentsManager.getView(viewId)) {
+            this.furnish[viewId]();
+            delete this.furnish[viewId];
+        }
         return true;
     };
 

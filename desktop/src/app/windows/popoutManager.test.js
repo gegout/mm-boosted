@@ -3,8 +3,10 @@
 
 'use strict';
 
+import {SIDEBAR_STOP_SCRIPT} from 'app/boosted/sidebarHider';
 import CallsWidgetWindow from 'app/callsWidgetWindow';
 import MainWindow from 'app/mainWindow/mainWindow';
+import {openInternalWindow} from 'app/views/internalView';
 import WebContentsManager from 'app/views/webContentsManager';
 import BaseWindow from 'app/windows/baseWindow';
 import {
@@ -12,6 +14,7 @@ import {
     LOADSCREEN_END,
     POPOUT_CLOSED,
     RELOAD_VIEW,
+    SERVER_LOGGED_IN_CHANGED,
     UPDATE_POPOUT_TITLE,
     VIEW_CREATED,
     VIEW_TITLE_UPDATED,
@@ -26,6 +29,9 @@ import performanceMonitor from 'main/performanceMonitor';
 import {PopoutManager} from './popoutManager';
 
 jest.mock('electron', () => ({
+    app: {
+        name: 'Mattermost',
+    },
     ipcMain: {
         handle: jest.fn(),
         on: jest.fn(),
@@ -41,6 +47,9 @@ jest.mock('app/views/webContentsManager', () => ({
 }));
 jest.mock('app/mainWindow/mainWindow', () => ({
     get: jest.fn(),
+}));
+jest.mock('app/views/internalView', () => ({
+    openInternalWindow: jest.fn(),
 }));
 
 jest.mock('app/windows/baseWindow', () => {
@@ -98,8 +107,10 @@ jest.mock('common/views/viewManager', () => {
         on: jest.fn((event, handler) => mockViewManager.on(event, handler)),
         emit: jest.fn((event, ...args) => mockViewManager.emit(event, ...args)),
         getView: jest.fn(),
+        getMainView: jest.fn(),
         createView: jest.fn(),
         removeView: jest.fn(),
+        promoteToMain: jest.fn(),
         getViewTitle: jest.fn(),
         isViewLimitReached: jest.fn(),
         getViewsByServerId: jest.fn(),
@@ -207,11 +218,34 @@ describe('PopoutManager', () => {
         ViewManager.getView.mockReturnValue(mockView);
         ViewManager.getViewsByServerId.mockReturnValue([mockView]);
         ServerManager.getServer.mockReturnValue(mockServer);
+
+        // Unless a test says otherwise, the main window's page opens nothing
+        openInternalWindow.mockResolvedValue(false);
     });
 
     afterEach(() => {
         jest.clearAllMocks();
     });
+
+    const flush = async () => {
+        for (let i = 0; i < 5; i++) {
+            await Promise.resolve(); // eslint-disable-line no-await-in-loop
+        }
+    };
+
+    // Every PopoutManager of this file listens to the same managers: what follows silences those
+    // made so far, and returns what gives them their listeners back
+    const silenceOtherManagers = () => {
+        const saved = [ViewManager.mockViewManager, ServerManager.mockServerManager].map((emitter) => {
+            const listeners = emitter.eventNames().map((name) => [name, emitter.rawListeners(name)]);
+            emitter.removeAllListeners();
+            return [emitter, listeners];
+        });
+        return () => saved.forEach(([emitter, listeners]) => {
+            emitter.removeAllListeners();
+            listeners.forEach(([name, handlers]) => handlers.forEach((handler) => emitter.on(name, handler)));
+        });
+    };
 
     describe('createNewWindow', () => {
         const popoutManager = new PopoutManager();
@@ -918,6 +952,527 @@ describe('PopoutManager', () => {
             popoutManager.handleClearCacheAndReload(mockEvent);
 
             expect(WebContentsManager.clearCacheAndReloadView).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('closeView', () => {
+        const popoutManager = new PopoutManager();
+        const mockParentView = {
+            id: 'parent-view-id',
+            sendToRenderer: jest.fn(),
+        };
+
+        it('should tell the parent view, then remove the view', () => {
+            ViewManager.getView.mockReturnValue({
+                id: 'popout-view-id',
+                serverId: 'test-server-id',
+                type: ViewType.WINDOW,
+                parentViewId: 'parent-view-id',
+            });
+            WebContentsManager.getView.mockImplementation((id) => (id === 'parent-view-id' ? mockParentView : undefined));
+
+            popoutManager.closeView('popout-view-id');
+
+            expect(mockParentView.sendToRenderer).toHaveBeenCalledWith(POPOUT_CLOSED, 'popout-view-id');
+            expect(ViewManager.removeView).toHaveBeenCalledWith('popout-view-id');
+            expect(mockParentView.sendToRenderer.mock.invocationCallOrder[0]).toBeLessThan(ViewManager.removeView.mock.invocationCallOrder[0]);
+            expect(ViewManager.promoteToMain).not.toHaveBeenCalled();
+            WebContentsManager.getView.mockReset();
+        });
+
+        it('should remove a view that has no parent', () => {
+            ViewManager.getView.mockReturnValue({id: 'popout-view-id', serverId: 'test-server-id', type: ViewType.WINDOW});
+            WebContentsManager.getView.mockReturnValue(mockParentView);
+
+            popoutManager.closeView('popout-view-id');
+
+            expect(mockParentView.sendToRenderer).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).toHaveBeenCalledWith('popout-view-id');
+            WebContentsManager.getView.mockReset();
+        });
+
+        it('should remove a view whose parent is gone', () => {
+            ViewManager.getView.mockReturnValue({
+                id: 'popout-view-id',
+                serverId: 'test-server-id',
+                type: ViewType.WINDOW,
+                parentViewId: 'parent-view-id',
+            });
+            WebContentsManager.getView.mockReturnValue(undefined);
+
+            popoutManager.closeView('popout-view-id');
+
+            expect(ViewManager.removeView).toHaveBeenCalledWith('popout-view-id');
+        });
+    });
+
+    describe('the window of a list view', () => {
+        let popoutManager;
+        let views;
+        let restoreOtherManagers;
+        let build;
+        let answer;
+
+        const mainWebContents = {id: 1};
+        const listView = {id: 'list-view-id', serverId: 'test-server-id', type: ViewType.WINDOW, boostedKind: 'dms'};
+
+        // What the main window's page opened, as the window open handler passes it on
+        const makeOpened = () => ({
+            webContents: {isDestroyed: jest.fn(() => false), close: jest.fn()},
+            webPreferences: {preload: '/preload/internalAPI.js'},
+        });
+
+        beforeEach(() => {
+            restoreOtherManagers = silenceOtherManagers();
+
+            views = [listView];
+            ViewManager.getView.mockImplementation((id) => views.find((view) => view.id === id));
+            MainWindow.get.mockReturnValue({webContents: mainWebContents, getPosition: jest.fn(() => [500, 500])});
+
+            // The main window's page is asked, and answers when the test says so
+            build = undefined;
+            openInternalWindow.mockImplementation((host, page, callback) => {
+                build = callback;
+                return new Promise((resolve) => {
+                    answer = resolve;
+                });
+            });
+
+            popoutManager = new PopoutManager();
+            popoutManager.onViewFurnished = jest.fn();
+        });
+
+        afterEach(() => {
+            restoreOtherManagers();
+            ViewManager.getView.mockReset();
+            MainWindow.get.mockReset();
+        });
+
+        it('should be asked of the main window page, and not made before it answers', async () => {
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
+            await flush();
+
+            expect(openInternalWindow).toHaveBeenCalledTimes(1);
+            expect(openInternalWindow).toHaveBeenCalledWith(mainWebContents, 'boosted.html?view=dms', expect.any(Function));
+            expect(BaseWindow).not.toHaveBeenCalled();
+            expect(WebContentsManager.createView).not.toHaveBeenCalled();
+            expect(popoutManager.onViewFurnished).not.toHaveBeenCalled();
+            expect(popoutManager.getWindow('list-view-id')).toBeUndefined();
+        });
+
+        it('should be asked for even without a main window, for the answer to say no', () => {
+            MainWindow.get.mockReturnValue(undefined);
+
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
+
+            expect(openInternalWindow).toHaveBeenCalledWith(undefined, 'boosted.html?view=dms', expect.any(Function));
+        });
+
+        it('should be made around the page that the main window page opened, and not loaded again', async () => {
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
+            const opened = makeOpened();
+
+            const contents = build({...opened, show: true, width: 100});
+
+            expect(BaseWindow).toHaveBeenCalledTimes(1);
+            expect(BaseWindow).toHaveBeenCalledWith({
+                x: 540,
+                y: 540,
+                width: 1180,
+                height: 760,
+                minWidth: 760,
+                webContents: opened.webContents,
+                webPreferences: opened.webPreferences,
+            });
+            expect(contents).toBe(mockBaseWindow.browserWindow.webContents);
+            expect(popoutManager.getWindow('list-view-id')).toBe(mockBaseWindow);
+            expect(performanceMonitor.registerView).toHaveBeenCalledWith('PopoutWindow-list-view-id', mockBaseWindow.browserWindow.webContents);
+            expect(WebContentsManager.createView).toHaveBeenCalledWith(listView, mockBaseWindow);
+            expect(mockWebContentsView.on).toHaveBeenCalledWith(LOADSCREEN_END, expect.any(Function));
+            expect(mockBaseWindow.browserWindow.loadURL).not.toHaveBeenCalled();
+            expect(opened.webContents.close).not.toHaveBeenCalled();
+            expect(popoutManager.onViewFurnished).toHaveBeenCalledTimes(1);
+            expect(popoutManager.onViewFurnished).toHaveBeenCalledWith('list-view-id');
+
+            // The answer that follows makes nothing more
+            answer(true);
+            await flush();
+            expect(BaseWindow).toHaveBeenCalledTimes(1);
+            expect(WebContentsManager.createView).toHaveBeenCalledTimes(1);
+            expect(popoutManager.onViewFurnished).toHaveBeenCalledTimes(1);
+            expect(mockBaseWindow.browserWindow.loadURL).not.toHaveBeenCalled();
+        });
+
+        it('should be shown once the page that was opened has loaded', () => {
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
+            build(makeOpened());
+            expect(mockBaseWindow.browserWindow.show).not.toHaveBeenCalled();
+
+            mockBaseWindow.browserWindow.webContents.emit('did-finish-load');
+
+            expect(mockBaseWindow.browserWindow.setTitle).toHaveBeenCalledWith('Direct messages - Mattermost');
+            expect(mockBaseWindow.browserWindow.show).toHaveBeenCalled();
+        });
+
+        it('should show the loading screen if needed when made around the page that was opened', () => {
+            mockWebContentsView.needsLoadingScreen.mockReturnValueOnce(true);
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
+
+            build(makeOpened());
+
+            expect(mockBaseWindow.showLoadingScreen).toHaveBeenCalled();
+        });
+
+        it('should be made without a view furnished callback', () => {
+            popoutManager.onViewFurnished = undefined;
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
+
+            expect(() => build(makeOpened())).not.toThrow();
+            expect(popoutManager.getWindow('list-view-id')).toBe(mockBaseWindow);
+        });
+
+        it('should be made the usual way, and load its page, when the main window page did not open it', async () => {
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
+            expect(BaseWindow).not.toHaveBeenCalled();
+
+            answer(false);
+            await flush();
+
+            expect(BaseWindow).toHaveBeenCalledTimes(1);
+            expect(BaseWindow).toHaveBeenCalledWith({x: 540, y: 540, width: 1180, height: 760, minWidth: 760});
+            expect(popoutManager.getWindow('list-view-id')).toBe(mockBaseWindow);
+            expect(WebContentsManager.createView).toHaveBeenCalledWith(listView, mockBaseWindow);
+            expect(mockBaseWindow.browserWindow.loadURL).toHaveBeenCalledTimes(1);
+            expect(mockBaseWindow.browserWindow.loadURL).toHaveBeenCalledWith('mattermost-desktop://renderer/boosted.html?view=dms');
+            expect(popoutManager.onViewFurnished).toHaveBeenCalledTimes(1);
+            expect(popoutManager.onViewFurnished).toHaveBeenCalledWith('list-view-id');
+
+            mockBaseWindow.browserWindow.webContents.emit('did-finish-load');
+            expect(mockBaseWindow.browserWindow.show).toHaveBeenCalled();
+        });
+
+        it('should not be made the usual way when its view was removed before the answer', async () => {
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
+            views = [];
+
+            answer(false);
+            await flush();
+
+            expect(BaseWindow).not.toHaveBeenCalled();
+            expect(WebContentsManager.createView).not.toHaveBeenCalled();
+            expect(popoutManager.onViewFurnished).not.toHaveBeenCalled();
+        });
+
+        it('should not be made at all when its view was removed before the page opened: the page is closed', async () => {
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
+            views = [];
+            const opened = makeOpened();
+
+            const contents = build(opened);
+
+            // The window open handler still gets the page it opened, which goes right after
+            expect(contents).toBe(opened.webContents);
+            expect(opened.webContents.close).not.toHaveBeenCalled();
+            await new Promise((resolve) => setImmediate(resolve));
+            expect(opened.webContents.close).toHaveBeenCalledTimes(1);
+
+            answer(true);
+            await flush();
+            expect(BaseWindow).not.toHaveBeenCalled();
+            expect(WebContentsManager.createView).not.toHaveBeenCalled();
+            expect(mockBaseWindow.browserWindow.loadURL).not.toHaveBeenCalled();
+            expect(popoutManager.onViewFurnished).not.toHaveBeenCalled();
+            expect(popoutManager.getWindow('list-view-id')).toBeUndefined();
+        });
+
+        it('should not close a page that is already gone when its view was removed before it opened', async () => {
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'list-view-id');
+            views = [];
+            const opened = makeOpened();
+            opened.webContents.isDestroyed.mockReturnValue(true);
+
+            build(opened);
+            await new Promise((resolve) => setImmediate(resolve));
+
+            expect(opened.webContents.close).not.toHaveBeenCalled();
+            expect(BaseWindow).not.toHaveBeenCalled();
+        });
+
+        it('should not concern an ordinary window, which is made at once and loads its own page', () => {
+            const popout = {id: 'popout-view-id', serverId: 'test-server-id', type: ViewType.WINDOW};
+            views = [popout];
+
+            ViewManager.mockViewManager.emit(VIEW_CREATED, 'popout-view-id');
+
+            expect(openInternalWindow).not.toHaveBeenCalled();
+            expect(BaseWindow).toHaveBeenCalledTimes(1);
+            expect(BaseWindow).toHaveBeenCalledWith({x: 540, y: 540});
+            expect(popoutManager.getWindow('popout-view-id')).toBe(mockBaseWindow);
+            expect(WebContentsManager.createView).toHaveBeenCalledWith(popout, mockBaseWindow);
+            expect(mockBaseWindow.browserWindow.loadURL).toHaveBeenCalledWith('mattermost-desktop://renderer/popout.html');
+            expect(popoutManager.onViewFurnished).toHaveBeenCalledWith('popout-view-id');
+        });
+    });
+
+    describe('the last list view', () => {
+        let popoutManager;
+        let views;
+        let webContentsViews;
+        let restoreOtherManagers;
+
+        // Opens the window of a view, as the view manager announces it, and returns what was made for it
+        const open = (view) => {
+            const webContents = {
+                on: jest.fn(),
+                off: jest.fn(),
+                focus: jest.fn(),
+                insertCSS: jest.fn(() => Promise.resolve('css-key')),
+                removeInsertedCSS: jest.fn(() => Promise.resolve()),
+                executeJavaScript: jest.fn(() => Promise.resolve()),
+                isDestroyed: jest.fn(() => false),
+            };
+            const nativeView = {webContents, setBounds: jest.fn()};
+            const webContentsView = {
+                id: view.id,
+                on: jest.fn(),
+                off: jest.fn(),
+                focus: jest.fn(),
+                getWebContentsView: jest.fn(() => nativeView),
+                needsLoadingScreen: jest.fn(() => false),
+                isDestroyed: jest.fn(() => false),
+            };
+            views.push(view);
+            webContentsViews.set(view.id, webContentsView);
+            WebContentsManager.createView.mockReturnValue(webContentsView);
+            const closeHandlers = mockBaseWindow.browserWindow.once.mock.calls.filter((call) => call[0] === 'close').length;
+            ViewManager.mockViewManager.emit(VIEW_CREATED, view.id);
+            const close = mockBaseWindow.browserWindow.once.mock.calls.filter((call) => call[0] === 'close')[closeHandlers][1];
+            const handler = (event) => webContents.on.mock.calls.find((call) => call[0] === event)?.[1];
+            return {webContents, nativeView, webContentsView, close, handler};
+        };
+        const listView = (id, boostedKind) => ({id, serverId: 'test-server-id', type: ViewType.WINDOW, boostedKind});
+
+        beforeEach(() => {
+            // Only this PopoutManager may answer here
+            restoreOtherManagers = silenceOtherManagers();
+
+            // The main window's page opens the page of a list window at once
+            openInternalWindow.mockImplementation((host, page, build) => {
+                build({webContents: {isDestroyed: jest.fn(() => false), close: jest.fn()}, webPreferences: {}});
+                return Promise.resolve(true);
+            });
+
+            views = [];
+            webContentsViews = new Map();
+            ViewManager.getView.mockImplementation((id) => views.find((view) => view.id === id));
+            ViewManager.getViewsByServerId.mockImplementation((serverId) => views.filter((view) => view.serverId === serverId));
+            ViewManager.getMainView.mockReturnValue(undefined);
+            ViewManager.promoteToMain.mockReturnValue(true);
+
+            // As the view manager does: the view is forgotten, then announced as removed
+            ViewManager.removeView.mockImplementation((id) => {
+                views = views.filter((view) => view.id !== id);
+                ViewManager.mockViewManager.emit(VIEW_REMOVED, id, 'test-server-id');
+            });
+            WebContentsManager.getView.mockImplementation((id) => webContentsViews.get(id));
+
+            popoutManager = new PopoutManager();
+        });
+
+        afterEach(() => {
+            restoreOtherManagers();
+            ViewManager.getView.mockReset();
+            ViewManager.getViewsByServerId.mockReset();
+            ViewManager.getMainView.mockReset();
+            ViewManager.promoteToMain.mockReset();
+            ViewManager.removeView.mockReset();
+            WebContentsManager.getView.mockReset();
+            global.willAppQuit = false;
+        });
+
+        it('should become the main view when the application closes its window, which is closed', () => {
+            const list = open(listView('list-view-id', 'dms'));
+
+            popoutManager.closeView('list-view-id');
+
+            expect(ViewManager.promoteToMain).toHaveBeenCalledWith('list-view-id');
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+            expect(mockBaseWindow.browserWindow.contentView.removeChildView).toHaveBeenCalledWith(list.nativeView);
+            expect(mockBaseWindow.browserWindow.close).toHaveBeenCalledTimes(1);
+            expect(popoutManager.getWindow('list-view-id')).toBeUndefined();
+        });
+
+        it('should become the main view when its window closes and no main view exists', () => {
+            const list = open(listView('list-view-id', 'dms'));
+
+            list.close();
+
+            expect(ViewManager.promoteToMain).toHaveBeenCalledWith('list-view-id');
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+            expect(WebContentsManager.removeView).not.toHaveBeenCalled();
+        });
+
+        it('should leave its window, which is forgotten and left to close by itself', () => {
+            const list = open(listView('list-view-id', 'dms'));
+            expect(popoutManager.getWindow('list-view-id')).toBe(mockBaseWindow);
+
+            list.close();
+
+            expect(mockBaseWindow.browserWindow.contentView.removeChildView).toHaveBeenCalledWith(list.nativeView);
+            expect(popoutManager.getWindow('list-view-id')).toBeUndefined();
+            expect(mockBaseWindow.browserWindow.close).not.toHaveBeenCalled();
+            expect(mockBaseWindow.browserWindow.contentView.removeChildView.mock.invocationCallOrder[0]).toBeLessThan(ViewManager.promoteToMain.mock.invocationCallOrder[0]);
+        });
+
+        it('should no longer be listened to for its window', () => {
+            const list = open(listView('list-view-id', 'dms'));
+
+            list.close();
+
+            expect(list.webContentsView.off).toHaveBeenCalledWith(LOADSCREEN_END, expect.any(Function));
+            expect(list.webContentsView.off).toHaveBeenCalledWith(LOAD_FAILED, expect.any(Function));
+            expect(list.webContentsView.off).toHaveBeenCalledWith(RELOAD_VIEW, expect.any(Function));
+            expect(mockBaseWindow.browserWindow.off).toHaveBeenCalledWith('focus', expect.any(Function));
+            expect(mockBaseWindow.browserWindow.off).toHaveBeenCalledWith('close', list.close);
+            expect(mockBaseWindow.browserWindow.contentView.off).toHaveBeenCalledWith('bounds-changed', expect.any(Function));
+        });
+
+        it('should be undressed: what its page got for the list window is taken off, now and for later pages', async () => {
+            const list = open(listView('list-view-id', 'dms'));
+            const dress = list.handler('dom-ready');
+            const settle = list.handler('did-finish-load');
+            dress();
+            await flush();
+            expect(list.webContents.insertCSS).toHaveBeenCalledTimes(1);
+
+            list.close();
+
+            expect(list.webContents.off).toHaveBeenCalledWith('dom-ready', dress);
+            expect(list.webContents.off).toHaveBeenCalledWith('did-finish-load', settle);
+            expect(list.webContents.removeInsertedCSS).toHaveBeenCalledWith('css-key');
+            expect(list.webContents.executeJavaScript).toHaveBeenLastCalledWith(SIDEBAR_STOP_SCRIPT);
+        });
+
+        it('should be undressed without removing a style sheet that was never inserted', () => {
+            const list = open(listView('list-view-id', 'channels'));
+
+            list.close();
+
+            expect(list.webContents.removeInsertedCSS).not.toHaveBeenCalled();
+            expect(list.webContents.executeJavaScript).toHaveBeenCalledWith(SIDEBAR_STOP_SCRIPT);
+        });
+
+        it('should be undressed once only: a promoted view that is removed later has nothing left here', () => {
+            const list = open(listView('list-view-id', 'dms'));
+            list.close();
+            list.webContents.executeJavaScript.mockClear();
+            mockBaseWindow.browserWindow.close.mockClear();
+
+            ViewManager.mockViewManager.emit(VIEW_REMOVED, 'list-view-id', 'test-server-id');
+
+            expect(list.webContents.executeJavaScript).not.toHaveBeenCalled();
+            expect(WebContentsManager.removeView).not.toHaveBeenCalled();
+            expect(mockBaseWindow.browserWindow.close).not.toHaveBeenCalled();
+        });
+
+        it('should become the main view on logout, and its window is closed', () => {
+            const list = open(listView('list-view-id', 'dms'));
+
+            ServerManager.mockServerManager.emit(SERVER_LOGGED_IN_CHANGED, 'test-server-id', false);
+
+            expect(ViewManager.promoteToMain).toHaveBeenCalledWith('list-view-id');
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+            expect(mockBaseWindow.browserWindow.contentView.removeChildView).toHaveBeenCalledWith(list.nativeView);
+            expect(mockBaseWindow.browserWindow.close).toHaveBeenCalledTimes(1);
+            expect(list.webContents.executeJavaScript).toHaveBeenCalledWith(SIDEBAR_STOP_SCRIPT);
+            expect(popoutManager.getWindow('list-view-id')).toBeUndefined();
+        });
+
+        it('should be the only one kept on logout: the list views before it are removed', () => {
+            const dms = open(listView('dms-view-id', 'dms'));
+            const channels = open(listView('channels-view-id', 'channels'));
+
+            ServerManager.mockServerManager.emit(SERVER_LOGGED_IN_CHANGED, 'test-server-id', false);
+
+            expect(ViewManager.removeView).toHaveBeenCalledTimes(1);
+            expect(ViewManager.removeView).toHaveBeenCalledWith('dms-view-id');
+            expect(WebContentsManager.removeView).toHaveBeenCalledWith('dms-view-id');
+            expect(ViewManager.promoteToMain).toHaveBeenCalledTimes(1);
+            expect(ViewManager.promoteToMain).toHaveBeenCalledWith('channels-view-id');
+            expect(dms.webContents.executeJavaScript).not.toHaveBeenCalledWith(SIDEBAR_STOP_SCRIPT);
+            expect(channels.webContents.executeJavaScript).toHaveBeenCalledWith(SIDEBAR_STOP_SCRIPT);
+        });
+
+        it('should not be touched by the logout of another server or by a login', () => {
+            open(listView('list-view-id', 'dms'));
+
+            ServerManager.mockServerManager.emit(SERVER_LOGGED_IN_CHANGED, 'other-server-id', false);
+            ServerManager.mockServerManager.emit(SERVER_LOGGED_IN_CHANGED, 'test-server-id', true);
+
+            expect(ViewManager.promoteToMain).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+        });
+
+        it('should be removed, not promoted, when another list view exists', () => {
+            const dms = open(listView('dms-view-id', 'dms'));
+            open(listView('channels-view-id', 'channels'));
+
+            dms.close();
+
+            expect(ViewManager.promoteToMain).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).toHaveBeenCalledWith('dms-view-id');
+            expect(dms.webContents.executeJavaScript).not.toHaveBeenCalledWith(SIDEBAR_STOP_SCRIPT);
+        });
+
+        it('should be promoted even when an ordinary window is still open', () => {
+            const list = open(listView('list-view-id', 'dms'));
+            open(listView('popout-view-id'));
+
+            list.close();
+
+            expect(ViewManager.promoteToMain).toHaveBeenCalledWith('list-view-id');
+            expect(ViewManager.removeView).not.toHaveBeenCalled();
+        });
+
+        it('should be removed, not promoted, when a main view exists', () => {
+            const list = open(listView('list-view-id', 'dms'));
+            ViewManager.getMainView.mockReturnValue({id: 'main-view-id', serverId: 'test-server-id', type: ViewType.MAIN});
+
+            list.close();
+
+            expect(ViewManager.promoteToMain).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).toHaveBeenCalledWith('list-view-id');
+            expect(list.webContents.executeJavaScript).not.toHaveBeenCalledWith(SIDEBAR_STOP_SCRIPT);
+        });
+
+        it('should be removed, not promoted, when the app is quitting', () => {
+            const list = open(listView('list-view-id', 'dms'));
+            global.willAppQuit = true;
+
+            list.close();
+
+            expect(ViewManager.promoteToMain).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).toHaveBeenCalledWith('list-view-id');
+        });
+
+        it('should be removed, not promoted, when its page is destroyed', () => {
+            const list = open(listView('list-view-id', 'dms'));
+            list.webContentsView.isDestroyed.mockReturnValue(true);
+
+            list.close();
+
+            expect(ViewManager.promoteToMain).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).toHaveBeenCalledWith('list-view-id');
+        });
+
+        it('should not concern an ordinary window, which is removed with its view', () => {
+            const popout = open(listView('popout-view-id'));
+
+            popout.close();
+
+            expect(ViewManager.promoteToMain).not.toHaveBeenCalled();
+            expect(ViewManager.removeView).toHaveBeenCalledWith('popout-view-id');
+            expect(popout.webContents.executeJavaScript).not.toHaveBeenCalled();
         });
     });
 });
