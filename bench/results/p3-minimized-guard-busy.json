@@ -1,0 +1,226 @@
+{
+ "mode": "minimized",
+ "label": "guard-busy",
+ "variant": "dev",
+ "at": "2026-12-07T13:00:09.920Z",
+ "commit": "302c5fc",
+ "compositor": "labwc",
+ "switches": {},
+ "countersBeforeMinimise": {
+  "channels/release-74cfc8": {
+   "housekeeping": 4,
+   "sidebar": 29
+  },
+  "messages/@alice": {
+   "housekeeping": 0,
+   "sidebar": 29
+  }
+ },
+ "busyBeforeMinimise": true,
+ "windowsBeforeMinimise": [
+  "channels:normal",
+  "dms:normal",
+  "main:normal"
+ ],
+ "minimizedWindows": [
+  "main",
+  "dms",
+  "channels"
+ ],
+ "minimized1": {
+  "seconds": 300,
+  "cpuPct": 1.1,
+  "pssMiB": 552,
+  "ussMiB": 373,
+  "peakPssMiB": 595,
+  "processes": 9,
+  "renderers": 3,
+  "websocketsThroughRelay": 2,
+  "directSockets": 1,
+  "serverCalls": 2,
+  "topCalls": [
+   [
+    "GET /api/v4/users/me/channels",
+    1
+   ],
+   [
+    "GET /api/v4/users/me/channel_members",
+    1
+   ]
+  ],
+  "kBExchanged": 7,
+  "modelRequests": 0,
+  "windows": [
+   "channels:minimized",
+   "main:minimized"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@carol",
+    "cpuPct": 0.427,
+    "pssMiB": 123.5,
+    "ussMiB": 96.5
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/infra-74cfc8",
+    "cpuPct": 0.393,
+    "pssMiB": 112.9,
+    "ussMiB": 86.1
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.177,
+    "pssMiB": 127.1,
+    "ussMiB": 94.6
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels | boosted.html?view=dms | index.html",
+    "cpuPct": 0.053,
+    "pssMiB": 46.9,
+    "ussMiB": 24.7
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.043,
+    "pssMiB": 88.9,
+    "ussMiB": 53.6
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.01,
+    "pssMiB": 27.2,
+    "ussMiB": 15.4
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 9.4,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 12.5,
+    "ussMiB": 0.8
+   }
+  ]
+ },
+ "minimized2": {
+  "seconds": 300,
+  "cpuPct": 0.27,
+  "pssMiB": 552,
+  "ussMiB": 372,
+  "peakPssMiB": 552,
+  "processes": 9,
+  "renderers": 3,
+  "websocketsThroughRelay": 2,
+  "directSockets": 1,
+  "serverCalls": 2,
+  "topCalls": [
+   [
+    "GET /api/v4/users/me/channels",
+    1
+   ],
+   [
+    "GET /api/v4/users/me/channel_members",
+    1
+   ]
+  ],
+  "kBExchanged": 12,
+  "modelRequests": 0,
+  "windows": [
+   "channels:minimized",
+   "main:minimized"
+  ],
+  "rows": [
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.153,
+    "pssMiB": 127.5,
+    "ussMiB": 95
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels | boosted.html?view=dms | index.html",
+    "cpuPct": 0.05,
+    "pssMiB": 47,
+    "ussMiB": 24.8
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.043,
+    "pssMiB": 88.8,
+    "ussMiB": 53.5
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.013,
+    "pssMiB": 27.2,
+    "ussMiB": 15.4
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/infra-74cfc8",
+    "cpuPct": 0.007,
+    "pssMiB": 112.9,
+    "ussMiB": 86.1
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@carol",
+    "cpuPct": 0.003,
+    "pssMiB": 123.5,
+    "ussMiB": 96.5
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 9.4,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 12.5,
+    "ussMiB": 0.8
+   }
+  ]
+ },
+ "minimizedCpuPct": [
+  1.1,
+  0.27
+ ],
+ "minimizedCpuMean": 0.69,
+ "budgetPct": 1,
+ "withinBudget": false,
+ "countersAfterRestore": {
+  "channels/infra-74cfc8": {
+   "housekeeping": 4,
+   "sidebar": 76
+  },
+  "messages/@bob": {
+   "housekeeping": 1,
+   "sidebar": 69
+  }
+ },
+ "whileMinimised": {
+  "unreadAfterMs": 683,
+  "notification": true,
+  "notificationAfterMs": 5151,
+  "usableAfterRestoreMs": 1207,
+  "sendAfterRestoreMs": 738
+ }
+}

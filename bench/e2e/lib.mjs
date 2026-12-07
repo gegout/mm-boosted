@@ -144,7 +144,8 @@ export class Session {
                 w.minimized = this.inCompositorState(kind, 'minimized');
                 w.focused = this.inCompositorState(kind, 'focused');
             }
-            return {kind, windowId: w.id, state: w.minimized ? 'minimized' : 'normal', visible: w.shown && !w.minimized ? 'visible' : 'hidden', shown: w.shown, focused: w.focused};
+            // A window that knows it is minimised says it is not visible: it is still an open window.
+            return {kind, windowId: w.id, state: w.minimized ? 'minimized' : 'normal', visible: w.shown && !w.minimized ? 'visible' : 'hidden', shown: w.shown || w.minimized, focused: w.focused};
         }).filter((w) => w.shown || w.kind !== 'main' || true);
     }
 

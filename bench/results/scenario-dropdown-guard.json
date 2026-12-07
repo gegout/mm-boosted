@@ -1,0 +1,263 @@
+{
+ "scenario": "dropdown",
+ "label": "guard",
+ "variant": "dev",
+ "at": "2026-12-07T13:17:54.641Z",
+ "commit": "302c5fc",
+ "compositor": "labwc",
+ "passed": 8,
+ "failed": 0,
+ "checks": [
+  {
+   "id": "V1",
+   "title": "Signed in with three windows: no small view exists before it is asked for",
+   "pass": true,
+   "ms": 55496,
+   "detail": {
+    "pssMiB": 629,
+    "ussMiB": 441,
+    "processes": 9,
+    "renderers": 3,
+    "pages": [
+     {
+      "page": "server/mock/channels/release-11239a",
+      "pid": 467272,
+      "window": "Channels - Electron"
+     },
+     {
+      "page": "boosted.html",
+      "pid": 466728,
+      "window": "Channels - Electron"
+     },
+     {
+      "page": "server/mock/messages/@alice",
+      "pid": 467109,
+      "window": "Direct messages - Electron"
+     },
+     {
+      "page": "boosted.html",
+      "pid": 466728,
+      "window": "Direct messages - Electron"
+     },
+     {
+      "page": "index.html",
+      "pid": 466728,
+      "window": "Town Square - Mock - Electron"
+     }
+    ]
+   }
+  },
+  {
+   "id": "V2",
+   "title": "Downloads dropdown: first open, repeated opens, dismissal and focus going back to Main",
+   "pass": true,
+   "ms": 4037,
+   "detail": {
+    "firstMs": 56,
+    "again": {
+     "n": 10,
+     "median": 1,
+     "p95": 2,
+     "min": 0,
+     "max": 2
+    },
+    "mainHasFocusAfterClose": true
+   }
+  },
+  {
+   "id": "V3",
+   "title": "Downloads menu opens next to the dropdown and both close together",
+   "pass": true,
+   "ms": 73,
+   "detail": {
+    "firstMs": 59,
+    "note": "the menu was opened for a made-up download entry: no file was downloaded"
+   }
+  },
+  {
+   "id": "V4",
+   "title": "Settings dialog: opens over Main, closes the dropdown, a second request reuses it, focus returns to Main on close",
+   "pass": true,
+   "ms": 2353,
+   "detail": {
+    "firstMs": 86,
+    "again": {
+     "n": 5,
+     "median": 88,
+     "p95": 115,
+     "min": 86,
+     "max": 115
+    },
+    "mainHasFocusAfterClose": false,
+    "dropdownStaysOpenUnderTheDialog": true
+   }
+  },
+  {
+   "id": "V5",
+   "title": "Link-address view: appears in the window whose link is pointed at, and leaves",
+   "pass": true,
+   "ms": 1582,
+   "detail": {
+    "firstMs": 67,
+    "windows": [
+     "Direct messages - Electron",
+     "Channels - Electron"
+    ]
+   }
+  },
+  {
+   "id": "V5b",
+   "title": "All together: dropdown, menu, a dialog and the link address shown at the same time",
+   "pass": true,
+   "ms": 2663,
+   "detail": {
+    "surfaces": 5,
+    "shown": 5,
+    "extraRenderers": 1,
+    "extraPssMiB": 49,
+    "ownProcess": [
+     "settings.html"
+    ]
+   }
+  },
+  {
+   "id": "V6",
+   "title": "Loading screen: shown while a list window loads, in that window, and released afterwards",
+   "pass": true,
+   "ms": 2224,
+   "detail": {
+    "seen": true,
+    "afterMs": 520,
+    "window": null
+   }
+  },
+  {
+   "id": "V7",
+   "title": "After a minute of rest every small view is gone and the process count is back to where it was",
+   "pass": true,
+   "ms": 75039,
+   "detail": {
+    "before": {
+     "renderers": 3,
+     "pssMiB": 629
+    },
+    "after": {
+     "pssMiB": 657,
+     "ussMiB": 466,
+     "processes": 9,
+     "renderers": 3
+    }
+   }
+  }
+ ],
+ "surfaces": {
+  "downloadsDropdown": {
+   "page": "downloadsDropdown.html",
+   "window": "Town Square - Mock - Electron",
+   "pid": 466728,
+   "sharesProcessWith": [
+    "boosted.html",
+    "boosted.html",
+    "index.html"
+   ]
+  },
+  "downloadsDropdownMenu": {
+   "page": "downloadsDropdownMenu.html",
+   "window": "Town Square - Mock - Electron",
+   "pid": 466728,
+   "sharesProcessWith": [
+    "downloadsDropdown.html",
+    "boosted.html",
+    "boosted.html",
+    "index.html"
+   ]
+  },
+  "settingsModal": {
+   "page": "settings.html",
+   "window": "Town Square - Mock - Electron",
+   "pid": 467514,
+   "sharesProcessWith": []
+  },
+  "urlView": {
+   "page": "urlView.html",
+   "window": "Direct messages - Electron",
+   "pid": 466728,
+   "sharesProcessWith": [
+    "downloadsDropdownMenu.html",
+    "downloadsDropdown.html",
+    "urlView.html",
+    "boosted.html",
+    "boosted.html",
+    "index.html"
+   ]
+  },
+  "loadingScreen": {
+   "page": "loadingScreen.html",
+   "window": null,
+   "pid": 467795,
+   "sharesProcessWith": []
+  }
+ },
+ "latencyMs": {
+  "dropdownFirst": 56,
+  "dropdownAgain": {
+   "n": 10,
+   "median": 1,
+   "p95": 2,
+   "min": 0,
+   "max": 2
+  },
+  "menuFirst": 59,
+  "modalFirst": 86,
+  "modalAgain": {
+   "n": 5,
+   "median": 88,
+   "p95": 115,
+   "min": 86,
+   "max": 115
+  },
+  "urlViewFirst": 67
+ },
+ "atRest": {
+  "pssMiB": 629,
+  "ussMiB": 441,
+  "processes": 9,
+  "renderers": 3,
+  "pages": [
+   {
+    "page": "server/mock/channels/release-11239a",
+    "pid": 467272,
+    "window": "Channels - Electron"
+   },
+   {
+    "page": "boosted.html",
+    "pid": 466728,
+    "window": "Channels - Electron"
+   },
+   {
+    "page": "server/mock/messages/@alice",
+    "pid": 467109,
+    "window": "Direct messages - Electron"
+   },
+   {
+    "page": "boosted.html",
+    "pid": 466728,
+    "window": "Direct messages - Electron"
+   },
+   {
+    "page": "index.html",
+    "pid": 466728,
+    "window": "Town Square - Mock - Electron"
+   }
+  ]
+ },
+ "together": {
+  "surfaces": 5,
+  "shown": 5,
+  "extraRenderers": 1,
+  "extraPssMiB": 49,
+  "ownProcess": [
+   "settings.html"
+  ]
+ }
+}

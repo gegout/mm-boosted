@@ -301,5 +301,91 @@
     "ussMiB": 0.8
    }
   ]
+ },
+ "all three, each list window reopened": {
+  "seconds": 180,
+  "cpuPct": 1.08,
+  "pssMiB": 571,
+  "ussMiB": 383,
+  "peakPssMiB": 582,
+  "processes": 9,
+  "renderers": 3,
+  "websocketsThroughRelay": 2,
+  "directSockets": 1,
+  "serverCalls": 0,
+  "topCalls": [],
+  "kBExchanged": 0,
+  "modelRequests": 0,
+  "windows": [
+   "channels:normal",
+   "dms:normal",
+   "main:normal"
+  ],
+  "rows": [
+   {
+    "role": "renderer",
+    "what": "server/mock/messages/@alice",
+    "cpuPct": 0.517,
+    "pssMiB": 114.4,
+    "ussMiB": 87.7
+   },
+   {
+    "role": "renderer",
+    "what": "server/mock/channels/quietreq-93e15a",
+    "cpuPct": 0.455,
+    "pssMiB": 101.1,
+    "ussMiB": 74.5
+   },
+   {
+    "role": "main",
+    "what": "",
+    "cpuPct": 0.078,
+    "pssMiB": 133.3,
+    "ussMiB": 98.9
+   },
+   {
+    "role": "gpu-process",
+    "what": "",
+    "cpuPct": 0.017,
+    "pssMiB": 95.6,
+    "ussMiB": 53.6
+   },
+   {
+    "role": "renderer",
+    "what": "boosted.html?view=channels | boosted.html?view=dms | index.html",
+    "cpuPct": 0.011,
+    "pssMiB": 47.9,
+    "ussMiB": 25.3
+   },
+   {
+    "role": "utility:network.Network",
+    "what": "",
+    "cpuPct": 0.006,
+    "pssMiB": 27.2,
+    "ussMiB": 15
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 9.3,
+    "ussMiB": 0.2
+   },
+   {
+    "role": "zygote",
+    "what": "",
+    "cpuPct": 0,
+    "pssMiB": 12.6,
+    "ussMiB": 0.8
+   }
+  ]
+ },
+ "marginal": {
+  "dmsWindowPssMiB": 38,
+  "channelsWindowPssMiB": 22,
+  "bothPssMiB": 122,
+  "afterReopenPssMiB": 16,
+  "dmsWindowCpuPct": 0.54,
+  "channelsWindowCpuPct": 0.28
  }
 }

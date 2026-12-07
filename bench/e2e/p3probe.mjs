@@ -178,6 +178,21 @@ async function minimized() {
         return rows;
     };
     out.countersBeforeMinimise = await counters();
+    if (opt('busy', '0') !== '0') {
+        // As somebody does: the windows are in use up to the moment they are minimised.
+        const who = 'carol';
+        const m = await fx.post(who, dm(who), uniq('busy-in'));
+        const r = await S.openEntry('dms', dm(who), m.message, 20000).catch(() => null);
+        if (r) {
+            await S.sendIn(r.view, dm(who), uniq('busy-out'), {as: who}).catch(() => {});
+        }
+        await S.shell(`window.desktop.boosted.openLink({channelId: '${ch('infra')}'})`);
+        await fx.post('bob', ch('infra'), uniq('busy-ch'));
+        await sleep(1500);
+        out.busyBeforeMinimise = true;
+    }
+    // Windows left on screen for a while must stay as they are (covered or not).
+    out.windowsBeforeMinimise = (await S.windows()).filter((w) => w.shown).map((w) => `${w.kind}:${w.state}`).sort();
     for (const k of kinds) {
         await S.setWindowState(k, 'minimized');
     }
@@ -311,6 +326,14 @@ async function cycles() {
         series.push(await checkpoint(`rest${i}`));
     }
     out.series = series.map((r, i) => ({rest: i, pssMiB: r.pssMiB, ussMiB: r.ussMiB, mainPssMiB: r.rows.find((x) => x.role === 'main')?.pssMiB, mainHeapMiB: r.main?.heapUsedMiB, renderers: r.renderers}));
+    // Diagnosis only, after the series: how much of the main process's memory is garbage it has
+    // not collected? Its private memory before and after a collection asked through the inspector.
+    const mainUss = () => Math.round((sampleTree(S.app.pid, S.app.marker, {memory: true}).procs.find((p) => p.pid === S.app.pid)?.uss || 0) / 102.4) / 10;
+    const before = mainUss();
+    await S.node.eval(`new Promise((resolve) => { const i = require('node:inspector'); const s = new i.Session(); s.connect(); s.post('HeapProfiler.collectGarbage', () => { s.disconnect(); resolve(true); }); })`, 30000).catch(() => null);
+    await sleep(8000);
+    out.mainProcessGarbage = {ussBeforeMiB: before, ussAfterCollectionMiB: mainUss(), note: 'diagnosis, made after the series; takes no part in it'};
+    log('main process: private memory before and after a collection', JSON.stringify(out.mainProcessGarbage));
     out.growthPct = Math.round(((series.at(-1).pssMiB - series[0].pssMiB) / series[0].pssMiB) * 1000) / 10;
     out.lastStepMiB = series.at(-1).pssMiB - series.at(-2).pssMiB;
     log('series', JSON.stringify(out.series), 'growth', out.growthPct + '%');

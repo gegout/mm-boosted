@@ -10,6 +10,7 @@ import {BrowserWindow, app, ipcMain, dialog} from 'electron';
 import {hostInternalViews} from 'app/views/internalView';
 import {LoadingScreen} from 'app/views/loadingScreen';
 import {URLView} from 'app/views/urlView';
+import {UnshownGuard} from 'app/windows/unshownGuard';
 import {
     EMIT_CONFIGURATION,
     FOCUS_THREE_DOT_MENU,
@@ -115,6 +116,10 @@ jest.mock('app/views/urlView', () => ({
         show: jest.fn(),
         destroy: jest.fn(),
     })),
+}));
+
+jest.mock('app/windows/unshownGuard', () => ({
+    UnshownGuard: jest.fn(),
 }));
 
 describe('BaseWindow', () => {
@@ -291,6 +296,14 @@ describe('BaseWindow', () => {
             expect(baseWindow).toBeDefined();
             expect(LoadingScreen).toHaveBeenCalledWith(baseWindow.browserWindow);
             expect(URLView).toHaveBeenCalledWith(baseWindow.browserWindow);
+        });
+
+        it('should create a guard for the window, which settles it when it is no longer shown', () => {
+            const baseWindow = new BaseWindow({});
+
+            expect(baseWindow).toBeDefined();
+            expect(UnshownGuard).toHaveBeenCalledTimes(1);
+            expect(UnshownGuard).toHaveBeenCalledWith(baseWindow.browserWindow);
         });
 
         it('should set up IPC listener for EMIT_CONFIGURATION', () => {

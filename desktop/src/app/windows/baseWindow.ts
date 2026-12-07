@@ -9,6 +9,7 @@ import {app, BrowserWindow, dialog, ipcMain} from 'electron';
 import {hostInternalViews} from 'app/views/internalView';
 import {LoadingScreen} from 'app/views/loadingScreen';
 import {URLView} from 'app/views/urlView';
+import {UnshownGuard} from 'app/windows/unshownGuard';
 import {
     EMIT_CONFIGURATION,
     FOCUS_THREE_DOT_MENU,
@@ -28,6 +29,7 @@ const log = new Logger('BaseWindow');
 export default class BaseWindow {
     private win: BrowserWindow;
     private loadingScreen: LoadingScreen;
+    private unshownGuard?: UnshownGuard;
     private urlView: URLView;
     private ready: boolean;
     private contextMenu: ContextMenu;
@@ -82,6 +84,7 @@ export default class BaseWindow {
         this.win.once('restore', () => {
             this.win?.restore();
         });
+        this.unshownGuard = new UnshownGuard(this.win);
         this.win.on('closed', this.onClosed);
         this.win.on('blur', this.onBlur);
         this.win.on('unresponsive', this.onUnresponsive);
