@@ -6,6 +6,7 @@ import path from 'path';
 import type {BrowserWindowConstructorOptions, Input, WebContents} from 'electron';
 import {app, BrowserWindow, dialog, ipcMain} from 'electron';
 
+import {hostInternalViews} from 'app/views/internalView';
 import {LoadingScreen} from 'app/views/loadingScreen';
 import {URLView} from 'app/views/urlView';
 import {
@@ -87,8 +88,8 @@ export default class BaseWindow {
         this.win.on('enter-full-screen', this.onEnterFullScreen);
         this.win.on('leave-full-screen', this.onLeaveFullScreen);
 
-        // Should not allow the main window to generate a window of its own
-        this.win.webContents.setWindowOpenHandler(() => ({action: 'deny'}));
+        // The window's page may open nothing but the small views we ask it for
+        hostInternalViews(this.win.webContents);
         if (process.env.MM_DEBUG_SETTINGS) {
             this.win.webContents.openDevTools({mode: 'detach'});
         }

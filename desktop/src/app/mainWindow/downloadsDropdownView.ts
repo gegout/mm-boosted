@@ -1,11 +1,12 @@
 // Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import type {IpcMainEvent} from 'electron';
-import {WebContentsView, ipcMain} from 'electron';
+import type {IpcMainEvent, WebContentsView} from 'electron';
+import {ipcMain} from 'electron';
 
 import MainWindow from 'app/mainWindow/mainWindow';
 import ModalManager from 'app/mainWindow/modals/modalManager';
+import {createInternalView} from 'app/views/internalView';
 import {
     CLOSE_DOWNLOADS_DROPDOWN,
     EMIT_CONFIGURATION,
@@ -26,7 +27,6 @@ import {TAB_BAR_HEIGHT, DOWNLOADS_DROPDOWN_WIDTH, DOWNLOADS_DROPDOWN_HEIGHT, DOW
 import downloadsManager from 'main/downloadsManager';
 import performanceMonitor from 'main/performanceMonitor';
 import ThemeManager from 'main/themeManager';
-import {getLocalPreload} from 'main/utils';
 
 import type {DownloadedItem} from 'types/downloads';
 
@@ -66,20 +66,29 @@ export class DownloadsDropdownView {
         // again once the dropdown has been closed for a while.
     };
 
-    private ensureView = () => {
+    // The view lives in the process of the main window's own page (see internalView.ts). Making
+    // it takes a moment, so whoever asks gets it later; two requests share one view.
+    private ensureView = (): Promise<WebContentsView> => {
         if (this.view && !this.view.webContents.isDestroyed?.()) {
-            return this.view;
+            return Promise.resolve(this.view);
         }
-        log.debug('ensureView: creating downloads dropdown renderer');
-        this.view = new WebContentsView({webPreferences: {preload: getLocalPreload('internalAPI.js')}});
-        this.view.setBackgroundColor('#00000000');
-        performanceMonitor.registerView('DownloadsDropdownView', this.view.webContents);
-        ThemeManager.registerMainWindowView(this.view.webContents);
-        this.view.webContents.loadURL('mattermost-desktop://renderer/downloadsDropdown.html');
-        this.view.setBounds(this.getBounds(this.windowBounds?.width ?? 0, 0, 0));
-        MainWindow.get()?.contentView.addChildView(this.view);
-        return this.view;
+        if (!this.making) {
+            log.debug('ensureView: creating the downloads dropdown view');
+            this.making = createInternalView(MainWindow.get()?.webContents, 'downloadsDropdown.html', {transparent: true}).then((view) => {
+                delete this.making;
+                this.view = view;
+                view.setBackgroundColor('#00000000');
+                performanceMonitor.registerView('DownloadsDropdownView', view.webContents);
+                ThemeManager.registerMainWindowView(view.webContents);
+                view.setBounds(this.getBounds(this.windowBounds?.width ?? 0, 0, 0));
+                MainWindow.get()?.contentView.addChildView(view);
+                return view;
+            });
+        }
+        return this.making;
     };
+
+    private making?: Promise<WebContentsView>;
 
     private scheduleDestroy = (delay = DROPDOWN_IDLE_DESTROY_MS) => {
         this.cancelDestroy();
@@ -97,8 +106,11 @@ export class DownloadsDropdownView {
             return;
         }
         log.debug('handlePrepare');
-        this.ensureView();
-        this.scheduleDestroy(DROPDOWN_PREPARED_DESTROY_MS);
+        this.ensureView().then(() => {
+            if (!downloadsManager.getIsOpen()) {
+                this.scheduleDestroy(DROPDOWN_PREPARED_DESTROY_MS);
+            }
+        });
     };
 
     private cancelDestroy = () => {
@@ -160,13 +172,18 @@ export class DownloadsDropdownView {
         }
 
         this.cancelDestroy();
-        const view = this.ensureView();
-        view.setBounds(this.bounds);
-        MainWindow.get()?.contentView.addChildView(view);
-        view.webContents.focus();
         downloadsManager.onOpen();
-        this.updateDownloadsDropdown();
         MainWindow.sendToRenderer(OPEN_DOWNLOADS_DROPDOWN);
+        this.ensureView().then((view) => {
+            // Closed again while the view was being made
+            if (!downloadsManager.getIsOpen() || this.view !== view || view.webContents.isDestroyed() || !this.bounds) {
+                return;
+            }
+            view.setBounds(this.bounds);
+            MainWindow.get()?.contentView.addChildView(view);
+            view.webContents.focus();
+            this.updateDownloadsDropdown();
+        });
     };
 
     private handleClose = () => {

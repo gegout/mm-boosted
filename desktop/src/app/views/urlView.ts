@@ -1,14 +1,14 @@
 // Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import type {BrowserWindow, IpcMainEvent, WebContents} from 'electron';
-import {ipcMain, WebContentsView} from 'electron';
+import type {BrowserWindow, IpcMainEvent, WebContents, WebContentsView} from 'electron';
+import {ipcMain} from 'electron';
 
+import {createInternalView} from 'app/views/internalView';
 import {SET_URL_FOR_URL_VIEW, UPDATE_URL_VIEW_WIDTH} from 'common/communication';
 import {Logger} from 'common/log';
 import {SECOND} from 'common/utils/constants';
 import performanceMonitor from 'main/performanceMonitor';
-import {getLocalPreload} from 'main/utils';
 
 const log = new Logger('URLView');
 
@@ -30,22 +30,37 @@ export class URLView {
         this.parent = parent;
     }
 
-    private ensureView = () => {
+    // The view lives in the process of the window's own page (see internalView.ts). Making it
+    // takes a moment, so whoever asks gets it later; two requests share one view.
+    private ensureView = (): Promise<WebContentsView> => {
         clearTimeout(this.releaseTimeout);
         delete this.releaseTimeout;
         if (this.urlView && !this.urlView.webContents?.isDestroyed?.()) {
-            return this.urlView;
+            return Promise.resolve(this.urlView);
         }
-        const view = new WebContentsView({webPreferences: {preload: getLocalPreload('internalAPI.js')}});
-        this.urlView = view;
-        view.setBackgroundColor('#00000000');
-        view.setVisible(false);
-        performanceMonitor.registerView(`URLView-${this.parent.webContents.id}`, view.webContents);
-        this.themeRegistrations.forEach((register) => register(view.webContents));
-        view.webContents.loadURL('mattermost-desktop://renderer/urlView.html');
-        this.parent.contentView.addChildView(view);
-        return view;
+        if (!this.making) {
+            this.making = createInternalView(this.parent.isDestroyed() ? undefined : this.parent.webContents, 'urlView.html', {transparent: true}).then((view) => {
+                delete this.making;
+                if (this.destroyed) {
+                    // The window went away while the view was being made: nobody will release it.
+                    view.webContents.close();
+                    return view;
+                }
+                this.urlView = view;
+                view.setVisible(false);
+                performanceMonitor.registerView(`URLView-${view.webContents.id}`, view.webContents);
+                this.themeRegistrations.forEach((register) => register(view.webContents));
+                if (!this.parent.isDestroyed()) {
+                    this.parent.contentView.addChildView(view);
+                }
+                return view;
+            });
+        }
+        return this.making;
     };
+
+    private making?: Promise<WebContentsView>;
+    private destroyed = false;
 
     private release = () => {
         clearTimeout(this.releaseTimeout);
@@ -72,30 +87,15 @@ export class URLView {
         if (url && url !== '') {
             const urlString = typeof url === 'string' ? url : url.toString();
 
-            const view = this.ensureView();
-            if (!this.isViewInFront(view)) {
-                this.parent.contentView.addChildView(view);
-            }
-
-            if (view.webContents.isLoading?.()) {
-                // A view made for this link: its page asks for the width once it has the address
-                view.webContents.once('did-finish-load', () => {
-                    if (this.urlView === view && this.urlViewCancel === cancel && !view.webContents.isDestroyed()) {
-                        view.webContents.send(SET_URL_FOR_URL_VIEW, urlString);
-                        view.setVisible(true);
-                    }
-                });
-            } else {
-                view.webContents.send(SET_URL_FOR_URL_VIEW, urlString);
-                view.setVisible(true);
-            }
-
-            const boundaries = this.parent.getContentBounds();
+            // What is on screen is decided by the latest request: one that was replaced or
+            // cancelled while its view was being made does nothing.
+            let view: WebContentsView | undefined;
+            let cancelled = false;
 
             const hideView = () => {
                 delete this.urlViewCancel;
 
-                view.setVisible(false);
+                view?.setVisible(false);
                 clearTimeout(this.releaseTimeout);
                 this.releaseTimeout = setTimeout(this.release, RELEASE_AFTER_MS);
             };
@@ -103,7 +103,8 @@ export class URLView {
             const adjustWidth = (event: IpcMainEvent, width: number) => {
                 log.silly('showURLView.adjustWidth', {width});
 
-                if (!boundaries) {
+                const boundaries = this.parent.isDestroyed() ? undefined : this.parent.getContentBounds();
+                if (!boundaries || !view || event.sender.id !== view.webContents.id) {
                     return;
                 }
 
@@ -124,15 +125,32 @@ export class URLView {
                 URL_VIEW_DURATION);
 
             const cancel = () => {
+                cancelled = true;
                 clearTimeout(timeout);
                 ipcMain.removeListener(UPDATE_URL_VIEW_WIDTH, adjustWidth);
                 hideView();
             };
             this.urlViewCancel = cancel;
+
+            this.ensureView().then((made) => {
+                if (cancelled || this.urlView !== made || made.webContents.isDestroyed() || this.parent.isDestroyed()) {
+                    return;
+                }
+                view = made;
+                if (!this.isViewInFront(made)) {
+                    this.parent.contentView.addChildView(made);
+                }
+
+                // The view is handed over with its page loaded: the page asks for the width once
+                // it has the address.
+                made.webContents.send(SET_URL_FOR_URL_VIEW, urlString);
+                made.setVisible(true);
+            });
         }
     };
 
     destroy = () => {
+        this.destroyed = true;
         this.urlViewCancel?.();
         this.release();
     };

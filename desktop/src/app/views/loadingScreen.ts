@@ -1,12 +1,14 @@
 // Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
 
-import {type WebContents, ipcMain, type BrowserWindow, WebContentsView, app} from 'electron';
+import type {WebContents, BrowserWindow, WebContentsView} from 'electron';
+import {ipcMain, app} from 'electron';
 
+import {createInternalView} from 'app/views/internalView';
 import {LOADING_SCREEN_ANIMATION_FINISHED, TOGGLE_LOADING_SCREEN_VISIBILITY} from 'common/communication';
 import {Logger} from 'common/log';
 import performanceMonitor from 'main/performanceMonitor';
-import {getLocalPreload, getWindowBoundaries} from 'main/utils';
+import {getWindowBoundaries} from 'main/utils';
 
 enum LoadingScreenState {
     VISIBLE = 1,
@@ -17,9 +19,8 @@ enum LoadingScreenState {
 // The renderer's fade-out sequence takes about 3 seconds at most
 const FADE_FALLBACK_TIMEOUT_MS = 5000;
 
-// The loading screen is only on screen while a server view loads. Its page has a renderer process of
-// its own (about 20 MiB per window), so the view exists only while it is needed and for a short
-// time afterwards, in case it is needed again at once.
+// The loading screen is only on screen while a server view loads, so the view exists only while
+// it is needed and for a short time afterwards, in case it is needed again at once.
 const RELEASE_AFTER_MS = 30000;
 
 const log = new Logger('LoadingScreen');
@@ -49,42 +50,23 @@ export class LoadingScreen {
         clearTimeout(this.releaseTimeout);
         delete this.releaseTimeout;
         this.state = LoadingScreenState.VISIBLE;
-        const view = this.ensureView();
-
-        if (view.webContents.isLoading()) {
-            view.webContents.once('did-finish-load', () => {
-                if (this.view !== view || view.webContents.isDestroyed() || this.parent.isDestroyed()) {
-                    return;
-                }
-                if (this.state !== LoadingScreenState.VISIBLE) {
-                    return;
-                }
-
-                view.webContents.send(TOGGLE_LOADING_SCREEN_VISIBILITY, true);
-
-                log.debug('show: did-finish-load fired, adding loading screen view');
-
-                // Electron does a weird thing where even if the index is undefined, it will not add the view on top properly
-                if (condition?.()) {
-                    this.parent.contentView.addChildView(view, 1);
-                } else {
-                    this.parent.contentView.addChildView(view);
-                }
-            });
-        } else {
-            if (view.webContents.isDestroyed() || this.parent.isDestroyed()) {
+        this.ensureView().then((view) => {
+            // Asked to go again, or gone, while the view was being made
+            if (this.view !== view || this.state !== LoadingScreenState.VISIBLE || view.webContents.isDestroyed() || this.parent.isDestroyed()) {
                 return;
             }
+
+            // The view is handed over with its page loaded.
             view.webContents.send(TOGGLE_LOADING_SCREEN_VISIBILITY, true);
-            log.debug('show: not loading, adding loading screen view');
+
+            // Electron does a weird thing where even if the index is undefined, it will not add the view on top properly
             if (condition?.()) {
                 this.parent.contentView.addChildView(view, 1);
             } else {
                 this.parent.contentView.addChildView(view);
             }
-        }
-
-        this.setBounds();
+            this.setBounds();
+        });
     };
 
     fade = () => {
@@ -106,6 +88,7 @@ export class LoadingScreen {
     };
 
     destroy = () => {
+        this.destroyed = true;
         this.clearFadeFallback();
         ipcMain.off(LOADING_SCREEN_ANIMATION_FINISHED, this.handleAnimationFinished);
         this.release();
@@ -118,26 +101,31 @@ export class LoadingScreen {
         }
     };
 
-    private ensureView = () => {
+    // The view lives in the process of the window's own page (see internalView.ts). Making it
+    // takes a moment, so whoever asks gets it later; two requests share one view.
+    private ensureView = (): Promise<WebContentsView> => {
         if (this.view && !this.view.webContents?.isDestroyed?.()) {
-            return this.view;
+            return Promise.resolve(this.view);
         }
-        const view = new WebContentsView({
-            webPreferences: {
-                preload: getLocalPreload('internalAPI.js'),
-
-                // For some reason this is required to make the background transparent
-                // for the loading screen, even though the docs say it's the default.
-                // See: https://www.electronjs.org/docs/latest/api/structures/web-preferences
-                transparent: true,
-            }},
-        );
-        this.view = view;
-        performanceMonitor.registerView(`LoadingScreen-${this.parent.webContents.id}`, view.webContents);
-        this.themeRegistrations.forEach((register) => register(view.webContents));
-        view.webContents.loadURL('mattermost-desktop://renderer/loadingScreen.html');
-        return view;
+        if (!this.making) {
+            this.making = createInternalView(this.parent.isDestroyed() ? undefined : this.parent.webContents, 'loadingScreen.html', {transparent: true}).then((view) => {
+                delete this.making;
+                if (this.destroyed) {
+                    // The window went away while the view was being made: nobody will release it.
+                    view.webContents.close();
+                    return view;
+                }
+                this.view = view;
+                performanceMonitor.registerView(`LoadingScreen-${view.webContents.id}`, view.webContents);
+                this.themeRegistrations.forEach((register) => register(view.webContents));
+                return view;
+            });
+        }
+        return this.making;
     };
+
+    private making?: Promise<WebContentsView>;
+    private destroyed = false;
 
     private release = () => {
         clearTimeout(this.releaseTimeout);

@@ -7,6 +7,7 @@ import path from 'path';
 
 import {BrowserWindow, app, ipcMain, dialog} from 'electron';
 
+import {hostInternalViews} from 'app/views/internalView';
 import {LoadingScreen} from 'app/views/loadingScreen';
 import {URLView} from 'app/views/urlView';
 import {
@@ -95,6 +96,10 @@ jest.mock('../../main/utils', () => ({
 
 jest.mock('../../main/i18nManager', () => ({
     localizeMessage: jest.fn(),
+}));
+
+jest.mock('app/views/internalView', () => ({
+    hostInternalViews: jest.fn(),
 }));
 
 jest.mock('app/views/loadingScreen', () => ({
@@ -249,11 +254,15 @@ describe('BaseWindow', () => {
             expect(baseWindow.browserWindow.setMenuBarVisibility).toHaveBeenCalledWith(false);
         });
 
-        it('should set window open handler to deny', () => {
+        it('should let the window page open nothing but the internal views asked of it', () => {
             const baseWindow = new BaseWindow({});
 
             expect(baseWindow).toBeDefined();
-            expect(baseWindow.browserWindow.webContents.setWindowOpenHandler).toHaveBeenCalledWith(expect.any(Function));
+            expect(hostInternalViews).toHaveBeenCalledTimes(1);
+            expect(hostInternalViews).toHaveBeenCalledWith(baseWindow.browserWindow.webContents);
+
+            // The handler is the one of internalView.ts: the window installs none of its own
+            expect(baseWindow.browserWindow.webContents.setWindowOpenHandler).not.toHaveBeenCalled();
         });
 
         it('should open dev tools when MM_DEBUG_SETTINGS is set', () => {

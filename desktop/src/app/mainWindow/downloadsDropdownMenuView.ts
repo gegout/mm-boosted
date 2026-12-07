@@ -1,10 +1,11 @@
 // Copyright (c) 2016-present Mattermost, Inc. All Rights Reserved.
 // See LICENSE.txt for license information.
-import type {IpcMainEvent} from 'electron';
-import {WebContentsView, ipcMain} from 'electron';
+import type {IpcMainEvent, WebContentsView} from 'electron';
+import {ipcMain} from 'electron';
 
 import MainWindow from 'app/mainWindow/mainWindow';
 import ModalManager from 'app/mainWindow/modals/modalManager';
+import {createInternalView} from 'app/views/internalView';
 import {
     CLOSE_DOWNLOADS_DROPDOWN_MENU,
     DOWNLOADS_DROPDOWN_MENU_CANCEL_DOWNLOAD,
@@ -32,7 +33,6 @@ import {
 import downloadsManager from 'main/downloadsManager';
 import performanceMonitor from 'main/performanceMonitor';
 import ThemeManager from 'main/themeManager';
-import {getLocalPreload} from 'main/utils';
 
 import type {CoordinatesToJsonType, DownloadedItem, DownloadsMenuOpenEventPayload} from 'types/downloads';
 
@@ -76,20 +76,29 @@ export class DownloadsDropdownMenuView {
         // again once the menu has been closed for a while.
     };
 
-    private ensureView = () => {
+    // The view lives in the process of the main window's own page (see internalView.ts). Making
+    // it takes a moment, so whoever asks gets it later; two requests share one view.
+    private ensureView = (): Promise<WebContentsView> => {
         if (this.view && !this.view.webContents.isDestroyed?.()) {
-            return this.view;
+            return Promise.resolve(this.view);
         }
-        log.debug('ensureView: creating downloads menu renderer');
-        this.view = new WebContentsView({webPreferences: {preload: getLocalPreload('internalAPI.js')}});
-        this.view.setBackgroundColor('#00000000');
-        performanceMonitor.registerView('DownloadsDropdownMenuView', this.view.webContents);
-        ThemeManager.registerMainWindowView(this.view.webContents);
-        this.view.webContents.loadURL('mattermost-desktop://renderer/downloadsDropdownMenu.html');
-        this.view.setBounds(this.getBounds(this.windowBounds?.width ?? 0, 0, 0));
-        MainWindow.get()?.contentView.addChildView(this.view);
-        return this.view;
+        if (!this.making) {
+            log.debug('ensureView: creating the downloads menu view');
+            this.making = createInternalView(MainWindow.get()?.webContents, 'downloadsDropdownMenu.html', {transparent: true}).then((view) => {
+                delete this.making;
+                this.view = view;
+                view.setBackgroundColor('#00000000');
+                performanceMonitor.registerView('DownloadsDropdownMenuView', view.webContents);
+                ThemeManager.registerMainWindowView(view.webContents);
+                view.setBounds(this.getBounds(this.windowBounds?.width ?? 0, 0, 0));
+                MainWindow.get()?.contentView.addChildView(view);
+                return view;
+            });
+        }
+        return this.making;
     };
+
+    private making?: Promise<WebContentsView>;
 
     private scheduleDestroy = () => {
         this.cancelDestroy();
@@ -159,15 +168,20 @@ export class DownloadsDropdownMenuView {
         const {item, coordinates} = payload;
 
         this.cancelDestroy();
-        const view = this.ensureView();
         this.open = true;
         this.coordinates = coordinates;
         this.item = item;
         this.bounds = this.getBounds(this.windowBounds.width, DOWNLOADS_DROPDOWN_MENU_FULL_WIDTH, DOWNLOADS_DROPDOWN_MENU_FULL_HEIGHT);
-        view.setBounds(this.bounds);
-        MainWindow.get()?.contentView.addChildView(view);
-        view.webContents.focus();
-        this.updateDownloadsDropdownMenu();
+        this.ensureView().then((view) => {
+            // Closed again while the view was being made
+            if (!this.open || this.view !== view || view.webContents.isDestroyed() || !this.bounds) {
+                return;
+            }
+            view.setBounds(this.bounds);
+            MainWindow.get()?.contentView.addChildView(view);
+            view.webContents.focus();
+            this.updateDownloadsDropdownMenu();
+        });
     };
 
     private handleModalOpen = (isServerModal: boolean) => {
