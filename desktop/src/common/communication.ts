@@ -255,4 +255,7 @@ export const BOOSTED_LOGOUT = 'boosted-logout';
 export const BOOSTED_SEARCH = 'boosted-search';
 export const BOOSTED_TOGGLE_FAVORITE = 'boosted-toggle-favorite';
 export const BOOSTED_SHOW_PANEL = 'boosted-show-panel';
+export const BOOSTED_SEARCH_MESSAGES = 'boosted-search-messages';
+export const BOOSTED_OPEN_SECTION = 'boosted-open-section';
+export const BOOSTED_SHOW_SECTION = 'boosted-show-section';
 export const BOOSTED_PANEL_CLOSED = 'boosted-panel-closed';

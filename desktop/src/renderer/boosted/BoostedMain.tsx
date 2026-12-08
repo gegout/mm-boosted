@@ -605,6 +605,9 @@ function WebAppPanel({kind, onClose}: {kind: PanelKind; onClose: () => void}) {
 export default function BoostedMain() {
     const state = useBoostedState();
     const [section, setSection] = useState<Section>('dashboard');
+
+    // A list window's Dashboard and Settings links bring this window to that section
+    useEffect(() => window.desktop.boosted.onShowSection((next) => setSection(next)), []);
     const [panel, setPanel] = useState<SettingsPanel>('status');
     const closePanel = useCallback(() => setPanel('status'), []);
     const covered = Boolean(state?.loggedIn);

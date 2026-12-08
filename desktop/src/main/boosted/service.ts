@@ -1031,6 +1031,20 @@ export class BoostedService extends EventEmitter {
         return found;
     };
 
+    /** The web app's search term that limits a search to one conversation; '' when unknown. */
+    conversationSearchTerm = (channelId: string | null): string => {
+        const channel = channelId ? this.channels.get(channelId) : undefined;
+        if (!channel) {
+            return '';
+        }
+        if (channel.type === 'D') {
+            const other = channel.name.split('__').find((id) => id !== this.me?.id) ?? this.me?.id;
+            const username = other ? this.users.get(other)?.username : undefined;
+            return username ? `in:@${username}` : '';
+        }
+        return `in:${channel.name}`;
+    };
+
     toggleFavorite = (kind: unknown, channelId: unknown): boolean => {
         if ((kind !== 'dms' && kind !== 'channels') || !isMattermostId(channelId)) {
             throw new Error('Not a conversation');

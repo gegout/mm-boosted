@@ -120,9 +120,90 @@ function ListWindow() {
             clearTimeout(timer);
         };
     }, [query, tick]);
-    const other: Kind = kind === 'dms' ? 'channels' : 'dms';
+    const [terms, setTerms] = useState('');
+    const [scope, setScope] = useState<'all' | 'conversation'>('all');
+    const [searchNote, setSearchNote] = useState('');
+    const searchMessages = async (event: React.FormEvent) => {
+        event.preventDefault();
+        if (!terms.trim()) {
+            return;
+        }
+        const r = await window.desktop.boosted.searchMessages(kind, terms, scope);
+        if (r.ok) {
+            setSearchNote(r.value ? '' : 'The conversation view is not ready.');
+        } else {
+            setSearchNote(r.error ?? 'The search failed.');
+        }
+    };
+    const listTab = (which: Kind) => (
+        <button
+            id={`boosted-open-${which}`}
+            className={`boosted-tab${which === kind ? ' boosted-tab--active' : ''}`}
+            aria-current={which === kind ? 'page' : undefined}
+            onClick={() => window.desktop.boosted.openWindow(which)}
+        >
+            {TITLES[which]}
+            {which !== kind && <span aria-hidden='true'>{' ↗'}</span>}
+        </button>
+    );
     return (
         <div className={`boosted boosted-list-window${config?.useNativeTitleBar ? ' boosted-list-window--native' : ''}`}>
+            <div className='boosted-list-window__bar'/>
+            <header
+                className='boosted-header boosted-list-window__header'
+                id='boosted-list-header'
+            >
+                <div className='boosted-brand'>
+                    <strong>{'Canonical'}</strong>
+                    <span>{'mm-boosted'}</span>
+                </div>
+                <form
+                    className='boosted-msgsearch'
+                    role='search'
+                    onSubmit={searchMessages}
+                >
+                    <input
+                        id='boosted-message-search'
+                        type='search'
+                        placeholder={scope === 'all' ? 'Search all conversations' : 'Search this conversation'}
+                        aria-label='Search messages'
+                        title={searchNote || undefined}
+                        value={terms}
+                        onChange={(e) => setTerms(e.target.value)}
+                    />
+                    <select
+                        id='boosted-message-search-scope'
+                        aria-label='Where to search'
+                        value={scope}
+                        onChange={(e) => setScope(e.target.value === 'conversation' ? 'conversation' : 'all')}
+                    >
+                        <option value='all'>{'All conversations'}</option>
+                        <option value='conversation'>{'This conversation'}</option>
+                    </select>
+                </form>
+                <nav className='boosted-tabs'>
+                    <button
+                        id='boosted-open-main'
+                        className='boosted-tab'
+                        onClick={() => window.desktop.boosted.openSection('dashboard')}
+                    >
+                        {'Dashboard'}
+                    </button>
+                    <button
+                        id='boosted-open-settings'
+                        className='boosted-tab'
+                        onClick={() => window.desktop.boosted.openSection('settings')}
+                    >
+                        {'Settings'}
+                    </button>
+                    {listTab('dms')}
+                    {listTab('channels')}
+                </nav>
+                <div className='boosted-header__who'>
+                    <span id='boosted-me'>{state?.me ? `@${state.me.username}` : 'Loading…'}</span>
+                    {state?.serverName && <span>{` · ${state.serverName}`}</span>}
+                </div>
+            </header>
             <aside
                 className='boosted-list'
                 id='boosted-list'
@@ -133,22 +214,6 @@ function ListWindow() {
                         <BoostedLogo size={22}/>
                         {TITLES[kind]}
                     </h1>
-                    <div className='boosted-list__nav'>
-                        <button
-                            id='boosted-open-main'
-                            className='boosted-button'
-                            onClick={() => window.desktop.boosted.openWindow('main')}
-                        >
-                            {'Main'}
-                        </button>
-                        <button
-                            id={`boosted-open-${other}`}
-                            className='boosted-button'
-                            onClick={() => window.desktop.boosted.openWindow(other)}
-                        >
-                            {TITLES[other]}
-                        </button>
-                    </div>
                 </header>
                 {state && (
                     <p
@@ -212,7 +277,6 @@ function ListWindow() {
                     </div>
                 )}
             </aside>
-            <div className='boosted-list-window__drag'/>
         </div>
     );
 }

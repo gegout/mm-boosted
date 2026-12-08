@@ -4,6 +4,7 @@
 import type {IpcMainInvokeEvent} from 'electron';
 import {app, ipcMain} from 'electron';
 
+import {searchScript} from 'app/boosted/messageSearch';
 import MainWindow from 'app/mainWindow/mainWindow';
 import type {MattermostWebContentsView} from 'app/views/MattermostWebContentsView';
 import WebContentsManager from 'app/views/webContentsManager';
@@ -24,6 +25,9 @@ import {
     BOOSTED_SET_ENDPOINT_KEY,
     BOOSTED_SET_STATUS,
     BOOSTED_SHOW_PANEL,
+    BOOSTED_SEARCH_MESSAGES,
+    BOOSTED_OPEN_SECTION,
+    BOOSTED_SHOW_SECTION,
     BOOSTED_STATE,
     BOOSTED_TOGGLE_FAVORITE,
     BOOSTED_TEST_ENDPOINT,
@@ -165,6 +169,15 @@ export class BoostedWindows {
         handle(BOOSTED_SEARCH, (kind: unknown, query: unknown) => this.service.search(kind, query));
         handle(BOOSTED_TOGGLE_FAVORITE, (kind: unknown, channelId: unknown) => this.service.toggleFavorite(kind, channelId));
         handle(BOOSTED_SHOW_PANEL, (kind: unknown, rect: unknown) => this.showPanel(kind, rect));
+        handle(BOOSTED_SEARCH_MESSAGES, (kind: unknown, terms: unknown, scope: unknown) => this.searchMessages(kind, terms, scope));
+        handle(BOOSTED_OPEN_SECTION, (section: unknown) => {
+            if (section !== 'dashboard' && section !== 'settings') {
+                throw new Error('Unknown section');
+            }
+            MainWindow.show();
+            MainWindow.get()?.webContents.send(BOOSTED_SHOW_SECTION, section);
+            return true;
+        });
 
         MainWindow.hasCompanionWindows = () => Object.values(this.views).some((viewId) => {
             const win = PopoutManager.getWindow(viewId)?.browserWindow;
@@ -374,6 +387,31 @@ export class BoostedWindows {
             }
         }, RELEASE_BACKGROUND_AFTER_MS);
         this.releaseTimer.unref?.();
+    };
+
+    /**
+     * Searches messages from a list window, in every conversation or in the one it shows, with
+     * the web app's own search: the results appear in the window's conversation view.
+     */
+    searchMessages = async (kind: unknown, rawTerms: unknown, scope: unknown): Promise<boolean> => {
+        if ((kind !== 'dms' && kind !== 'channels') || typeof rawTerms !== 'string' || (scope !== 'all' && scope !== 'conversation')) {
+            throw new Error('Invalid search');
+        }
+        const terms = rawTerms.trim().slice(0, 256);
+        const viewId = this.views[kind];
+        const view = viewId ? WebContentsManager.getView(viewId) : undefined;
+        if (!terms || !view || !view.isReady()) {
+            return false;
+        }
+        let query = terms;
+        if (scope === 'conversation') {
+            const where = this.service.conversationSearchTerm(this.service.getSelected()[kind]);
+            if (!where) {
+                throw new Error('No conversation is open');
+            }
+            query = `${where} ${terms}`;
+        }
+        return Boolean(await view.getWebContentsView().webContents.executeJavaScript(searchScript(query), true));
     };
 
     /** Opens the window of that kind, or focuses it when it exists. Never creates a second one. */

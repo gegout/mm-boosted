@@ -20,6 +20,9 @@ import {
     BOOSTED_SHOW_PANEL,
     BOOSTED_SEARCH,
     BOOSTED_TOGGLE_FAVORITE,
+    BOOSTED_SEARCH_MESSAGES,
+    BOOSTED_OPEN_SECTION,
+    BOOSTED_SHOW_SECTION,
     BOOSTED_GET_STATUS,
     BOOSTED_SET_STATUS,
     BOOSTED_LOGOUT,
@@ -277,6 +280,13 @@ contextBridge.exposeInMainWorld('desktop', {
         search: (kind, query) => ipcRenderer.invoke(BOOSTED_SEARCH, kind, query),
         toggleFavorite: (kind, channelId) => ipcRenderer.invoke(BOOSTED_TOGGLE_FAVORITE, kind, channelId),
         showPanel: (kind, rect) => ipcRenderer.invoke(BOOSTED_SHOW_PANEL, kind, rect),
+        searchMessages: (kind, terms, scope) => ipcRenderer.invoke(BOOSTED_SEARCH_MESSAGES, kind, terms, scope),
+        openSection: (section) => ipcRenderer.invoke(BOOSTED_OPEN_SECTION, section),
+        onShowSection: (listener) => {
+            const handler = (_, section) => listener(section);
+            ipcRenderer.on(BOOSTED_SHOW_SECTION, handler);
+            return () => ipcRenderer.off(BOOSTED_SHOW_SECTION, handler);
+        },
         onPanelClosed: (listener) => {
             const handler = () => listener();
             ipcRenderer.on(BOOSTED_PANEL_CLOSED, handler);

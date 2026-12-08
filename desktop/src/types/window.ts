@@ -137,6 +137,9 @@ declare global {
                 toggleFavorite: (kind: 'dms' | 'channels', channelId: string) => Promise<Result<boolean>>;
                 showPanel: (kind: 'profile' | 'settings' | null, rect?: {x: number; y: number; width: number; height: number}) => Promise<Result<boolean>>;
                 onPanelClosed: (listener: () => void) => () => void;
+                searchMessages: (kind: 'dms' | 'channels', terms: string, scope: 'all' | 'conversation') => Promise<Result<boolean>>;
+                openSection: (section: 'dashboard' | 'settings') => Promise<Result<boolean>>;
+                onShowSection: (listener: (section: 'dashboard' | 'settings') => void) => () => void;
             };
 
             modals: {

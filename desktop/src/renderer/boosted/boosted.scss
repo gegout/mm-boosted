@@ -317,10 +317,33 @@
     position: fixed;
     inset: 0;
     display: flex;
+    flex-direction: column;
+    align-items: flex-start;
 
-    &__drag { flex: 1; height: 40px; -webkit-app-region: drag; }
-    &--native &__drag { display: none; }
+    // The window's bar: the application's colours, as on the main window. The window is moved by it.
+    &__bar { flex: none; width: 100%; height: 40px; -webkit-app-region: drag; background: radial-gradient(130% 260% at 100% 100%, #FF6A00 0%, #C24E00 14%, #5A2606 34%, #1B1E25 58%, #14161B 100%); }
+    &--native &__bar { display: none; }
+
+    // The header row; the conversation view starts right below it (BOOSTED_LIST_HEADER_HEIGHT).
+    &__header { flex: none; align-self: stretch; height: 64px; box-sizing: border-box; margin: 0; padding: 0 24px; gap: 16px; }
+    &__header .boosted-brand { flex: none; }
+    .boosted-list { flex: 1; min-height: 0; height: auto; }
 }
+
+.boosted-msgsearch {
+    flex: 1;
+    display: flex;
+    min-width: 280px;
+    max-width: 460px;
+
+    input, select { box-sizing: border-box; height: 32px; border: 1px solid var(--b-line); background: var(--b-bg); color: var(--b-fg); font: inherit; font-size: 14px; }
+    input { flex: 1; min-width: 0; padding: 0 10px; border-radius: 4px 0 0 4px; }
+    select { flex: none; padding: 0 6px; border-left: 0; border-radius: 0 4px 4px 0; }
+    input:focus-visible, select:focus-visible { outline: 2px solid var(--b-orange); outline-offset: -1px; }
+}
+.boosted-list-window__header .boosted-tabs { margin-left: auto; }
+@media (max-width: 1320px) { .boosted-list-window__header .boosted-header__who { display: none; } }
+@media (max-width: 1040px) { .boosted-list-window__header .boosted-brand span { display: none; } }
 
 .boosted-list {
     width: 340px;
@@ -331,7 +354,6 @@
     border-right: 1px solid var(--b-line);
 
     &__header { padding: 10px 12px 8px; border-bottom: 1px solid var(--b-line); -webkit-app-region: drag; }
-    &__nav { display: flex; gap: 8px; margin-top: 8px; -webkit-app-region: no-drag; }
     &__note { margin: 0; padding: 8px 12px; color: var(--b-soft); font-size: 12px; line-height: 16px; }
     .boosted-empty { padding: 12px; }
 }
