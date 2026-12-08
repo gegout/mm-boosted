@@ -245,6 +245,9 @@ export class MattermostWebContentsView extends EventEmitter {
     // it, every (re)load put the view over the list until the window was next resized.
     leftInset = 0;
 
+    // mm-boosted: the view starts at the window's top edge (its own bar is the window's bar)
+    fromTop = false;
+
     setBounds = (boundaries: Electron.Rectangle) => {
         this.webContentsView.setBounds(boundaries);
     };
@@ -477,6 +480,10 @@ export class MattermostWebContentsView extends EventEmitter {
                     const bounds = getWindowBoundaries(this.parentWindow);
                     bounds.x += this.leftInset;
                     bounds.width = Math.max(0, bounds.width - this.leftInset);
+                    if (this.fromTop) {
+                        bounds.height += bounds.y;
+                        bounds.y = 0;
+                    }
                     this.setBounds(bounds);
                 }
             } else {

@@ -286,6 +286,7 @@ export class MainView {
         }
         webContentsView.updateParentWindow(mainWindow.browserWindow);
         webContentsView.leftInset = 0;
+        webContentsView.fromTop = false;
         this.adopt(webContentsView);
     };
 

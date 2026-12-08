@@ -77,6 +77,16 @@ const BOOSTED_EMBED_CSS = [
     '#global-header { background: radial-gradient(130% 260% at 100% 100%, #FF6A00 0%, #C24E00 14%, #5A2606 34%, #1B1E25 58%, #14161B 100%) !important; }',
 ].join(' ');
 
+// Without a native title bar, the web app's own bar (with its search) is the top bar of a list
+// window, as the dashboard's bar is the top bar of the main window: it starts at the top edge,
+// the window is moved by it, and the window's buttons sit at its right end. Recent mentions and
+// saved messages give way to those buttons.
+const BOOSTED_TOP_BAR_CSS = [
+    '#global-header { -webkit-app-region: drag; padding-right: 150px !important; }',
+    '#global-header button, #global-header a, #global-header input, #global-header [role="button"], #global-header [tabindex], #global-header .GlobalSearchNav, #global-header form { -webkit-app-region: no-drag; }',
+    '#global-header [class*="rightControls"] { display: none !important; }',
+].join(' ');
+
 export class PopoutManager {
     private popoutWindows: Map<string, BaseWindow>;
     private popoutListeners: Map<string, () => void>;
@@ -242,14 +252,15 @@ export class PopoutManager {
         const updateTargetURL = (url: string) => window.showURLView(url);
         const boostedKind = ViewManager.getView(viewId)?.boostedKind;
         mattermostWebContentsView.leftInset = boostedKind ? BOOSTED_LIST_WIDTH : 0;
-        const setBounds = this.setBounds(window, webContentsView, boostedKind ? BOOSTED_LIST_WIDTH : 0);
+        mattermostWebContentsView.fromTop = Boolean(boostedKind) && !Config.useNativeTitleBar;
+        const setBounds = this.setBounds(window, webContentsView, boostedKind ? BOOSTED_LIST_WIDTH : 0, Boolean(boostedKind));
         const close = this.onClosePopout(viewId);
         let undress = () => {};
         if (boostedKind) {
             // The window's own list replaces the web app's sidebars.
             let css: string | undefined;
             const dress = () => {
-                webContentsView.webContents.insertCSS(BOOSTED_EMBED_CSS).then((key) => {
+                webContentsView.webContents.insertCSS(Config.useNativeTitleBar ? BOOSTED_EMBED_CSS : `${BOOSTED_EMBED_CSS} ${BOOSTED_TOP_BAR_CSS}`).then((key) => {
                     css = key;
                 }).catch(() => {});
                 webContentsView.webContents.executeJavaScript(SIDEBAR_SCRIPT).catch(() => {});
@@ -390,10 +401,11 @@ export class PopoutManager {
         };
     };
 
-    private setBounds = (window: BaseWindow, webContentsView: WebContentsView, leftOffset = 0) => {
+    private setBounds = (window: BaseWindow, webContentsView: WebContentsView, leftOffset = 0, fromTop = false) => {
         return () => {
             if (window.browserWindow) {
-                const windowBounds = Config.useNativeTitleBar ? {...window.browserWindow.getContentBounds(), y: 0, x: 0} : getWindowBoundaries(window.browserWindow);
+                // A list window's view reaches the top edge: the web app's bar is the window's bar
+                const windowBounds = Config.useNativeTitleBar || fromTop ? {...window.browserWindow.getContentBounds(), y: 0, x: 0} : getWindowBoundaries(window.browserWindow);
                 windowBounds.x += leftOffset;
                 windowBounds.width = Math.max(0, windowBounds.width - leftOffset);
                 webContentsView.setBounds(windowBounds);
