@@ -20,7 +20,7 @@ async function searchInPage(terms: string): Promise<boolean> {
     if (!input) {
         const opener = document.getElementById('searchFormContainer') ?? document.querySelector<HTMLElement>('#global-header [class*="earch"][role="button"], #global-header [class*="earch"] button');
         opener?.click();
-        for (let i = 0; i < 20 && !input; i++) {
+        for (let i = 0; i < 60 && !input; i++) {
             await sleep(50); // eslint-disable-line no-await-in-loop
             input = field();
         }

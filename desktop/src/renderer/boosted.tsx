@@ -128,7 +128,12 @@ function ListWindow() {
         if (!terms.trim()) {
             return;
         }
-        const r = await window.desktop.boosted.searchMessages(kind, terms, scope);
+        let r = await window.desktop.boosted.searchMessages(kind, terms, scope);
+        if (r.ok && !r.value) {
+            // The conversation view was busy (loading, or changing place): once more, a moment later
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+            r = await window.desktop.boosted.searchMessages(kind, terms, scope);
+        }
         if (r.ok) {
             setSearchNote(r.value ? '' : 'The conversation view is not ready.');
         } else {

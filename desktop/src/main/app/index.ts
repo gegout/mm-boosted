@@ -19,6 +19,7 @@ if (process.platform === 'linux') {
 }
 
 // TODO: Singletons, we need DI :D
+import('app/serverHub'); // the first run's server form (validation, adding the server) is answered here
 import('app/mainWindow/downloadsDropdownMenuView');
 import('app/mainWindow/downloadsDropdownView');
 
