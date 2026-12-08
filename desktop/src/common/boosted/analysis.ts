@@ -696,7 +696,11 @@ export function rankChannels(inputs: ConversationInput[], me: MMUser, limit: num
         };
         return entry;
     });
-    entries.sort((a, b) => (b.score! - a.score!) || (b.lastPostAt - a.lastPostAt) || a.channelId.localeCompare(b.channelId));
+
+    // What is addressed to the user and not yet read comes first, whatever else is going on:
+    // a channel with unread mentions is above every channel without, the more mentions the
+    // higher. The score orders the channels within each group.
+    entries.sort((a, b) => (Number(b.mentions > 0) - Number(a.mentions > 0)) || (b.mentions > 0 ? (b.mentions - a.mentions) : 0) || (b.score! - a.score!) || (b.lastPostAt - a.lastPostAt) || a.channelId.localeCompare(b.channelId));
     return entries.slice(0, limit);
 }
 

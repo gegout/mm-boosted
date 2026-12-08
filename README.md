@@ -9,7 +9,12 @@ runtime.
 - **Three windows.** *Main* holds your profile, all mm-boosted settings and a dashboard of
   key topics and open actions, each linked to its message. *Direct messages* shows your N
   most recent conversations. *Channels* shows the M channels most relevant to you, with the
-  reason and the discussion behind each rank. Reading, replying and threads work in both.
+  reason and the discussion behind each rank; channels with unread mentions of you always
+  come first, the more mentions the higher. Reading, replying and threads work in both.
+- **One top bar in every window.** The list windows carry the same bar and header row as
+  the main window (Dashboard, Settings, Direct messages, Channels, your account), with a
+  search field that searches every conversation or only the one shown. Results open in
+  Mattermost's own search panel next to the conversation.
 - **Optional model analysis.** Off by default. You add OpenAI-compatible endpoints, choose
   which model extracts topics, extracts actions and scores importance, and decide for each
   endpoint whether it may see direct messages, channels or both. A model can also read what
@@ -18,9 +23,11 @@ runtime.
 - **One server, no tabs.** Upstream's multi-server and tab code is removed.
 - **One Mattermost page per list window.** The background page is released while a list
   window is open, and the application's own pages share one renderer: three windows idle
-  use about 555 MiB and 3 renderer processes (702 MiB and 6 before).
+  use about 570 MiB and 3 renderer processes (about 700 MiB and 6 before).
 - **Quiet when minimised**, also under compositors that do not tell a window it was
-  minimised, and memory is given back once the windows are idle.
+  minimised (0.4% of one core, budget 1%), and memory is given back once the windows are
+  idle (0.7% to 2.8% growth over a 75-minute soak, budget 5%). Figures, method and every
+  failed run are in [`BENCHMARK_REPORT.md`](BENCHMARK_REPORT.md).
 - **Fewer processes at startup.** The downloads dropdown and downloads
   menu renderers are created when needed (starting as the pointer reaches their button) and
   freed a minute after close, instead of living from launch.
@@ -49,11 +56,32 @@ Links that a Mattermost server generates with the `mattermost://` scheme keep op
 Mattermost Desktop when it is installed. Nothing is migrated from an existing Mattermost
 Desktop profile: add your server and sign in once in mm-boosted.
 
+## Status
+
+Version 6.5.1. Developed and tested on Ubuntu only (Wayland, GNOME). Phases 1 to 3 of the
+plan are done: the three-window design, single server, model analysis, and the Phase 3
+performance work (42 of 42 campaign cases on the final build).
+
+## Using it
+
+1. Start mm-boosted and enter your server's address, then sign in on the server's own
+   login page. Nothing is taken from an existing Mattermost Desktop profile.
+2. *Main* opens on the dashboard. **Direct messages ↗** and **Channels ↗** in the header
+   open the two list windows; each exists once and is raised when asked for again.
+3. In a list window, pick a conversation on the left. The star keeps it under Favourites.
+   The field above the list finds people and conversations; the field in the header
+   searches messages, in all conversations or in the one shown.
+4. *Settings* in the main window holds the list sizes (N and M), your Mattermost profile
+   and settings, and the optional model endpoints. Without a model nothing leaves the
+   application except to your server.
+
 ## Layout
 
 ```
 desktop/               The forked app (vendored from upstream commit cc650137a3db)
-bench/                 Benchmark harness (see bench/README.md)
+bench/                 Benchmark and end-to-end harness (see bench/README.md)
+BENCHMARK_REPORT.md    Measured results, phase by phase
+E2E_STABILITY_REPORT.md  Functional campaign results
 EFFICIENCY_OPTIONS.md  Audit of where the app spends RAM, startup time and build time
 ```
 
@@ -69,8 +97,25 @@ npm run build-prod   # production bundles into dist/
 npm start            # run the app
 ```
 
-Packaging targets (`npm run package:mac`, `package:windows`, `package:linux`) are
-unchanged from upstream.
+### Package for Ubuntu
+
+```bash
+cd desktop
+npm run build-prod
+npx electron-builder --linux dir --x64 --publish=never    # release/linux-unpacked/mm-boosted
+npx electron-builder --linux snap --x64 --publish=never   # release/mm-boosted_<version>_amd64.snap
+sudo snap install --dangerous release/mm-boosted_*_amd64.snap
+```
+
+The snap keeps its settings and session under `~/snap/mm-boosted/`, apart from a build run
+from the sources (`~/.config/mm-boosted`). Other platforms are not built or tested.
+
+### Benchmarks and end-to-end tests
+
+`bench/` drives the built application against a mock Mattermost server in a local
+container, under a headless compositor. See [`bench/README.md`](bench/README.md);
+reproduction commands for the published figures are at the end of
+[`BENCHMARK_REPORT.md`](BENCHMARK_REPORT.md).
 
 ## Upstream
 

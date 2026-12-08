@@ -206,6 +206,17 @@ describe('common/boosted/analysis', () => {
         it('does not mistake another name for a mention', () => {
             expect(channelFeatures(channel('x'), undefined, [post('@ritaxyz hello'), post('mail rita@example.com')], me, NOW).mentions).toBe(0);
         });
+        it('puts every channel with unread mentions above every channel without, the more mentions the higher', () => {
+            // Busy, recent, the user active in it, and a model that thinks highly of it: but nothing unread addressed to the user
+            const busy = input(channel('busy', {total_msg_count: 200, last_post_at: NOW}), Array.from({length: 8}, () => post('news', {user_id: me.id})), {channel_id: 'busy', msg_count: 100, mention_count: 0}, {importance: {score: 100, reason: 'hot', sources: []}});
+
+            // Quiet and old, with one unread mention; and another with three
+            const one = input(channel('one', {last_post_at: NOW - (300 * HOUR)}), [], {channel_id: 'one', msg_count: 9, mention_count: 1});
+            const three = input(channel('three', {last_post_at: NOW - (400 * HOUR)}), [], {channel_id: 'three', msg_count: 7, mention_count: 3});
+            expect(rankChannels([busy, one, three], me, 5, NOW).map((e) => e.channelId)).toEqual(['three', 'one', 'busy']);
+            expect(rankChannels([busy, one, three], me, 2, NOW).map((e) => e.channelId)).toEqual(['three', 'one']);
+        });
+
         it('is deterministic, limited to M, and excludes direct messages', () => {
             const a = input(channel('a'), [post('@rita please look')], {channel_id: 'a', msg_count: 5, mention_count: 2, last_viewed_at: 0});
             const b = input(channel('b'), [post('noise')]);
