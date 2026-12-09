@@ -222,7 +222,7 @@ function Dashboard({state}: {state: BoostedState}) {
     } else if (analysis.state === 'running') {
         status = `Analysing ${analysis.pending} conversation${analysis.pending === 1 ? '' : 's'}…`;
     } else if (analysis.state === 'error') {
-        status = `The model could not be reached (${analysis.lastError}). Showing the last results.`;
+        status = `The last analysis failed (${analysis.lastError}). Showing the last results.`;
     }
     const updated = `Last updated: ${analysis.lastSuccessAt ? `${clock(analysis.lastSuccessAt)} (${timeAgo(analysis.lastSuccessAt)})` : 'never'}`;
     return (

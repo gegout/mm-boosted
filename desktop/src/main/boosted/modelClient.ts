@@ -3,7 +3,8 @@
 
 import type {ModelEndpoint} from 'common/boosted/types';
 
-export const MODEL_TIMEOUT_MS = 60 * 1000;
+// Long enough for a small model running on a processor: a long conversation takes it minutes.
+export const MODEL_TIMEOUT_MS = 180 * 1000;
 
 type ChatMessage = {role: 'system' | 'user'; content: string};
 

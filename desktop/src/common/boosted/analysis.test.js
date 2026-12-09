@@ -388,3 +388,19 @@ describe('common/boosted/analysis', () => {
         });
     });
 });
+
+describe('extractJSON', () => {
+    const {extractJSON} = require('./analysis');
+
+    it('reads the first object when the model adds text, reasoning or a second object', () => {
+        expect(extractJSON('{"a": 1}')).toEqual({a: 1});
+        expect(extractJSON('<think>{not json}</think>\n```json\n{"a": {"b": "}"}}\n```\nDone. {"other": 2}')).toEqual({a: {b: '}'}});
+        expect(extractJSON('{"a": "quote \\" and } brace"} trailing }')).toEqual({a: 'quote " and } brace'});
+    });
+
+    it('says so when there is no usable JSON', () => {
+        expect(() => extractJSON('no json here')).toThrow('did not return JSON');
+        expect(() => extractJSON('{"a": 1')).toThrow('did not return JSON');
+        expect(() => extractJSON('{a: 1} x')).toThrow('cannot be read');
+    });
+});

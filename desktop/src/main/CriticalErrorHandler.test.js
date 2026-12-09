@@ -67,6 +67,13 @@ describe('main/CriticalErrorHandler', () => {
             expect(dialog.showMessageBox).not.toBeCalled();
         });
 
+        it('should say nothing when a write to the output the application was started with fails', () => {
+            for (const code of ['EBADF', 'EPIPE', 'EIO']) {
+                criticalErrorHandler.processUncaughtExceptionHandler(Object.assign(new Error(`${code}: write`), {code, syscall: 'write'}));
+            }
+            expect(dialog.showMessageBox).not.toBeCalled();
+        });
+
         it('should open external file on Show Details', async () => {
             path.join.mockImplementation(() => 'testfile.txt');
             const promise = Promise.resolve({response: process.platform === 'darwin' ? 2 : 0});

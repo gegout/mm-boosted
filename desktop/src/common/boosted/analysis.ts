@@ -403,17 +403,51 @@ const replySchema = Joi.object({
     })).max(30).allow(null),
 });
 
-function extractJSON(text: string): unknown {
-    const trimmed = text.trim();
+// The first complete JSON object in a text, or undefined: braces inside strings do not count.
+function firstObject(text: string): string | undefined {
+    const start = text.indexOf('{');
+    if (start === -1) {
+        return undefined;
+    }
+    let depth = 0;
+    let inString = false;
+    for (let i = start; i < text.length; i++) {
+        const c = text[i];
+        if (inString) {
+            if (c === '\\') {
+                i++;
+            } else if (c === '"') {
+                inString = false;
+            }
+        } else if (c === '"') {
+            inString = true;
+        } else if (c === '{') {
+            depth++;
+        } else if (c === '}' && --depth === 0) {
+            return text.slice(start, i + 1);
+        }
+    }
+    return undefined;
+}
+
+/**
+ * The JSON of a model reply. Small models often wrap it: their reasoning first, a code fence
+ * around it, a remark or a second copy after it. The first complete object is what is read.
+ */
+export function extractJSON(text: string): unknown {
+    const trimmed = text.replace(/<think>[\s\S]*?<\/think>/g, '').trim();
     try {
         return JSON.parse(trimmed);
     } catch {
-        const start = trimmed.indexOf('{');
-        const end = trimmed.lastIndexOf('}');
-        if (start === -1 || end <= start) {
+        const object = firstObject(trimmed);
+        if (!object) {
             throw new Error('The model did not return JSON');
         }
-        return JSON.parse(trimmed.slice(start, end + 1));
+        try {
+            return JSON.parse(object);
+        } catch {
+            throw new Error('The model returned JSON that cannot be read');
+        }
     }
 }
 

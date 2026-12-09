@@ -25,6 +25,13 @@ export class CriticalErrorHandler {
             return;
         }
 
+        // The terminal or pipe the application was started from is gone or refuses the
+        // write: the log line is lost, the application is fine. Nothing to tell the user.
+        const failed = err as NodeJS.ErrnoException;
+        if (failed?.syscall === 'write' && ['EBADF', 'EPIPE', 'EIO'].includes(failed.code ?? '')) {
+            return;
+        }
+
         if (app.isReady()) {
             this.showExceptionDialog(err);
         } else {
