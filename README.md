@@ -103,9 +103,17 @@ npm start            # run the app
 cd desktop
 npm run build-prod
 npx electron-builder --linux dir --x64 --publish=never    # release/linux-unpacked/mm-boosted
-npx electron-builder --linux snap --x64 --publish=never   # release/mm-boosted_<version>_amd64.snap
-sudo snap install --dangerous release/mm-boosted_*_amd64.snap
+../snap-package/build.sh                                  # snap-package/mm-boosted_<version>_amd64.snap
+sudo snap install --dangerous ../snap-package/mm-boosted_*_amd64.snap
+sudo snap connect mm-boosted:password-manager-service     # optional: keep secrets in the keyring
 ```
+
+The snap is described in `snap-package/snap/snapcraft.yaml` (base core24 with the GNOME
+extension, which is what makes it start on a Wayland session) and built by snapcraft from
+`release/linux-unpacked`. `build.sh` uses snapcraft's own LXD container, or, with
+`SNAPCRAFT_IN=<container>`, an Ubuntu 24.04 LXD container that has snapcraft installed.
+electron-builder's own snap target is not used: its runtime is too old and crashes at start
+on Wayland.
 
 The snap keeps its settings and session under `~/snap/mm-boosted/`, apart from a build run
 from the sources (`~/.config/mm-boosted`). Other platforms are not built or tested.

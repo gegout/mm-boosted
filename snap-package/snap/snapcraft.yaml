@@ -1,0 +1,55 @@
+# The mm-boosted snap. Built from the unpacked Linux build of the desktop application:
+# see build.sh next to the snap folder.
+name: mm-boosted
+title: mm-boosted
+base: core24
+version: '@VERSION@'
+summary: Three-window Mattermost client
+description: |
+  mm-boosted is a fork of Mattermost Desktop for one person on one server: a dashboard,
+  a direct messages window and a channels window, built around what needs your attention.
+license: MIT
+grade: stable
+confinement: strict
+compression: lzo
+platforms:
+  amd64:
+
+apps:
+  mm-boosted:
+    command: app/mm-boosted --no-sandbox
+    extensions: [gnome]
+    environment:
+      TMPDIR: $XDG_RUNTIME_DIR
+    plugs:
+      - home
+      - network
+      - network-bind
+      - audio-playback
+      - audio-record
+      - camera
+      - browser-support
+      - password-manager-service
+      - screen-inhibit-control
+      - removable-media
+      - shmem
+      - unity7
+
+parts:
+  app:
+    plugin: dump
+    source: app
+    organize:
+      '*': app/
+    stage-packages:
+      - libnss3
+      - libnspr4
+      - libxss1
+      - libxtst6
+      - libnotify4
+      - libsecret-1-0
+      - libasound2t64
+      - libcups2t64
+      - libatspi2.0-0t64
+    prime:
+      - -app/chrome-sandbox

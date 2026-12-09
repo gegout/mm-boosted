@@ -1,0 +1,10 @@
+[Desktop Entry]
+Name=mm-boosted
+Comment=Three-window Mattermost client
+Exec=mm-boosted %U
+Terminal=false
+Type=Application
+Icon=${SNAP}/meta/gui/icon.png
+StartupWMClass=mm-boosted
+MimeType=x-scheme-handler/mm-boosted;
+Categories=Network;InstantMessaging;

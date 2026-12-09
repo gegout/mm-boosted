@@ -87,13 +87,6 @@ const config = {
         './node_modules/cf-prefs/build/Release/**/*.node',
         './node_modules/@koromix/**/*.node',
     ],
-    snap: {
-        summary: 'Three-window Mattermost client',
-        description: 'mm-boosted is a fork of Mattermost Desktop for one person on one server: a dashboard, a direct messages window and a channels window, built around what needs your attention.',
-        confinement: 'strict',
-        grade: 'stable',
-        autoStart: false,
-    },
     linux: {
         category: 'Network;InstantMessaging',
         icon: 'src/assets/linux/app_icon.png',
