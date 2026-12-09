@@ -12,7 +12,7 @@ mkdir -p "$work/snap/gui"
 cp -a "$desktop/release/linux-unpacked" "$work/app"
 sed "s/@VERSION@/$version/" "$here/snap/snapcraft.yaml" > "$work/snap/snapcraft.yaml"
 cp "$here/snap/gui/mm-boosted.desktop" "$work/snap/gui/"
-cp "$desktop/src/assets/linux/app_icon.png" "$work/snap/gui/icon.png"
+cp "$desktop/src/assets/linux/app_icon.png" "$work/snap/gui/mm-boosted.png"
 cd "$work"
 # With SNAPCRAFT_IN=<container>, the build runs in that Ubuntu 24.04 LXD container (which
 # needs snapcraft); otherwise snapcraft makes its own.
