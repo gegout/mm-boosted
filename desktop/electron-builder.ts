@@ -96,6 +96,7 @@ const config = {
     },
     linux: {
         category: 'Network;InstantMessaging',
+        icon: 'src/assets/linux/app_icon.png',
         target: [
             'deb',
             'tar.gz',
