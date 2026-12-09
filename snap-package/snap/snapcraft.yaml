@@ -4,11 +4,40 @@ name: mm-boosted
 title: mm-boosted
 base: core24
 version: '@VERSION@'
-summary: Three-window Mattermost client
+summary: Mattermost client built around what needs your attention
 description: |
-  mm-boosted is a fork of Mattermost Desktop for one person on one server: a dashboard,
-  a direct messages window and a channels window, built around what needs your attention.
-license: MIT
+  mm-boosted is a desktop client for Mattermost, made for one person on one
+  server. Instead of one window with everything in it, it gives you three:
+
+  - **Dashboard**: what is waiting for your reply, the open requests by
+    topic, what you are waiting on from others, and what changed since your
+    last review. Filling it needs a language model of your choice, which you
+    configure in Settings; it is off by default.
+  - **Direct messages**: your most recent conversations next to the
+    conversation itself.
+  - **Channels**: your channels ranked by what matters. Channels where you
+    have unread mentions always come first, each with the reasons for its
+    place (mentions, requests to you, deadlines, unread activity).
+
+  Both lists have a search of messages, across all conversations or within
+  the one that is open.
+
+  It is also lighter than the client it comes from: less memory in use,
+  quiet when minimised, memory given back when windows close.
+
+  To use it you need the address of a Mattermost server and an account on
+  it. On first start the application asks for the server and lets you sign
+  in.
+
+  To keep your session secrets in the desktop keyring, connect the keyring
+  interface once after installing:
+
+      sudo snap connect mm-boosted:password-manager-service
+
+  mm-boosted is an independent fork of the open source Mattermost Desktop
+  application (Apache-2.0). It is not made, endorsed or supported by
+  Mattermost, Inc. Tested on Ubuntu only.
+license: Apache-2.0
 grade: stable
 confinement: strict
 compression: lzo
@@ -32,7 +61,6 @@ apps:
       - password-manager-service
       - screen-inhibit-control
       - removable-media
-      - shmem
       - unity7
 
 parts:
