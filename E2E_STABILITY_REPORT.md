@@ -1,13 +1,13 @@
 # End-to-end stability report: three-window desktop application
 
-**Phase 3 update, 2026-12-07: PASS on build `0c2c023`.** The two items left open below (idle CPU while minimised, soak memory growth) were reopened and fixed in Phase 3. Full campaign `campaign-p3-final5`: 42 of 42; minimised CPU 0.41% (repeat 0.38%), soak growth 0.7% (repeat 2.8%), budgets unchanged. Details, causes and every failed run are in `BENCHMARK_REPORT.md`. What follows is the record as it stood before Phase 3.
+**Phase 3 update, 2026-12-07: PASS on build `a49d84f`.** The two items left open below (idle CPU while minimised, soak memory growth) were reopened and fixed in Phase 3. Full campaign `campaign-p3-final5`: 42 of 42; minimised CPU 0.41% (repeat 0.38%), soak growth 0.7% (repeat 2.8%), budgets unchanged. Details, causes and every failed run are in `BENCHMARK_REPORT.md`. What follows is the record as it stood before Phase 3.
 
 **Final verdict: BLOCKED, with both open items deferred by the user.** On 2026-12-05 the user
 decided that the soak memory growth and the idle CPU while minimised are minor from now on and will
 be looked at later. They no longer hold up other work. The verdict is not changed to PASS: the
 original criteria ask for the budgets to hold and the soak to pass, and they do not.
 
-The figures below are from the confirming soak (build `98a1708`); the last full campaign is
+The figures below are from the confirming soak (build `8b563d1`); the last full campaign is
 described after them.
 
 - **Soak memory growth 6.4%** against a budget of 5% (705 → 750 MiB between the equivalent idle
@@ -33,9 +33,9 @@ structure, requests and deadlines read by a model.** Run on that build:
   user belongs to one team, so the team sidebar was not exercised.
 
 The full campaign with its 75-minute soak was **not** run again on this build, and the UI
-suite was not run again on the real desktop session. The figures below are those of `10965a8`.
+suite was not run again on the real desktop session. The figures below are those of `0b4f258`.
 
-**Full campaign on the last build (`10965a8`, `campaign-final6.json`, 2026-12-05): 41 of 42 pass.**
+**Full campaign on the last build (`0b4f258`, `campaign-final6.json`, 2026-12-05): 41 of 42 pass.**
 
 - K1 fails on idle CPU while minimised only (1.93% under the headless compositor, deferred).
   All 346 soak cycles passed. Memory growth was 4.7% (721 → 755 MiB), inside the budget; earlier
@@ -45,8 +45,8 @@ suite was not run again on the real desktop session. The figures below are those
   (load average 3.5–4.9); the build that had passed at 2752 ms measured 3096 ms under that load.
 
 The UI suite (now 142 checks) passes 142 of 142 on the real desktop session with the screen
-unlocked and frames shown on screen, and 142 of 142 headless, both on `10965a8`. The redesign
-checks pass 34 of 34 headless on `10965a8`. On the real desktop they were last run before the window
+unlocked and frames shown on screen, and 142 of 142 headless, both on `0b4f258`. The redesign
+checks pass 34 of 34 headless on `0b4f258`. On the real desktop they were last run before the window
 guard and passed 32 of 34: C2 and K1 fail there on focus after a simulated click.
 **Checked by hand by the user (2026-12-05):** with real clicks the header buttons bring the right
 window to the front (focus log of `bench/e2e/focuswatch.mjs`); the two failures are a limit of
@@ -55,11 +55,11 @@ simulated clicks on GNOME, not a defect.
 **Defect found by the user in that manual check, fixed (`windows.ts`):** a direct conversation was
 shown inside the Channels window. Nothing kept a window to its own kind of conversation.
 
-- *First fix (`96cb2d5`), wrong.* It sent every conversation of the other kind to the other
+- *First fix (`7e022cc`), wrong.* It sent every conversation of the other kind to the other
   window. In the next full campaign (`campaign-final5.json`, 41 of 42) it got into a back-and-forth
   with the web app: about 190 redirects in 9 seconds, each time, and 5 soak cycles failed ("dms:
   the conversation did not open"). This version was on GitHub for about two hours.
-- *Second fix (`10965a8`).* A window is corrected at most twice in ten seconds (back to its last
+- *Second fix (`0b4f258`).* A window is corrected at most twice in ten seconds (back to its last
   own conversation, then to the first entry of its list) and is then left alone, with a warning in
   the log. A conversation of the other kind is opened in the other window only when the user acted
   in the first window in the three seconds before; otherwise the change is undone quietly.
@@ -79,15 +79,15 @@ settled) was accepted by the user as settling time; it is no longer counted agai
 **Intervention needed:** none to continue. Anything that has to be seen on the monitor itself
 needs the screen unlocked.
 
-**Initial verdict (separate): FAIL** — 28 PASS, 10 FAIL, 1 BLOCKED on commit `d9da653`.
+**Initial verdict (separate): FAIL** — 28 PASS, 10 FAIL, 1 BLOCKED on commit `9d75693`.
 
 ## Builds, fixture, time
 
 | | |
 |---|---|
-| Initial commit | `d9da653` |
-| Final product commit | `a26aa99` for the verdict below; `476a433` adds the follow-up at the end |
-| Final harness commit | `97ed163` (the fifth campaign ran on it) |
+| Initial commit | `9d75693` |
+| Final product commit | `aec18f1` for the verdict below; `51595e8` adds the follow-up at the end |
+| Final harness commit | `92c2312` (the fifth campaign ran on it) |
 | Application | Electron 45.2.1, production bundle (`npm run build-prod`), GPU on |
 | Server | `mm-mock` at `http://10.106.248.197:8065`, reached through a loopback relay (port 18065) |
 | Accounts | `tester` on the desktop; `alice`, `bob`, `carol` plus generated users as correspondents |
@@ -108,7 +108,7 @@ separately (see [Packaged build](#packaged-build)).
 
 Fixed in `bench/e2e/budgets.mjs` before any product change, and not changed since.
 
-| Budget | Limit | Initial (`d9da653`) | Final (`a26aa99`) | Holds |
+| Budget | Limit | Initial (`9d75693`) | Final (`aec18f1`) | Holds |
 |---|---|---|---|---|
 | Quiet idle CPU, foreground (start / end of soak) | < 1% of one core | 2.02% / 2.91% | 0.64% / 0.66% | yes |
 | Quiet idle CPU, minimised | < 1% of one core | 3.59% ¹ | 1.72% (1.13–1.22% in earlier runs) | **no** |
@@ -181,21 +181,21 @@ the harness pressing Enter before the web app accepts it (see Caveats).
 
 | Issue (initial campaign) | Fix | Commit | Verified by |
 |---|---|---|---|
-| Channel without recent posts had no link | every ranked channel gets a link | `934b064` | R1 |
-| Muted channel ranked like an unmuted one | muted channels rank only by what is addressed to the user | `934b064` | R3 |
-| Same topic raised in two places listed twice | topics merge across places | `934b064` | A2 |
-| Link pushed to a window during reopen was lost | navigation deferred until the view is ready | `c787312` | E1 |
-| Analysis did not resume after a model outage | endpoint back-off no longer blocks the job | `c787312` | F3 |
-| Revoked session left content on screen | 401 or removed cookie takes the sign-out path | `c787312` | L3, W4 |
-| `saveSettings(null)` silently reset the settings | invalid settings refused | `c787312` | C2 |
-| Closing a list window within 4 s of opening raised an error dialog | timer cancelled with the window | `c787312` | W5, Z4 |
-| Idle CPU 2–3% in the foreground | views frozen after 60 s without activity, polling reduced, unchanged state not broadcast | `c787312` | K1 foreground 0.64% / 0.66% |
-| Conversation covered the list after loading | list window layout | `db25df4` | W6 |
-| Woken views stayed hidden, so conversations missed new messages (found in the first verification run, caused by the freezer) | a woken view is shown again; garbage collected before freezing | `bea8f47` | K1: 342 cycles, none failed |
-| Freeze → pointer-leave event → wake loop, idle CPU 8–11% (second verification run, caused by the freezer) | pointer events caused by the freeze itself are ignored | `a9c115b` | K1 foreground idle |
-| Memory growth 13.9% over the soak | garbage collected before freezing; the remaining step is the web app's cache of conversations already shown, which levels off | `bea8f47` | K1 growth 3.9% |
+| Channel without recent posts had no link | every ranked channel gets a link | `a8bb33e` | R1 |
+| Muted channel ranked like an unmuted one | muted channels rank only by what is addressed to the user | `a8bb33e` | R3 |
+| Same topic raised in two places listed twice | topics merge across places | `a8bb33e` | A2 |
+| Link pushed to a window during reopen was lost | navigation deferred until the view is ready | `92f6147` | E1 |
+| Analysis did not resume after a model outage | endpoint back-off no longer blocks the job | `92f6147` | F3 |
+| Revoked session left content on screen | 401 or removed cookie takes the sign-out path | `92f6147` | L3, W4 |
+| `saveSettings(null)` silently reset the settings | invalid settings refused | `92f6147` | C2 |
+| Closing a list window within 4 s of opening raised an error dialog | timer cancelled with the window | `92f6147` | W5, Z4 |
+| Idle CPU 2–3% in the foreground | views frozen after 60 s without activity, polling reduced, unchanged state not broadcast | `92f6147` | K1 foreground 0.64% / 0.66% |
+| Conversation covered the list after loading | list window layout | `a11fd24` | W6 |
+| Woken views stayed hidden, so conversations missed new messages (found in the first verification run, caused by the freezer) | a woken view is shown again; garbage collected before freezing | `d8a4ee6` | K1: 342 cycles, none failed |
+| Freeze → pointer-leave event → wake loop, idle CPU 8–11% (second verification run, caused by the freezer) | pointer events caused by the freeze itself are ignored | `b177b03` | K1 foreground idle |
+| Memory growth 13.9% over the soak | garbage collected before freezing; the remaining step is the web app's cache of conversations already shown, which levels off | `d8a4ee6` | K1 growth 3.9% |
 
-`a26aa99` adds a trace of what wakes a sleeping view (`MM_BOOSTED_FREEZE_TRACE=1`) and changes no
+`aec18f1` adds a trace of what wakes a sleeping view (`MM_BOOSTED_FREEZE_TRACE=1`) and changes no
 behaviour. Unit tests: 1780 pass.
 
 ## The open item: idle CPU while minimised
@@ -266,7 +266,7 @@ going-to-sleep cost is accepted as part of settling (then the check should measu
 is to be reduced, for example by dropping the garbage collection before freezing — which was added
 to keep memory growth under 5% and would have to be re-verified with a full soak.
 
-## Follow-up: helper pages on demand (`476a433`)
+## Follow-up: helper pages on demand (`51595e8`)
 
 Made after the verdict above, at the user's request, to reduce memory. Every window kept two helper
 pages alive, each with a renderer process of its own: the loading screen and the view that shows a
@@ -277,7 +277,7 @@ Verified with a full campaign and a second 75-minute soak on this build, plus
 `bench/e2e/helperviews.mjs` (no helper renderer 45 s after the windows open; the address view
 appears for a link and is gone 65 s later). Unit tests: 1786 pass.
 
-| Measure | Before (`a26aa99`) | After, full campaign | After, second soak |
+| Measure | Before (`aec18f1`) | After, full campaign | After, second soak |
 |---|---|---|---|
 | Cases | 41 pass, 1 fail (K1) | 41 pass, 1 fail (K1) | soak only |
 | Renderer processes, three windows idle | 12 | 6 | 6 |
@@ -308,7 +308,7 @@ What this shows and does not show:
 Measured with the user's permission on the real session (GNOME Shell 50.1, Wayland): a test
 instance with a disposable profile against `mm-mock`, three windows, `bench/e2e/desktopidle.mjs`.
 
-| Idle CPU, percent of one core | Before `8dd2b1d` | With `8dd2b1d` |
+| Idle CPU, percent of one core | Before `f01836f` | With `f01836f` |
 |---|---|---|
 | Foreground | 2.0–2.3% | 0.25% |
 | Minimised | 4.5–8.6% | 0.24% |
@@ -325,13 +325,13 @@ instance with a disposable profile against `mm-mock`, three windows, `bench/e2e/
   the way the title-bar button does; and that the account stays "online" over a long period with
   the views asleep (the server accepts the message; the long-run effect was not observed).
 
-## Header buttons (`71f6181`)
+## Header buttons (`2e92a6e`)
 
 At the user's request the web app's product menu (grid button, "Mattermost / TEAM EDITION", its
 dropdown) and the back and forward arrows are hidden in every window. Checked with
 `bench/e2e/headerprobe.mjs` in all three windows.
 
-## Final campaign (`8dd2b1d`)
+## Final campaign (`f01836f`)
 
 `campaign-final2.json`: 41 pass, 1 fail (K1), 87 minutes, 330 soak cycles with no failed cycle.
 
@@ -352,10 +352,10 @@ dropdown) and the back and forward arrows are hidden in every window. Checked wi
 
 | Soak | Build | First idle | Last idle | Growth |
 |---|---|---|---|---|
-| Fifth verification run | `a26aa99` | 803 MiB | 834 MiB | 3.9% |
-| Helper pages on demand, full campaign | `476a433` | 695 MiB | 754 MiB | 8.5% |
-| Helper pages on demand, second soak | `476a433` | 728 MiB | 746 MiB | 2.5% |
-| Final campaign | `8dd2b1d` | 721 MiB | 765 MiB | 6.1% |
+| Fifth verification run | `aec18f1` | 803 MiB | 834 MiB | 3.9% |
+| Helper pages on demand, full campaign | `51595e8` | 695 MiB | 754 MiB | 8.5% |
+| Helper pages on demand, second soak | `51595e8` | 728 MiB | 746 MiB | 2.5% |
+| Final campaign | `f01836f` | 721 MiB | 765 MiB | 6.1% |
 
 Where the growth of the final campaign is (44 MiB):
 
@@ -398,7 +398,7 @@ session (829 cycles, no failed cycle). The extra rounds take no part in the case
 - The load is heavy compared with normal use: a conversation switch and two incoming messages every
   few seconds for 105 of the 145 minutes. How fast memory grows in ordinary use was not measured.
 
-### Cause found: notifications kept by the main process (`dae7e24`)
+### Cause found: notifications kept by the main process (`de2465e`)
 
 A probe (`bench/e2e/mainleak.mjs`) repeats one kind of activity at a time and reads the main
 process's memory around it. Idle time, harness polling and window reopening cost nothing
@@ -411,7 +411,7 @@ source is known and not fixed: the idle freezer adds a window-focus listener on 
 
 ### Confirming soak after the notification fix (`campaign-final3.json`)
 
-Build `98a1708`, headless labwc, standard soak plus one extra round (444 cycles in the last mixed
+Build `8b563d1`, headless labwc, standard soak plus one extra round (444 cycles in the last mixed
 phase, no failed cycle).
 
 | Checkpoint | Total | Main process | Renderers | Idle CPU |
@@ -444,7 +444,7 @@ accessibility (3), restart (4). Pixel checks read screenshots (`bench/e2e/pixels
 | Real GNOME session (`BENCH_DISPLAY=desktop`) | 137 | 0 | `bench/results/ui100-desktop.json` |
 | Headless Weston | 137 | 0 | `bench/results/ui100-weston.json` |
 
-Both runs were repeated at 142 of 142 on `10965a8`, on the desktop with the screen unlocked.
+Both runs were repeated at 142 of 142 on `0b4f258`, on the desktop with the screen unlocked.
 
 **Limit of the first desktop run: the screen was locked.** GNOME presents no window while locked (the
 page got 1 frame in 2 s). The suite forces each frame by taking a screenshot of the page, so what
@@ -461,7 +461,7 @@ Defects the suite found, all fixed and passing on both runs:
 
 | Defect | Cause | Fix |
 |---|---|---|
-| The Sentiment switch stayed grey when on (since `98a1708`) | A nested style rule compiled to a selector that matches nothing | Selector written out |
+| The Sentiment switch stayed grey when on (since `8b563d1`) | A nested style rule compiled to a selector that matches nothing | Selector written out |
 | A model that failed was never asked again when two models are in use; the dashboard said "idle" and its tasks (importance, tone) stayed empty | One timer for the earliest pause only; another model's success cleared the error | A resume is planned for every paused model; errors are kept per model; Refresh asks a paused model at once |
 | At 520 px wide the Refresh button was cut off | The title row could not wrap | It wraps; smaller title below 600 px |
 | "What changed" columns did not line up between rows | Last column sized by its content, per row | Fixed width, long names cut with an ellipsis |
@@ -489,7 +489,7 @@ its list had loaded).
   3168 ms to 780 ms from that change alone.
 - **Fourth verification run is invalid.** Five application instances left over from killed probe
   runs shared the compositor and the binaries. Its results are kept as
-  `campaign-verify-aadbfcf-polluted.json` and not used. The harness now removes leftovers first.
+  `campaign-verify-81b32db-polluted.json` and not used. The harness now removes leftovers first.
 - **Minimised idle varies between runs** (1.13%, 1.22%, 1.72%); all are over budget.
 
 ## Reproduction
@@ -516,5 +516,5 @@ BENCH_COMPOSITOR=labwc node e2e/packaged.mjs --series 12 --starts 1 --idle 240
 ```
 
 Results: `bench/results/campaign-initial*.json` (initial), `campaign-verify-*.json` (verification
-runs; `campaign-verify-a26aa99.json` is the fifth and final one, also kept as `campaign-final.json`),
+runs; `campaign-verify-aec18f1.json` is the fifth and final one, also kept as `campaign-final.json`),
 `campaign-optA.json` and `campaign-optA-soak2.json` (follow-up).

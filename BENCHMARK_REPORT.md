@@ -4,7 +4,7 @@
 
 **Verdict: PASS.** Both budgets hold on the final build in the full campaign and in an independent repeat of the soak, the functional campaign passes 42 of 42, and each confirmed bottleneck has a verified fix. One measurement asked for was not made: the paired minimised measurement on the real GNOME session (see Gates)****
 
-- Starting build `51bf877` (end of Phase 2), final build `0c2c023` (frozen as `p3final5`); both measured as frozen
+- Starting build `86444ca` (end of Phase 2), final build `a49d84f` (frozen as `p3final5`); both measured as frozen
   production bundles, unpackaged, on 2026-12-07.
 - One machine (Intel Core 7 250H, 20 logical CPUs, Linux 7.0), headless labwc compositor with
   the GPU on (the compositor that produced the earlier CPU failure), mock Mattermost server
@@ -65,7 +65,7 @@ view that stays is the list view that was last in use, with what it had loaded.
 | Functional campaign | Pass: 42 of 42 on the final build (`campaign-p3-final5`, 87 minutes of the 180 allowed) |
 | Rewritten scenarios on the final architecture | Pass: `functional` 10/10, `two` 8/8, `dropdown` 8/8 |
 | Unit tests, types, lint (`npm run check`) | Pass: 88 suites, 2,045 tests |
-| Paired minimised measurement on the real GNOME session | Not made in this phase: the user chose hand-testing only when asked. The earlier measurement on GNOME (0.24% minimised, GPU 0.02%, build `8dd2b1d`) stands; the cause fixed here does not arise there, because GNOME tells a minimised window that it is suspended |
+| Paired minimised measurement on the real GNOME session | Not made in this phase: the user chose hand-testing only when asked. The earlier measurement on GNOME (0.24% minimised, GPU 0.02%, build `f01836f`) stands; the cause fixed here does not arise there, because GNOME tells a minimised window that it is suspended |
 
 ## What was wrong, what was done, what it changed
 
@@ -74,14 +74,14 @@ on its own.
 
 | # | Finding | Change | Commit | Effect, as measured |
 | --- | --- | --- | --- | --- |
-| 1 | The downloads dropdown, its menu, the loading screen and the link-address view each had a renderer process of their own while alive | They are opened by the page of their window and live in its process | `ee6d639` | All five small surfaces on screen together: +5 renderers and +88 MiB before, +1 and +44 MiB after. First open: dropdown 110 → 58 ms, menu 92 → 59 ms, link address 130 → 57–92 ms. Repeat open unchanged (2 ms). Two runs each |
-| 2 | Minimised CPU, first cause: a server view's 15-second housekeeping repaint is never acknowledged by labwc once the window is minimised, and the GPU process retries it at the refresh rate | Only the active window makes that repaint | `eaca9ef` | Paired runs on one build, one list window minimised: GPU process 0.39% with the repaint, 0.02% without. Windows minimised after two minutes of rest: 0.35%, 0.16%, 0.17% in three ten-minute windows |
+| 1 | The downloads dropdown, its menu, the loading screen and the link-address view each had a renderer process of their own while alive | They are opened by the page of their window and live in its process | `4021d72` | All five small surfaces on screen together: +5 renderers and +88 MiB before, +1 and +44 MiB after. First open: dropdown 110 → 58 ms, menu 92 → 59 ms, link address 130 → 57–92 ms. Repeat open unchanged (2 ms). Two runs each |
+| 2 | Minimised CPU, first cause: a server view's 15-second housekeeping repaint is never acknowledged by labwc once the window is minimised, and the GPU process retries it at the refresh rate | Only the active window makes that repaint | `3ff4b6d` | Paired runs on one build, one list window minimised: GPU process 0.39% with the repaint, 0.02% without. Windows minimised after two minutes of rest: 0.35%, 0.16%, 0.17% in three ten-minute windows |
 | 3 | The sidebar check (every 2.5 s in each list view) was a suspect | None needed | — | 29 runs per view before minimising, 4–5 more in the six minutes after (a sleeping view does not run it); those views at 0.008% CPU |
-| 4 | Three Mattermost pages for one account: the background page did nothing a list page does not do | A list view speaks for the server and the background view is released; the last list view to close becomes the background view without a reload | `302c5fc` | Three windows idle: 702 MiB → 575 MiB. A list window costs about 40 MiB instead of 140. Websockets of the web app: 3 → 2 |
-| 5 | The main page and the two list pages had a renderer each | The list pages are opened by the main page | `302c5fc` | 575 → 555 MiB, renderers 5 → 3 |
-| 6 | Memory growth, main process: after two rounds of activity one collection freed 21.6 MiB of its private memory (119.2 → 97.6 MiB); nothing prompted it to collect while idle | It collects once, twenty seconds after the last view went to sleep | `d378471` | Main process at rest over two rounds: 101 → 105 → 132 MiB before, 97 → 99 → 102 MiB after. Soak growth 6.3% → 1.4% (soak-only run, 408 cycles) |
-| 7 | The views' debugging interface kept a copy of every network payload | Buffers set to zero | `d378471` | About 10–20 MiB less per view at rest (one run each way; not separated further) |
-| 8 | Minimised CPU, second cause: with change 2 the soak still measured 1.14% (GPU 0.73%), because it minimises windows seconds after use and any frame drawn then sticks, not only the housekeeping one | A guard notices a window whose page believes it is visible but gets no frame, maps it again and minimises it from the application's side | `84385f9` | Isolated window that keeps drawing: GPU 0.5–0.6% minimised, 0% after the guard acted. Three windows used and minimised at once: GPU 0.04%. Campaign soak: 1.24% → 0.51% |
+| 4 | Three Mattermost pages for one account: the background page did nothing a list page does not do | A list view speaks for the server and the background view is released; the last list view to close becomes the background view without a reload | `fbf3533` | Three windows idle: 702 MiB → 575 MiB. A list window costs about 40 MiB instead of 140. Websockets of the web app: 3 → 2 |
+| 5 | The main page and the two list pages had a renderer each | The list pages are opened by the main page | `fbf3533` | 575 → 555 MiB, renderers 5 → 3 |
+| 6 | Memory growth, main process: after two rounds of activity one collection freed 21.6 MiB of its private memory (119.2 → 97.6 MiB); nothing prompted it to collect while idle | It collects once, twenty seconds after the last view went to sleep | `a805cf5` | Main process at rest over two rounds: 101 → 105 → 132 MiB before, 97 → 99 → 102 MiB after. Soak growth 6.3% → 1.4% (soak-only run, 408 cycles) |
+| 7 | The views' debugging interface kept a copy of every network payload | Buffers set to zero | `a805cf5` | About 10–20 MiB less per view at rest (one run each way; not separated further) |
+| 8 | Minimised CPU, second cause: with change 2 the soak still measured 1.14% (GPU 0.73%), because it minimises windows seconds after use and any frame drawn then sticks, not only the housekeeping one | A guard notices a window whose page believes it is visible but gets no frame, maps it again and minimises it from the application's side | `26e5cc0` | Isolated window that keeps drawing: GPU 0.5–0.6% minimised, 0% after the guard acted. Three windows used and minimised at once: GPU 0.04%. Campaign soak: 1.24% → 0.51% |
 
 Per-state cost of the three windows (`bench/e2e/p3probe.mjs states`, 180 s per state after
 120 s of rest, one run per build):
@@ -125,21 +125,21 @@ process (scenario `functional` F10: no conversation analysed twice).
 - First memory-cycle runs used rest periods too short for the views to go to sleep and were
   stopped; a first per-window minimise run measured before the views slept and a probe
   reported fractions as percent. Neither is used.
-- `campaign-p3-final-repeat` (build `84385f9`): 41 of 42. K1 failed: four model requests in
+- `campaign-p3-final-repeat` (build `26e5cc0`): 41 of 42. K1 failed: four model requests in
   the minimised window, and minimised CPU 0.95% with the GPU process busy (the guard, then
   triggered by loss of focus only, had not acted). Two causes, two fixes: messages leaving
-  the 72-hour window no longer cause a new analysis (`2e7ea89`), and the guard watches every
-  window for its whole life (`5961787`).
+  the 72-hour window no longer cause a new analysis (`079dd42`), and the guard watches every
+  window for its whole life (`a0ac43a`).
 - `campaign-p3-final2` (stopped) and `campaign-p3-final3`: failures in A5, F6, L3, L4, W4, W5.
   A5 was real: in a conversation longer than the 80 messages a model is given, older
   messages entering and leaving a fetch changed the fingerprint and caused requests
-  (`2dc1b0f`). A page opened for a list window closed before it existed is now let go in a
-  hidden window (`bf1c027`). W5 and W4 ("the compositor shows 2 windows") were the harness:
+  (`d06545a`). A page opened for a list window closed before it existed is now let go in a
+  hidden window (`9a399cc`). W5 and W4 ("the compositor shows 2 windows") were the harness:
   the application of the stopped run was still alive in the same headless compositor and
   was counted. The `campaign-p3-dbg-*` runs are the diagnosis of these; several of them were
   taken with that leftover instance present and their timings are not used.
 - The guard now does nothing while any window of the application has the focus
-  (`ca157b1`): a fully covered window gets no frames either and must not be minimised. A
+  (`c9fd5e7`): a fully covered window gets no frames either and must not be minimised. A
   minimised window is therefore settled only once the person leaves the application or
   minimises all of it, which is the state the budget is about.
 - `p3-which-focus-hk`: one run still showed the GPU process busy (0.38%) after change 2; two
@@ -172,8 +172,8 @@ is 5.5% higher in the final build than in the starting fork (665 ms against 630 
 +2.0% to +8.6%, 32 sessions), which the rule frozen before the work classifies as a regression.
 No cause was found, so there is no fix. Every other gate passes.
 
-- Final build tested: `b3313a9` (`gegout/mm-boosted`, `main`).
-- Upstream baseline: `mattermost/desktop` at `cc650137a3db`. Starting fork: `f17b83a`.
+- Final build tested: `de078b1` (`gegout/mm-boosted`, `main`).
+- Upstream baseline: `mattermost/desktop` at `cc650137a3db`. Starting fork: `865816d`.
 - Measured 2026-12-01 and 2026-12-02 on one machine (Intel Core 7 250H, 20 logical CPUs,
   Linux 7.0, `powersave` governor), in headless Weston compositors with the GPU on, against
   mock Mattermost servers in local containers.
@@ -259,16 +259,16 @@ found that would allow a fix.
 
 | # | Issue | Origin | Fix | Acceptance test result |
 | --- | --- | --- | --- | --- |
-| 1 | The text cursor of the focused composer blinks forever, so three processes draw two frames a second while idle | Upstream | `2f71a20`: the blink stops 10 s after the last key or click and resumes on the next | Pass. Quiet idle 0.70, 0.69, 0.69% (upstream 1.83%, starting fork 2.99%). Cursor behaviour checked in the functional suite |
-| 2 | The sidebar filter replaced its stylesheet every 2 minutes and on every change of N, restyling the page | Fork | `2f71a20`: hidden channels are marked with an attribute; one constant rule hides them | Pass. Final idle CPU is 1.14 points below upstream. PSS about 10 s after three changes of N: 656 MiB against 1,476 MiB (starting fork) and 712 MiB (upstream). Sidebar checks for N = 5, 15, 25 pass |
-| 3 | First open of a lazily created dropdown is slow | Fork | `55bd6a7`: the dropdown is prepared when the pointer or keyboard focus reaches its button | Pass. With the pointer resting 150 ms: 12.5 and 13 ms (starting fork 105 and 154 ms). No dropdown renderer before first use; freed 60 s after closing (renderers 4 → 5 → 4) |
-| 4 | With two servers, the first switch to the second one soon after launch waited for a cold load | Fork | `2c65dbb`: deferred servers load right after the current one has loaded | Pass. First switch 3 s after ready: 108 ms (starting fork 1,788 ms, upstream 121 ms). The second server transfers 8.5 kB before the first is usable, against 731 kB in upstream. Startup of the current server 2,337 ms (starting fork 2,340 ms, 5 launches) |
-| 5 | Documentation named the wrong settings tab | Fork | `7d2a887` | Pass |
-| 6 | `--data-dir` was honoured too late; some files went to the default folder | Upstream | `ddb4977` | Pass. Nothing is created in the default folder |
-| 7 | Loading screen and link-preview renderers stay alive all session | Upstream | `05bd5a8`, reverted in `26cc639` | Not fixed. The change saved about 3.4% of idle PSS, below the 5% its test required, so it was reverted rather than the bar lowered |
-| 8 | Once frames stop (fix 1), the GPU process keeps about 25 MiB more driver memory | Side effect of fix 1 | `b3313a9`: one invisible pixel is repainted every 15 s while idle | Pass. Quiet idle graphics memory 82 MiB against 81 MiB for the starting fork, with idle CPU still 0.69% |
+| 1 | The text cursor of the focused composer blinks forever, so three processes draw two frames a second while idle | Upstream | `3d15ecf`: the blink stops 10 s after the last key or click and resumes on the next | Pass. Quiet idle 0.70, 0.69, 0.69% (upstream 1.83%, starting fork 2.99%). Cursor behaviour checked in the functional suite |
+| 2 | The sidebar filter replaced its stylesheet every 2 minutes and on every change of N, restyling the page | Fork | `3d15ecf`: hidden channels are marked with an attribute; one constant rule hides them | Pass. Final idle CPU is 1.14 points below upstream. PSS about 10 s after three changes of N: 656 MiB against 1,476 MiB (starting fork) and 712 MiB (upstream). Sidebar checks for N = 5, 15, 25 pass |
+| 3 | First open of a lazily created dropdown is slow | Fork | `7af3d47`: the dropdown is prepared when the pointer or keyboard focus reaches its button | Pass. With the pointer resting 150 ms: 12.5 and 13 ms (starting fork 105 and 154 ms). No dropdown renderer before first use; freed 60 s after closing (renderers 4 → 5 → 4) |
+| 4 | With two servers, the first switch to the second one soon after launch waited for a cold load | Fork | `c15d41e`: deferred servers load right after the current one has loaded | Pass. First switch 3 s after ready: 108 ms (starting fork 1,788 ms, upstream 121 ms). The second server transfers 8.5 kB before the first is usable, against 731 kB in upstream. Startup of the current server 2,337 ms (starting fork 2,340 ms, 5 launches) |
+| 5 | Documentation named the wrong settings tab | Fork | `3d7bdee` | Pass |
+| 6 | `--data-dir` was honoured too late; some files went to the default folder | Upstream | `0a71fb6` | Pass. Nothing is created in the default folder |
+| 7 | Loading screen and link-preview renderers stay alive all session | Upstream | `8dd30fa`, reverted in `91ac398` | Not fixed. The change saved about 3.4% of idle PSS, below the 5% its test required, so it was reverted rather than the bar lowered |
+| 8 | Once frames stop (fix 1), the GPU process keeps about 25 MiB more driver memory | Side effect of fix 1 | `de078b1`: one invisible pixel is repainted every 15 s while idle | Pass. Quiet idle graphics memory 82 MiB against 81 MiB for the starting fork, with idle CPU still 0.69% |
 
-The application was also made separate from Mattermost Desktop (`ddb4977`: name, ids, data
+The application was also made separate from Mattermost Desktop (`0a71fb6`: name, ids, data
 folder, URL scheme, update feed off). This is not a performance change.
 
 ## Scenario matrix (final run)
