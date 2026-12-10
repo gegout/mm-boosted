@@ -22,6 +22,7 @@ import {
     tasksByEndpoint,
     validateSettings,
     visiblePosts,
+    plainText,
 } from 'common/boosted/analysis';
 
 const NOW = Date.parse('2026-12-03T12:00:00Z');
@@ -386,6 +387,21 @@ describe('common/boosted/analysis', () => {
             expect(cut.actions.map((a) => a.task)).toEqual(['mine']);
             expect(cut.topics).toHaveLength(1);
         });
+    });
+});
+
+describe('plainText', () => {
+    it('keeps the words of a message and drops its Markdown', () => {
+        expect(plainText('Ok, i found the reports, they are [there](https://docs.example.com/spreadsheets/d/1UuQy0Zy8). I will ask', 140)).toBe('Ok, i found the reports, they are there. I will ask');
+        expect(plainText('**Important**: see `kubectl get pods` and _this_ ~~not that~~', 140)).toBe('Important: see kubectl get pods and this not that');
+        expect(plainText('# Title\n> quoted line\n![diagram](https://example.com/a.png)', 140)).toBe('Title quoted line diagram');
+    });
+
+    it('leaves alone what only looks like Markdown, and cuts to the length asked', () => {
+        expect(plainText('snake_case_name and 2 * 3 * 4 and a_b', 140)).toBe('snake_case_name and 2 * 3 * 4 and a_b');
+        expect(plainText('https://example.com/a_b_c', 140)).toBe('https://example.com/a_b_c');
+        expect(plainText('word '.repeat(50), 20)).toHaveLength(20);
+        expect(plainText(undefined, 20)).toBe('');
     });
 });
 

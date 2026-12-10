@@ -254,4 +254,30 @@ describe('main/views/urlView', () => {
         expect(createInternalView).toHaveBeenCalledTimes(1);
         jest.useRealTimers();
     });
+
+    it('should survive a width for a new view after an earlier link timed out and its view was closed', async () => {
+        jest.useFakeTimers();
+        const urlView = new URLView(parent);
+        const before = ipcMain.listenerCount(UPDATE_URL_VIEW_WIDTH);
+        urlView.show('https://example.com');
+        await flushPromises();
+        const first = urlView.urlView;
+
+        // Nobody leaves the link: the view hides by itself, then is closed a minute later.
+        jest.advanceTimersByTime(10 * 60 * 1000);
+        expect(first.webContents.close).toHaveBeenCalled();
+        expect(ipcMain.listenerCount(UPDATE_URL_VIEW_WIDTH)).toBe(before);
+        delete first.webContents;
+
+        urlView.show('https://example.com/again');
+        await flushPromises();
+        const second = urlView.urlView;
+        expect(second).not.toBe(first);
+        expect(() => ipcMain.emit(UPDATE_URL_VIEW_WIDTH, {sender: {id: second.webContents.id}}, 800)).not.toThrow();
+        expect(second.setBounds).toHaveBeenCalled();
+        expect(ipcMain.listenerCount(UPDATE_URL_VIEW_WIDTH)).toBe(before + 1);
+        urlView.destroy();
+        expect(ipcMain.listenerCount(UPDATE_URL_VIEW_WIDTH)).toBe(before);
+        jest.useRealTimers();
+    });
 });

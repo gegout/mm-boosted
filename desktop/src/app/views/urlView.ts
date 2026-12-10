@@ -92,8 +92,11 @@ export class URLView {
             let view: WebContentsView | undefined;
             let cancelled = false;
 
+            // Every way out of this request goes through here, so its listener never outlives
+            // it: one left behind would be called for a later view, with this one long closed.
             const hideView = () => {
                 delete this.urlViewCancel;
+                ipcMain.removeListener(UPDATE_URL_VIEW_WIDTH, adjustWidth);
 
                 view?.setVisible(false);
                 clearTimeout(this.releaseTimeout);
@@ -104,7 +107,7 @@ export class URLView {
                 log.silly('showURLView.adjustWidth', {width});
 
                 const boundaries = this.parent.isDestroyed() ? undefined : this.parent.getContentBounds();
-                if (!boundaries || !view || event.sender.id !== view.webContents.id) {
+                if (!boundaries || !view?.webContents || view.webContents.isDestroyed() || event.sender?.id !== view.webContents.id) {
                     return;
                 }
 
@@ -127,7 +130,6 @@ export class URLView {
             const cancel = () => {
                 cancelled = true;
                 clearTimeout(timeout);
-                ipcMain.removeListener(UPDATE_URL_VIEW_WIDTH, adjustWidth);
                 hideView();
             };
             this.urlViewCancel = cancel;

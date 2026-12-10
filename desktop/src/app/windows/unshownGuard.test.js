@@ -67,10 +67,16 @@ describe('app/windows/unshownGuard', () => {
         win.state.minimized = true;
     });
 
+    let desktop = [];
+
     beforeEach(() => {
         jest.useFakeTimers();
         delete process.env.MM_BOOSTED_NO_UNSHOWN_GUARD;
+        delete process.env.MM_BOOSTED_UNSHOWN_GUARD;
         delete process.env.MM_BOOSTED_GUARD_TRACE;
+        desktop = [process.env.XDG_CURRENT_DESKTOP, process.env.XDG_SESSION_DESKTOP];
+        process.env.XDG_CURRENT_DESKTOP = 'labwc:wlroots';
+        delete process.env.XDG_SESSION_DESKTOP;
         win = makeWindow();
 
         // No window of the application has the focus, unless a test says otherwise
@@ -83,10 +89,36 @@ describe('app/windows/unshownGuard', () => {
         jest.clearAllTimers();
         jest.useRealTimers();
         delete process.env.MM_BOOSTED_NO_UNSHOWN_GUARD;
+        delete process.env.MM_BOOSTED_UNSHOWN_GUARD;
         delete process.env.MM_BOOSTED_GUARD_TRACE;
+        for (const [i, name] of ['XDG_CURRENT_DESKTOP', 'XDG_SESSION_DESKTOP'].entries()) {
+            if (desktop[i] === undefined) {
+                delete process.env[name];
+            } else {
+                process.env[name] = desktop[i];
+            }
+        }
     });
 
     describe('switched off', () => {
+        it.each(['ubuntu:GNOME', 'GNOME', 'KDE'])('registers nothing under %s, where the compositor tells its windows', async (name) => {
+            process.env.XDG_CURRENT_DESKTOP = name;
+            const guard = new UnshownGuard(win);
+            expect(guard).toBeDefined();
+            expect(win.on).not.toHaveBeenCalled();
+            await pass(30000);
+            expect(probes()).toBe(0);
+            expect(win.minimize).not.toHaveBeenCalled();
+        });
+
+        it('works under GNOME when asked to with MM_BOOSTED_UNSHOWN_GUARD=1', () => {
+            process.env.XDG_CURRENT_DESKTOP = 'ubuntu:GNOME';
+            process.env.MM_BOOSTED_UNSHOWN_GUARD = '1';
+            const guard = new UnshownGuard(win);
+            expect(guard).toBeDefined();
+            expect(win.on).toHaveBeenCalledTimes(6);
+        });
+
         it('registers nothing with MM_BOOSTED_NO_UNSHOWN_GUARD=1', async () => {
             process.env.MM_BOOSTED_NO_UNSHOWN_GUARD = '1';
             const guard = new UnshownGuard(win);

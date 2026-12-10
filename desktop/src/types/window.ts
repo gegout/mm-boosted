@@ -135,6 +135,7 @@ declare global {
                 logout: () => Promise<Result<boolean>>;
                 search: (kind: 'dms' | 'channels', query: string) => Promise<Result<ListEntry[]>>;
                 toggleFavorite: (kind: 'dms' | 'channels', channelId: string) => Promise<Result<boolean>>;
+                newConversation: (kind: 'dms' | 'channels', what: 'message' | 'channel' | 'browse') => Promise<Result<boolean>>;
                 showPanel: (kind: 'profile' | 'settings' | null, rect?: {x: number; y: number; width: number; height: number}) => Promise<Result<boolean>>;
                 onPanelClosed: (listener: () => void) => () => void;
                 searchMessages: (kind: 'dms' | 'channels', terms: string, scope: 'all' | 'conversation') => Promise<Result<boolean>>;

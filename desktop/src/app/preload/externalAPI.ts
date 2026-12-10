@@ -289,6 +289,42 @@ setInterval(() => {
     webFrame.clearCache();
 }, CLEAR_CACHE_INTERVAL);
 
+// --- mm-boosted: let a view that goes to sleep for long hang up first ----------
+// A page that sleeps keeps its connection to the server, and everything the server sends
+// meanwhile waits for it: on waking it would work through all of it at once. A view put to
+// sleep for long (see IdleFreezer) closes its connections first; the web app then does on
+// waking what it does after any loss of connection, which is to ask the server where things
+// stand. The page's connections are only known to the page, so they are counted there.
+contextBridge.executeInMainWorld({
+    func: () => {
+        const w = window as unknown as {mmBoostedHangUp?: () => number};
+        if (w.mmBoostedHangUp || typeof WebSocket === 'undefined') {
+            return;
+        }
+        const Native = WebSocket;
+        const open = new Set<WebSocket>();
+        class Counted extends Native {
+            constructor(url: string | URL, protocols?: string | string[]) {
+                super(url, protocols);
+                open.add(this);
+                this.addEventListener('close', () => open.delete(this));
+            }
+        }
+        window.WebSocket = Counted;
+        w.mmBoostedHangUp = () => {
+            const count = open.size;
+            open.forEach((socket) => {
+                try {
+                    socket.close();
+                } catch {
+                    // closed already
+                }
+            });
+            return count;
+        };
+    },
+});
+
 // Do not allow window.close to be called from the renderer process
 // Instead, force it through the main process
 contextBridge.executeInMainWorld({

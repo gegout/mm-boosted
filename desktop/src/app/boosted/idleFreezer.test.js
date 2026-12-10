@@ -3,7 +3,7 @@
 
 import {EventEmitter} from 'events';
 
-import {IdleFreezer, QUIET_MS} from 'app/boosted/idleFreezer';
+import {BACKGROUND_AFTER_MS, FOLLOW_EVERY_MS, FOLLOW_FOR_MS, IdleFreezer, QUIET_MS} from 'app/boosted/idleFreezer';
 
 jest.mock('electron', () => ({app: {on: jest.fn()}}));
 
@@ -69,7 +69,7 @@ describe('app/boosted/idleFreezer', () => {
         view.getVisible.mockReturnValue(false);
         jest.advanceTimersByTime(QUIET_MS + 20000);
         await flush();
-        freezer.wakeAll();
+        freezer.serverEvent('posted');
         await flush();
         expect(view.setVisible).not.toHaveBeenCalled();
     });
@@ -103,13 +103,101 @@ describe('app/boosted/idleFreezer', () => {
         expect(freezer.isFrozen(contents)).toBe(false);
     });
 
-    it('wakes every view on a server event and keeps it awake for a while', async () => {
+    it('wakes the listening view on a server event and keeps it awake for a while', async () => {
         jest.advanceTimersByTime(QUIET_MS + 20000);
         await flush();
-        freezer.wakeAll();
+        freezer.serverEvent('posted');
         expect(states(contents)).toEqual(['frozen', 'active']);
         jest.advanceTimersByTime(QUIET_MS - 20000);
         expect(freezer.isFrozen(contents)).toBe(false);
+    });
+
+    describe('a view that does not listen for the server', () => {
+        beforeEach(() => {
+            freezer.isListener = () => false;
+            contents.executeJavaScript = jest.fn().mockResolvedValue(1);
+        });
+
+        it('is kept awake by server events while somebody used it lately, and no longer', async () => {
+            for (let t = 0; t < BACKGROUND_AFTER_MS - 30000; t += 20000) {
+                jest.advanceTimersByTime(20000);
+                freezer.serverEvent('posted');
+            }
+            await flush();
+            expect(freezer.isFrozen(contents)).toBe(false);
+
+            // Nobody touched it for five minutes: the events go on, and it goes to sleep.
+            for (let t = 0; t < QUIET_MS + 60000; t += 20000) {
+                jest.advanceTimersByTime(20000);
+                freezer.serverEvent('posted');
+            }
+            await flush();
+            expect(freezer.isFrozen(contents)).toBe(true);
+        });
+
+        it('hangs up before it sleeps, and the listening view does not', async () => {
+            jest.advanceTimersByTime(BACKGROUND_AFTER_MS + QUIET_MS + 20000);
+            await flush();
+            expect(contents.executeJavaScript).toHaveBeenCalledTimes(1);
+            expect(contents.executeJavaScript.mock.calls[0][0]).toContain('mmBoostedHangUp');
+            jest.advanceTimersByTime(1000);
+            await flush();
+            await flush();
+            expect(states(contents)).toEqual(['frozen']);
+
+            const listener = makeContents();
+            listener.executeJavaScript = jest.fn().mockResolvedValue(1);
+            freezer.isListener = (c) => c === listener;
+            freezer.track(listener);
+            listener.emit('did-finish-load');
+            jest.advanceTimersByTime(QUIET_MS + 20000);
+            await flush();
+            expect(states(listener)).toEqual(['frozen']);
+            expect(listener.executeJavaScript).not.toHaveBeenCalled();
+            listener.emit('destroyed');
+        });
+
+        it('sleeps through server events, except those about the conversation it shows', async () => {
+            freezer.shownChannel = () => 'shown';
+            jest.advanceTimersByTime(BACKGROUND_AFTER_MS + QUIET_MS + 20000);
+            await flush();
+            jest.advanceTimersByTime(1000);
+            await flush();
+            expect(freezer.isFrozen(contents)).toBe(true);
+            freezer.serverEvent('posted', 'another');
+            freezer.serverEvent('typing');
+            expect(freezer.isFrozen(contents)).toBe(true);
+            freezer.serverEvent('posted', 'shown');
+            expect(freezer.isFrozen(contents)).toBe(false);
+
+            // It catches up and sleeps again shortly after, however much arrives there; what
+            // arrived meanwhile wakes it once the minute is over.
+            for (let t = 0; t < FOLLOW_FOR_MS + 20000; t += 5000) {
+                jest.advanceTimersByTime(5000);
+                freezer.serverEvent('posted', 'shown');
+                await flush(); // eslint-disable-line no-await-in-loop
+            }
+            expect(freezer.isFrozen(contents)).toBe(true);
+            const wakes = () => states(contents).filter((state) => state === 'active').length;
+            expect(wakes()).toBe(1);
+            jest.advanceTimersByTime(FOLLOW_EVERY_MS);
+            await flush();
+            expect(wakes()).toBe(2);
+        });
+
+        it('is woken by input and by its window taking focus, not by another window taking focus', async () => {
+            const {app} = require('electron');
+            const focused = app.on.mock.calls.filter((c) => c[0] === 'browser-window-focus').pop()[1];
+            jest.advanceTimersByTime(BACKGROUND_AFTER_MS + QUIET_MS + 20000);
+            await flush();
+            jest.advanceTimersByTime(1000);
+            await flush();
+            expect(freezer.isFrozen(contents)).toBe(true);
+            focused({}, {contentView: {children: [{webContents: {id: contents.id + 1000}}]}});
+            expect(freezer.isFrozen(contents)).toBe(true);
+            focused({}, {contentView: {children: [{webContents: {id: contents.id}}]}});
+            expect(freezer.isFrozen(contents)).toBe(false);
+        });
     });
 
     it('leaves a view alone while a request is under way, sound plays or a call runs', async () => {

@@ -189,6 +189,29 @@ export type ListEntry = {
     fromModel: boolean;
     favorite?: boolean;
     userId?: string; // search result: a person the user has no conversation with yet
+
+    // A message the user started writing here and has not sent: its first words, when it was
+    // last changed, and the thread it answers when it was written in one.
+    draft?: DraftMark;
+};
+
+export type DraftMark = {text: string; at: number; rootId?: string};
+
+export type MMDraft = {
+    channel_id: string;
+    root_id: string;
+    message: string;
+    update_at: number;
+    delete_at?: number;
+};
+
+// Tokens the models were given and returned today (the day of this machine's clock), by hour.
+export type TokenUsage = {
+    day: string; // YYYY-MM-DD
+    hours: number[]; // 24 entries
+    total: number;
+    requests: number;
+    estimated: boolean; // some of it was worked out from the length of the texts
 };
 
 export type AnalysisStatus = {
@@ -210,6 +233,8 @@ export type BoostedState = {
     dms: ListEntry[];
     channels: ListEntry[];
     favorites: {dms: ListEntry[]; channels: ListEntry[]};
+    drafts: {dms: ListEntry[]; channels: ListEntry[]}; // conversations with an unsent message, latest first
+    usage: TokenUsage;
     topics: Topic[];
     actions: ActionItem[];
     sentiments: SentimentEntry[]; // most unhappy first

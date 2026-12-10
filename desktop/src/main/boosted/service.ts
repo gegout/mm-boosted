@@ -11,7 +11,7 @@ import Joi from 'joi';
 import {
     buildDashboard,
     buildBatchRequest,
-    cleanText,
+    plainText,
     analysedPosts,
     conversationDigest,
     coveredPosts,
@@ -38,7 +38,9 @@ import type {
     BoostedWindowKind,
     ListEntry,
     ConversationAnalysis,
+    DraftMark,
     MMChannel,
+    MMDraft,
     MMMember,
     MMPost,
     MMUser,
@@ -47,13 +49,14 @@ import type {
     ProfileInfo,
     ProfilePatch,
     SourceRef,
+    TokenUsage,
     UserStatus,
 } from 'common/boosted/types';
 import {COOKIE_NAME_AUTH_TOKEN} from 'common/constants';
 import {Logger} from 'common/log';
 
 import {isMattermostId, MMClient, MMError} from './mmClient';
-import {complete, MODEL_TIMEOUT_MS, testEndpoint} from './modelClient';
+import {complete, MODEL_TIMEOUT_MS, type ModelUsage, testEndpoint} from './modelClient';
 import settingsStore from './settingsStore';
 
 const log = new Logger('BoostedService');
@@ -63,6 +66,11 @@ const POLL_INTERVAL_MS = Number(process.env.MM_BOOSTED_POLL_MS) || 30 * 1000;
 // While the live connection is up, changes arrive as events and polling is only a safety net.
 const CONNECTED_POLL_INTERVAL_MS = Number(process.env.MM_BOOSTED_POLL_MS) || 5 * 60 * 1000;
 const EDIT_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
+
+// On a busy server events never stop. The first one after a quiet moment is followed at once;
+// after that the server is asked at most this often, however many events arrive.
+const EVENT_SYNC_GAP_MS = Number(process.env.MM_BOOSTED_EVENT_SYNC_GAP_MS) || 2000;
+const DRAFTS_INTERVAL_MS = 5 * 60 * 1000;
 const MAX_ACTIVE_CONVERSATIONS = 150;
 const MAX_ANALYSED_CONVERSATIONS = 60;
 const MODEL_CONCURRENCY = 2;
@@ -204,7 +212,12 @@ export class BoostedService extends EventEmitter {
         this.running = false;
         clearInterval(this.pollTimer);
         clearTimeout(this.syncTimer);
+        this.syncTimer = undefined;
         clearTimeout(this.resumeTimer);
+        this.drafts.clear();
+        this.draftsAt = 0;
+        this.draftsDirty = false;
+        this.draftsUnsupported = false;
         session.defaultSession.cookies.off('changed', this.onCookieChanged);
         this.closeSocket();
         this.me = null;
@@ -233,13 +246,26 @@ export class BoostedService extends EventEmitter {
         return this.running;
     }
 
+    private syncDueAt = 0;
+
+    // The earliest request wins: a later one never pushes back a sync that is already coming.
     scheduleSync = (delay = 400) => {
         if (!this.running) {
             return;
         }
+        const due = Date.now() + delay;
+        if (this.syncTimer && this.syncDueAt <= due) {
+            return;
+        }
         clearTimeout(this.syncTimer);
-        this.syncTimer = setTimeout(() => this.sync(), delay);
+        this.syncDueAt = due;
+        this.syncTimer = setTimeout(() => {
+            this.syncTimer = undefined;
+            this.sync();
+        }, delay);
     };
+
+    private scheduleSyncForEvent = () => this.scheduleSync(Math.max(400, EVENT_SYNC_GAP_MS - (Date.now() - this.lastSyncStart)));
 
     // The user asked for fresh results: a model that was paused after a failure is asked now.
     refresh = () => {
@@ -331,6 +357,7 @@ export class BoostedService extends EventEmitter {
             });
             this.prune(since);
             await this.fetchThreadRoots();
+            await this.fetchDrafts(requestStart);
             await this.fetchUsers();
             this.syncedAt = Date.now();
             this.planAnalysis();
@@ -442,6 +469,52 @@ export class BoostedService extends EventEmitter {
         });
     };
 
+    // ---- drafts ---------------------------------------------------------------
+
+    private drafts = new Map<string, DraftMark[]>(); // channel -> its unsent messages, latest first
+    private draftsAt = 0;
+    private draftsDirty = false;
+    private draftsUnsupported = false;
+
+    // The messages the user started and did not send, as the server keeps them for the web app
+    // (one per conversation and per thread). Asked for at the start, when the server says one
+    // changed, and every few minutes. A server that does not keep drafts is asked once.
+    private fetchDrafts = async (now: number) => {
+        if (this.draftsUnsupported || (!this.draftsDirty && this.draftsAt && now - this.draftsAt < DRAFTS_INTERVAL_MS)) {
+            return;
+        }
+        this.draftsDirty = false;
+        const next = new Map<string, DraftMark[]>();
+        try {
+            for (const teamId of this.teams.keys()) {
+                // eslint-disable-next-line no-await-in-loop
+                const drafts = await this.client.api<MMDraft[]>(`/users/me/teams/${teamId}/drafts`);
+                for (const draft of Array.isArray(drafts) ? drafts : []) {
+                    const text = plainText(draft?.message, 80);
+                    if (!draft || draft.delete_at || !isMattermostId(draft.channel_id) || !text) {
+                        continue;
+                    }
+                    const marks = next.get(draft.channel_id) ?? [];
+                    const rootId = isMattermostId(draft.root_id) ? draft.root_id : undefined;
+                    if (!marks.some((m) => m.rootId === rootId)) { // direct conversations come with every team
+                        marks.push({text, at: Number(draft.update_at) || 0, rootId});
+                    }
+                    next.set(draft.channel_id, marks);
+                }
+            }
+        } catch (error) {
+            if (error instanceof MMError && [403, 404, 501].includes(error.status)) {
+                this.draftsUnsupported = true;
+                log.info('the server does not keep drafts');
+                this.drafts.clear();
+            }
+            return;
+        }
+        next.forEach((marks) => marks.sort((a, b) => b.at - a.at));
+        this.drafts = next;
+        this.draftsAt = now;
+    };
+
     private prune = (since: number) => {
         for (const [channelId, store] of this.posts) {
             if (!this.channels.has(channelId)) {
@@ -477,6 +550,11 @@ export class BoostedService extends EventEmitter {
                 for (const match of post.message.matchAll(/(?:^|[^a-z0-9_.-])@([a-z0-9._-]{1,64})/gi)) {
                     names.add(match[1].toLowerCase().replace(/[.]+$/, ''));
                 }
+            }
+        }
+        for (const channel of this.channels.values()) {
+            if (channel.type === 'G') {
+                (channel.display_name || '').split(',').map((n) => n.trim().toLowerCase()).filter((n) => (/^[a-z0-9._-]{1,64}$/).test(n)).forEach((n) => names.add(n));
             }
         }
         const knownNames = new Set([...this.users.values()].map((u) => u.username));
@@ -573,17 +651,15 @@ export class BoostedService extends EventEmitter {
             return;
         }
         if (message?.event === 'hello') {
-            // Whatever happened while the connection was down is fetched now.
+            // Whatever happened while the connection was down is fetched now, and the view that
+            // listens for the server may have slept through it.
             this.socketAlive = true;
             this.scheduleSync(0);
+            this.emit('server-event', 'hello');
             return;
         }
         if (typeof message?.event !== 'string') {
             return;
-        }
-        if (WAKING_EVENTS.has(message.event) || message.event.startsWith('custom_')) {
-            // The views hear the same event on their own connection: they must be awake for it.
-            this.emit('server-event', message.event);
         }
         let channelId: unknown = message.broadcast?.channel_id;
         if (typeof message.data?.post === 'string') {
@@ -593,14 +669,23 @@ export class BoostedService extends EventEmitter {
                 // not a post
             }
         }
+        if (WAKING_EVENTS.has(message.event) || message.event.startsWith('custom_')) {
+            // The views hear the same event on their own connection: they must be awake for it.
+            this.emit('server-event', message.event, isMattermostId(channelId) ? channelId : undefined);
+        }
         const relevant = ['posted', 'post_edited', 'post_deleted', 'channel_viewed', 'multiple_channels_viewed', 'post_unread', 'user_added', 'user_removed', 'channel_created', 'channel_deleted', 'channel_updated', 'direct_added', 'group_added', 'thread_updated', 'thread_read_changed', 'channel_member_updated', 'channel_converted', 'channel_restored', 'leave_team', 'added_to_team', 'user_updated'];
+        if (message.event === 'draft_created' || message.event === 'draft_updated' || message.event === 'draft_deleted') {
+            this.draftsDirty = true;
+            this.scheduleSyncForEvent();
+            return;
+        }
         if (!relevant.includes(message.event)) {
             return;
         }
         if (isMattermostId(channelId)) {
             this.dirty.add(channelId);
         }
-        this.scheduleSync(400);
+        this.scheduleSyncForEvent();
     };
 
     // ---- model analysis -----------------------------------------------------
@@ -612,7 +697,30 @@ export class BoostedService extends EventEmitter {
             const other = channel.name.split('__').find((id) => id !== this.me!.id) ?? this.me.id;
             return displayName(this.users.get(other));
         }
+        if (channel.type === 'G') {
+            // A group conversation is named by the server after its members' usernames: show
+            // the people as they are shown everywhere else, without the user themselves.
+            const names = (channel.display_name || '').split(',').map((n) => n.trim()).filter(Boolean);
+            const others = names.filter((n) => n !== this.me?.username);
+            if (others.length) {
+                return others.map((n) => {
+                    const user = this.userByName(n);
+                    return user ? displayName(user) : n;
+                }).join(', ');
+            }
+        }
         return channel.display_name || channel.name;
+    };
+
+    private usernames = new Map<string, MMUser>();
+    private usernamesFor = 0;
+
+    private userByName = (username: string): MMUser | undefined => {
+        if (this.usernamesFor !== this.users.size) {
+            this.usernames = new Map([...this.users.values()].map((u) => [u.username, u]));
+            this.usernamesFor = this.users.size;
+        }
+        return this.usernames.get(username);
     };
 
     private conversationPath = (channel: MMChannel): string => {
@@ -757,7 +865,7 @@ export class BoostedService extends EventEmitter {
         try {
             this.modelRequests++;
             const timeout = Math.min(MODEL_TIMEOUT_MS + ((items.length - 1) * 20 * 1000), 3 * MODEL_TIMEOUT_MS);
-            const reply = await complete(batch.endpoint, settingsStore.getKey(batch.endpoint.id), request.messages, timeout);
+            const reply = await complete(batch.endpoint, settingsStore.getKey(batch.endpoint.id), request.messages, timeout, false, this.countUsage);
             const results = parseBatchReply(reply, request, batch.tasks);
             for (const job of sent) {
                 const parsed = results.get(job.channelId);
@@ -809,6 +917,35 @@ export class BoostedService extends EventEmitter {
         }
     };
 
+    // ---- tokens ---------------------------------------------------------------
+
+    private usage: TokenUsage = {day: '', hours: new Array(24).fill(0), total: 0, requests: 0, estimated: false};
+
+    private static dayOf = (time: number) => {
+        const d = new Date(time);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
+
+    // The count starts again with each day of this machine's clock.
+    private usageToday = (now = Date.now()): TokenUsage => {
+        const day = BoostedService.dayOf(now);
+        if (this.usage.day !== day) {
+            this.usage = {day, hours: new Array(24).fill(0), total: 0, requests: 0, estimated: false};
+        }
+        return this.usage;
+    };
+
+    private countUsage = (used: ModelUsage) => {
+        const now = Date.now();
+        const usage = this.usageToday(now);
+        usage.hours[new Date(now).getHours()] += used.tokens;
+        usage.total += used.tokens;
+        usage.requests += 1;
+        usage.estimated = usage.estimated || used.estimated;
+        this.saveCacheSoon();
+        this.emitState();
+    };
+
     // Only statements whose source messages still exist are shown.
     private liveAnalysis = (channelId: string): ConversationAnalysis | undefined => {
         const cached = this.analyses.get(channelId);
@@ -848,6 +985,10 @@ export class BoostedService extends EventEmitter {
                 this.cacheOwner = data.userId;
                 this.analyses = new Map(Object.entries(data.analyses as Record<string, CachedAnalysis>));
                 this.lastSuccessAt = data.lastSuccessAt ?? null;
+                const usage = data.usage;
+                if (usage && typeof usage.day === 'string' && Array.isArray(usage.hours) && usage.hours.length === 24 && usage.hours.every((n: unknown) => Number.isFinite(n))) {
+                    this.usage = {day: usage.day, hours: usage.hours, total: Number(usage.total) || 0, requests: Number(usage.requests) || 0, estimated: Boolean(usage.estimated)};
+                }
             }
         } catch {
             // no cache yet
@@ -869,7 +1010,7 @@ export class BoostedService extends EventEmitter {
             if (!this.me) {
                 return;
             }
-            const data = {version: 1, userId: this.me.id, lastSuccessAt: this.lastSuccessAt, analyses: Object.fromEntries(this.analyses)};
+            const data = {version: 1, userId: this.me.id, lastSuccessAt: this.lastSuccessAt, analyses: Object.fromEntries(this.analyses), usage: this.usage};
             fs.promises.writeFile(this.cachePath(), JSON.stringify(data), {mode: 0o600}).catch(() => log.warn('could not save the analysis cache'));
         }, 2000);
     };
@@ -886,6 +1027,8 @@ export class BoostedService extends EventEmitter {
             dms: [],
             channels: [],
             favorites: {dms: [], channels: []},
+            drafts: {dms: [], channels: []},
+            usage: {...this.usageToday(), hours: [...this.usage.hours]},
             topics: [],
             actions: [],
             sentiments: [],
@@ -929,8 +1072,14 @@ export class BoostedService extends EventEmitter {
         // N (or M) other conversations, so pinning one never pushes another out.
         const favDms = new Set(settings.favorites.dms);
         const favChannels = new Set(settings.favorites.channels);
-        const allDms = listDirectMessages(inputs, Infinity, true, this.me?.id);
-        const allChannels = rankChannels(inputs, this.me, Infinity, now);
+        const withDraft = (entry: ListEntry): ListEntry => {
+            const draft = this.drafts.get(entry.channelId)?.[0];
+            return draft ? {...entry, draft} : entry;
+        };
+        const allDms = listDirectMessages(inputs, Infinity, true, this.me?.id).map(withDraft);
+        const allChannels = rankChannels(inputs, this.me, Infinity, now).map(withDraft);
+        const drafted = (entries: ListEntry[]) => entries.filter((e) => e.draft).sort((a, b) => b.draft!.at - a.draft!.at).slice(0, 20);
+        base.drafts = {dms: drafted(allDms), channels: drafted(allChannels)};
         base.favorites = {
             dms: allDms.filter((e) => favDms.has(e.channelId)).map((e) => ({...e, favorite: true})),
             channels: allChannels.filter((e) => favChannels.has(e.channelId)).map((e) => ({...e, favorite: true})),
@@ -960,7 +1109,7 @@ export class BoostedService extends EventEmitter {
                 thread: Boolean(post?.root_id),
                 ownerName: action.owner ? displayName(byUsername.get(action.owner) ?? ({username: action.owner} as MMUser)) : undefined,
                 author: post ? displayName(this.users.get(post.user_id)) : undefined,
-                quote: post ? cleanText(post.message.replace(/\s+/g, ' '), 140) : undefined,
+                quote: post ? plainText(post.message, 140) : undefined,
             };
         });
         return base;
@@ -1006,7 +1155,10 @@ export class BoostedService extends EventEmitter {
             path: this.conversationPath(channel),
             name: this.conversationName(channel),
         }));
-        const all = kind === 'dms' ? listDirectMessages(inputs, Infinity, true, this.me?.id) : rankChannels(inputs, this.me, Infinity, Date.now());
+        const all = (kind === 'dms' ? listDirectMessages(inputs, Infinity, true, this.me?.id) : rankChannels(inputs, this.me, Infinity, Date.now())).map((entry) => {
+            const draft = this.drafts.get(entry.channelId)?.[0];
+            return draft ? {...entry, draft} : entry;
+        });
         const matches = (entry: ListEntry) => entry.name.toLowerCase().includes(query) || entry.path.toLowerCase().includes(query);
         const found = all.filter(matches).slice(0, 30).map((e) => ({...e, favorite: favorites.has(e.channelId)}));
         if (kind === 'dms') {
@@ -1204,6 +1356,6 @@ export class BoostedService extends EventEmitter {
         if (!endpoint.model) {
             throw new Error('Enter a model name first');
         }
-        await testEndpoint(endpoint, settingsStore.getKey(endpointId));
+        await testEndpoint(endpoint, settingsStore.getKey(endpointId), this.countUsage);
     };
 }

@@ -5,6 +5,7 @@ import type {IpcMainInvokeEvent} from 'electron';
 import {app, ipcMain} from 'electron';
 
 import {searchScript} from 'app/boosted/messageSearch';
+import {addMenuScript, DIALOG_IS_OPEN, SHORTCUT, type NewConversation} from 'app/boosted/newConversation';
 import MainWindow from 'app/mainWindow/mainWindow';
 import type {MattermostWebContentsView} from 'app/views/MattermostWebContentsView';
 import WebContentsManager from 'app/views/webContentsManager';
@@ -30,6 +31,7 @@ import {
     BOOSTED_SHOW_SECTION,
     BOOSTED_STATE,
     BOOSTED_TOGGLE_FAVORITE,
+    BOOSTED_NEW_CONVERSATION,
     BOOSTED_TEST_ENDPOINT,
     BROWSER_HISTORY_PUSH,
     LOADSCREEN_END,
@@ -168,6 +170,7 @@ export class BoostedWindows {
         });
         handle(BOOSTED_SEARCH, (kind: unknown, query: unknown) => this.service.search(kind, query));
         handle(BOOSTED_TOGGLE_FAVORITE, (kind: unknown, channelId: unknown) => this.service.toggleFavorite(kind, channelId));
+        handle(BOOSTED_NEW_CONVERSATION, (kind: unknown, what: unknown) => this.newConversation(kind, what));
         handle(BOOSTED_SHOW_PANEL, (kind: unknown, rect: unknown) => this.showPanel(kind, rect));
         handle(BOOSTED_SEARCH_MESSAGES, (kind: unknown, terms: unknown, scope: unknown) => this.searchMessages(kind, terms, scope));
         handle(BOOSTED_OPEN_SECTION, (section: unknown) => {
@@ -190,7 +193,24 @@ export class BoostedWindows {
         }
         this.service.on('state', this.broadcast);
         this.service.on('session-ended', this.handleSessionEnded);
-        this.service.on('server-event', IdleFreezer.wakeAll);
+        this.service.on('server-event', IdleFreezer.serverEvent);
+
+        // One view listens to everything the server sends: the one that speaks for the server.
+        // A list view that is not it follows the conversation it shows, while it can be seen.
+        IdleFreezer.isListener = (contents) => {
+            const view = WebContentsManager.getViewByWebContentsId(contents.id);
+            return !view || !ViewManager.getView(view.id)?.boostedKind || ViewManager.isReportingView(view.id);
+        };
+        IdleFreezer.shownChannel = (contents) => {
+            const view = WebContentsManager.getViewByWebContentsId(contents.id);
+            const kind = (['dms', 'channels'] as ListKind[]).find((k) => view && this.views[k] === view.id);
+            const win = kind && view ? PopoutManager.getWindow(view.id)?.browserWindow : undefined;
+            const path = kind ? this.homePath[kind] : undefined;
+            if (!path || !win || win.isDestroyed() || win.isMinimized() || !win.isVisible()) {
+                return null;
+            }
+            return this.service.channelIdForPath(path);
+        };
         ServerManager.on(SERVER_LOGGED_IN_CHANGED, this.handleLoggedInChanged);
         ViewManager.on(VIEW_REMOVED, this.handleViewRemoved);
         PopoutManager.onViewFurnished = (viewId) => {
@@ -414,6 +434,59 @@ export class BoostedWindows {
         return Boolean(await view.getWebContentsView().webContents.executeJavaScript(searchScript(query), true));
     };
 
+    /**
+     * Opens, in a list window's conversation view, the web app's dialog that starts a
+     * conversation: a message to one or several people, a new channel, or the channels to join.
+     * The web app's keyboard shortcut is tried first where there is one (it does not depend on
+     * how the web app names its buttons), then its "add" menu.
+     */
+    newConversation = async (kind: unknown, what: unknown): Promise<boolean> => {
+        if ((kind !== 'dms' && kind !== 'channels') || (what !== 'message' && what !== 'channel' && what !== 'browse')) {
+            throw new Error('Invalid request');
+        }
+        const viewId = this.views[kind];
+        const view = viewId ? WebContentsManager.getView(viewId) : undefined;
+        if (!view || !view.isReady()) {
+            throw new Error('The conversation view is not ready');
+        }
+        const contents = view.getWebContentsView().webContents;
+        IdleFreezer.wake(contents);
+        const isOpen = () => contents.executeJavaScript(DIALOG_IS_OPEN, true).then(Boolean).catch(() => false);
+        const opened = async (withinMs: number) => {
+            /* eslint-disable no-await-in-loop -- one look after the other, by design */
+            for (let waited = 0; waited < withinMs; waited += 100) {
+                if (await isOpen()) {
+                    return true;
+                }
+                await new Promise((resolve) => setTimeout(resolve, 100));
+            }
+            /* eslint-enable no-await-in-loop */
+            return false;
+        };
+        if (await isOpen()) {
+            return true; // a dialog is there already: nothing is opened over it
+        }
+        const key = SHORTCUT[what as NewConversation];
+        if (key) {
+            contents.focus();
+            contents.sendInputEvent({type: 'keyDown', keyCode: key, modifiers: ['control', 'shift']});
+            contents.sendInputEvent({type: 'keyUp', keyCode: key, modifiers: ['control', 'shift']});
+            if (await opened(1500)) {
+                return true;
+            }
+        }
+        let chosen = Boolean(await contents.executeJavaScript(addMenuScript(what as NewConversation), true).catch(() => false));
+        if (!chosen && what === 'channel') {
+            // The list of channels to join has a button to create one
+            chosen = Boolean(await contents.executeJavaScript(addMenuScript('browse'), true).catch(() => false));
+        }
+        log.info('a dialog to start a conversation was asked for', {window: kind, what, opened: chosen});
+        if (!chosen) {
+            throw new Error('The web app offers no such dialog here');
+        }
+        return opened(3000);
+    };
+
     /** Opens the window of that kind, or focuses it when it exists. Never creates a second one. */
     openWindow = (kind: BoostedWindowKind, path?: string): boolean => {
         if (kind === 'main') {
@@ -591,6 +664,7 @@ export class BoostedWindows {
      */
     openLink = async (request: {postId?: string; channelId?: string; userId?: string}): Promise<boolean> => {
         const target = await this.service.resolveTarget(request ?? {});
+        log.info('opening a link', {window: target.kind, message: Boolean(request?.postId)});
         this.service.setSelected(target.kind, target.channelId);
         return this.openWindow(target.kind, target.path);
     };

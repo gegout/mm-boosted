@@ -9,6 +9,7 @@ import Joi from 'joi';
 import type {Theme} from '@mattermost/desktop-api';
 
 import IdleFreezer from 'app/boosted/idleFreezer';
+import {watchView} from 'app/boosted/viewWatchdog';
 import popoutMenu from 'app/popoutMenu';
 import WebContentsEventManager from 'app/views/webContentEvents';
 import type BaseWindow from 'app/windows/baseWindow';
@@ -128,6 +129,7 @@ export class WebContentsManager {
             this.focusedWebContentsView = undefined;
         });
         IdleFreezer.track(webContentsView.getWebContentsView().webContents, webContentsView.getWebContentsView());
+        watchView(webContentsView.getWebContentsView().webContents, (url) => webContentsView.reload(url), () => IdleFreezer.isFrozen(webContentsView.getWebContentsView().webContents));
 
         // The web app's product menu (the grid button with the Mattermost name and edition at the
         // top left, and the panel it opens) and the back and forward arrows next to it are not

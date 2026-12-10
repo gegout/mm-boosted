@@ -11,6 +11,12 @@ runtime.
   most recent conversations. *Channels* shows the M channels most relevant to you, with the
   reason and the discussion behind each rank; channels with unread mentions of you always
   come first, the more mentions the higher. Reading, replying and threads work in both.
+- **Start a conversation from the lists.** *New message* in Direct messages, *New channel*
+  and *Browse* in Channels open Mattermost's own dialogs in the window. Conversations with a
+  message you started and did not send are listed first, under *Drafts* (as the server keeps
+  them: a draft appears once you have left its conversation).
+- **A dashboard on one screen.** Ten entries a rubric at most, all visible without scrolling
+  the page, and next to *Refresh* the tokens the models used per hour today.
 - **One top bar in every window.** The list windows carry the same bar and header row as
   the main window (Dashboard, Settings, Direct messages, Channels, your account), with a
   search field that searches every conversation or only the one shown. Results open in
@@ -24,6 +30,12 @@ runtime.
 - **One Mattermost page per list window.** The background page is released while a list
   window is open, and the application's own pages share one renderer: three windows idle
   use about 570 MiB and 3 renderer processes (about 700 MiB and 6 before).
+- **One page listens, the other rests.** On a busy server every Mattermost page works on
+  every event, all day. One page keeps listening (notifications, unread counts). The page
+  of a window you have not used for five minutes disconnects and sleeps; it wakes when you
+  come back, and at most every three minutes when something arrives in the conversation it
+  shows. A page that stops responding is reported in the log and, after 45 seconds, loaded
+  again where it was.
 - **Quiet when minimised**, also under compositors that do not tell a window it was
   minimised (0.4% of one core, budget 1%), and memory is given back once the windows are
   idle (0.7% to 2.8% growth over a 75-minute soak, budget 5%). Figures, method and every
@@ -58,7 +70,7 @@ Desktop profile: add your server and sign in once in mm-boosted.
 
 ## Status
 
-Version 6.5.1. Developed and tested on Ubuntu only (Wayland, GNOME). Phases 1 to 3 of the
+Version 6.5.3. Developed and tested on Ubuntu only (Wayland, GNOME). Phases 1 to 3 of the
 plan are done: the three-window design, single server, model analysis, and the Phase 3
 performance work (42 of 42 campaign cases on the final build).
 
@@ -69,6 +81,7 @@ performance work (42 of 42 campaign cases on the final build).
 2. *Main* opens on the dashboard. **Direct messages ↗** and **Channels ↗** in the header
    open the two list windows; each exists once and is raised when asked for again.
 3. In a list window, pick a conversation on the left. The star keeps it under Favourites.
+   The buttons next to the window's name start a new conversation.
    The field above the list finds people and conversations; the field in the header
    searches messages, in all conversations or in the one shown.
 4. *Settings* in the main window holds the list sizes (N and M), your Mattermost profile

@@ -254,6 +254,7 @@ export const BOOSTED_SET_STATUS = 'boosted-set-status';
 export const BOOSTED_LOGOUT = 'boosted-logout';
 export const BOOSTED_SEARCH = 'boosted-search';
 export const BOOSTED_TOGGLE_FAVORITE = 'boosted-toggle-favorite';
+export const BOOSTED_NEW_CONVERSATION = 'boosted-new-conversation';
 export const BOOSTED_SHOW_PANEL = 'boosted-show-panel';
 export const BOOSTED_SEARCH_MESSAGES = 'boosted-search-messages';
 export const BOOSTED_OPEN_SECTION = 'boosted-open-section';

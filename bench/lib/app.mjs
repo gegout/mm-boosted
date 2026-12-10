@@ -494,6 +494,11 @@ export async function launch({variant, runDir, slot = 0, mode = 'packaged', debu
     if (display === 'weston') {
         const w = await ensureWeston(slot);
         env.WAYLAND_DISPLAY = w.name;
+
+        // The application acts differently under GNOME and KDE (see UnshownGuard): a test
+        // instance runs in the harness's own compositor, not in the desktop of whoever started it.
+        env.XDG_CURRENT_DESKTOP = process.env.BENCH_COMPOSITOR === 'labwc' ? 'labwc:wlroots' : 'weston';
+        delete env.XDG_SESSION_DESKTOP;
         westonPid = w.pid;
         const bus = await ensureBus(slot);
         env.DBUS_SESSION_BUS_ADDRESS = bus.address;

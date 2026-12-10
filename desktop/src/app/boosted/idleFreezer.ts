@@ -4,7 +4,7 @@
 import v8 from 'v8';
 import vm from 'vm';
 
-import type {WebContents} from 'electron';
+import type {BrowserWindow, WebContents} from 'electron';
 import {app} from 'electron';
 
 import {Logger} from 'common/log';
@@ -13,7 +13,19 @@ const log = new Logger('IdleFreezer');
 
 export const QUIET_MS = Number(process.env.MM_BOOSTED_FREEZE_AFTER_MS) || 60 * 1000;
 const trace = (message: string, data?: unknown) => (process.env.MM_BOOSTED_FREEZE_TRACE ? log.info(message, data) : log.debug(message, data));
-const CHECK_MS = 15 * 1000;
+const CHECK_MS = Math.min(15 * 1000, Math.max(1000, Math.round(QUIET_MS / 4)));
+
+// A view that is not the one listening for the server is left alone by the server's events
+// once nobody has used it for this long.
+export const BACKGROUND_AFTER_MS = Number(process.env.MM_BOOSTED_BACKGROUND_AFTER_MS) || 5 * 60 * 1000;
+
+// Such a view still follows the conversation it shows: when something arrives there it wakes,
+// catches up and sleeps again, at most this often and for this long. A busy conversation in a
+// window nobody uses then costs a fraction of what a view that is always awake costs.
+export const FOLLOW_EVERY_MS = Number(process.env.MM_BOOSTED_FOLLOW_EVERY_MS) || 3 * 60 * 1000;
+export const FOLLOW_FOR_MS = Math.min(20 * 1000, Math.round(FOLLOW_EVERY_MS / 3));
+const HANG_UP = '(() => { const hangUp = window.mmBoostedHangUp; return hangUp ? hangUp() : -1; })()';
+const HANG_UP_SETTLE_MS = 300;
 const POINTER_ECHO_MS = 2000;
 const STALE_REQUEST_MS = 10 * 60 * 1000;
 
@@ -28,6 +40,9 @@ type Entry = {
     contents: WebContents;
     view?: Showable;
     lastActive: number;
+    lastUsed: number; // by the person or by the application, not by an event from the server
+    lastFollow: number; // when it was last woken to catch up with its conversation
+    followPending: boolean; // something arrived there since
     frozen: boolean;
     changedAt: number; // when the view was last frozen, woken or shown again
     attached: boolean;
@@ -43,9 +58,17 @@ type Entry = {
  * application keeps up to three of them. A view that has seen no input, no navigation, no
  * request and no event from the server for a minute is frozen (the page lifecycle state browsers
  * use for background tabs): it keeps its content on screen and its connection open, and runs
- * nothing. Chromium then also returns the memory the page no longer needs. It is woken at once by input on it, by its window taking focus, by anything the
- * application sends it, and by every event the server sends for the account (the background
- * service hears those on its own connection), so messages and notifications arrive as before.
+ * nothing. Chromium then also returns the memory the page no longer needs. It is woken at once
+ * by input on it, by its window taking focus and by anything the application sends it.
+ *
+ * Events from the server (the background service hears them on its own connection) wake one
+ * view whatever they are about: the one that speaks for the server, so messages and
+ * notifications arrive as before. On a busy server those events never stop, and every awake
+ * view works on each of them. So the other views are woken and kept awake by them only while
+ * somebody has used them in the last few minutes; after that an event concerns them only when
+ * it is about the conversation they show. Such a view closes its connections before it sleeps,
+ * and asks the server where things stand when it wakes, instead of working through everything
+ * that was sent meanwhile.
  *
  * A view is never frozen while it loads, plays sound, has a request under way (an upload, for
  * instance), has its developer tools open, or while a call is running.
@@ -59,12 +82,18 @@ export class IdleFreezer {
     /** Set by the owner: true while something (a call) needs every view awake. */
     isBlocked: () => boolean = () => false;
 
+    /** Set by the owner: whether this view is the one that listens to everything the server sends. */
+    isListener: (contents: WebContents) => boolean = () => true;
+
+    /** Set by the owner: the conversation this view has on screen, when it can be seen. */
+    shownChannel: (contents: WebContents) => string | null = () => null;
+
     track = (contents: WebContents, view?: Showable) => {
         if (!this.enabled || this.entries.has(contents.id)) {
             return;
         }
         const id = contents.id;
-        const entry: Entry = {contents, view, lastActive: Date.now(), frozen: false, changedAt: 0, attached: false, changing: false, requests: new Map()};
+        const entry: Entry = {contents, view, lastActive: Date.now(), lastUsed: Date.now(), lastFollow: 0, followPending: false, frozen: false, changedAt: 0, attached: false, changing: false, requests: new Map()};
         this.entries.set(id, entry);
         contents.on('input-event', (_event, input) => {
             // Hiding and showing a page that lies under the pointer makes the browser tell it
@@ -96,8 +125,57 @@ export class IdleFreezer {
         });
         if (!this.timer) {
             this.timer = setInterval(this.check, CHECK_MS);
-            app.on('browser-window-focus', this.wakeAll);
+            app.on('browser-window-focus', this.windowFocused);
         }
+    };
+
+    // The views of the window that takes focus are about to be used; the others are not.
+    private windowFocused = (_event: unknown, window?: BrowserWindow) => {
+        const inside = new Set<number>();
+        try {
+            for (const child of window?.contentView?.children ?? []) {
+                const id = (child as {webContents?: WebContents}).webContents?.id;
+                if (id !== undefined) {
+                    inside.add(id);
+                }
+            }
+        } catch {
+            // a window on its way out
+        }
+        for (const entry of this.entries.values()) {
+            if (!window || inside.has(entry.contents.id)) {
+                this.touch(entry, 'window focus');
+            }
+        }
+    };
+
+    /**
+     * The server sent something. The listening view is woken for it, and so is a view somebody
+     * used a moment ago; any other only when it is about the conversation it shows.
+     */
+    serverEvent = (event?: unknown, channelId?: unknown) => {
+        const now = Date.now();
+        const reason = typeof event === 'string' ? event : 'server event';
+        for (const entry of this.entries.values()) {
+            if (this.isListener(entry.contents) || now - entry.lastUsed < BACKGROUND_AFTER_MS) {
+                this.touch(entry, reason, false);
+            } else if (typeof channelId === 'string' && channelId && this.shownChannel(entry.contents) === channelId) {
+                entry.followPending = true;
+                this.follow(entry, now);
+            }
+        }
+    };
+
+    private follow = (entry: Entry, now: number) => {
+        if (!entry.followPending || now - entry.lastFollow < FOLLOW_EVERY_MS) {
+            return;
+        }
+        entry.followPending = false;
+        entry.lastFollow = now;
+        this.touch(entry, 'its conversation', false);
+
+        // Awake long enough to catch up, not for the usual quiet minute.
+        entry.lastActive = now - Math.max(0, QUIET_MS - FOLLOW_FOR_MS);
     };
 
     /** Something concerns this view: keep it awake, and wake it if it sleeps. */
@@ -108,16 +186,12 @@ export class IdleFreezer {
         }
     };
 
-    wakeAll = (why?: unknown) => {
-        const reason = typeof why === 'string' ? why : 'window focus';
-        for (const entry of this.entries.values()) {
-            this.touch(entry, reason);
-        }
-    };
-
     isFrozen = (contents: WebContents) => Boolean(this.entries.get(contents.id)?.frozen);
 
-    private touch = (entry: Entry, why = '') => {
+    private touch = (entry: Entry, why = '', used = true) => {
+        if (used) {
+            entry.lastUsed = Date.now();
+        }
         if (process.env.MM_BOOSTED_FREEZE_TRACE && !entry.frozen && why !== entry.lastWhy) {
             trace('kept awake', {id: entry.contents.id, why}); // each change of reason, not every event
         }
@@ -197,7 +271,13 @@ export class IdleFreezer {
             entry.frozen = false;
         };
         if (frozen) {
-            contents.debugger.sendCommand('HeapProfiler.collectGarbage').catch(() => {}).then(change).catch(failed);
+            // A view that only its own conversation or its own use will wake sleeps for long: it
+            // hangs up first (see the preload script of the views).
+            const hangUp = this.isListener(contents) ? Promise.resolve() : contents.executeJavaScript(HANG_UP, true).then((closed) => {
+                trace('hung up', {id: contents.id, closed});
+                return new Promise<void>((resolve) => setTimeout(resolve, HANG_UP_SETTLE_MS));
+            }).catch(() => {});
+            hangUp.then(() => contents.debugger.sendCommand('HeapProfiler.collectGarbage')).catch(() => {}).then(change).catch(failed);
         } else {
             change()?.catch(failed);
         }
@@ -262,7 +342,11 @@ export class IdleFreezer {
                     entry.requests.delete(id);
                 }
             }
-            if (entry.frozen || now - entry.lastActive < QUIET_MS) {
+            if (entry.frozen) {
+                this.follow(entry, now); // something arrived in its conversation while it could not be woken yet
+                continue;
+            }
+            if (now - entry.lastActive < QUIET_MS) {
                 continue;
             }
             if (!entry.attached) {

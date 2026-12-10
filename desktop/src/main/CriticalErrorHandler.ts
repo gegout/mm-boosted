@@ -32,6 +32,10 @@ export class CriticalErrorHandler {
             return;
         }
 
+        // The dialog is the only other place this is written: without this line the log shows
+        // windows closing and nothing about why.
+        log.error('uncaught exception', err?.stack ?? err);
+
         if (app.isReady()) {
             this.showExceptionDialog(err);
         } else {

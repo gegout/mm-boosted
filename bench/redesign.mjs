@@ -864,7 +864,7 @@ try {
         await mainSection('dashboard');
         const label = await shell(`JSON.stringify({status: document.getElementById('boosted-analysis-status').innerText + ' ' + document.getElementById('boosted-last-update').innerText, state: document.getElementById('boosted-analysis-status').dataset.state})`);
         const l = JSON.parse(label);
-        assert(l.state === 'error' && /could not be reached/.test(l.status) && /Last updated: .*\d/.test(l.status), 'the dashboard does not label cached results: ' + label);
+        assert(l.state === 'error' && /The last analysis failed \(.+\)\. Showing the last results\./.test(l.status) && /Last updated: .*\d/.test(l.status), 'the dashboard does not label cached results: ' + label);
         assert(/Model unavailable/.test(await list('channels', `document.getElementById('boosted-list-note').innerText`)), 'the Channels window does not say it ranks without the model');
         // Still usable: open a conversation and a link.
         assert(await click(LIST.dms, `.boosted-entry[data-channel-id="${dmOf('dave')}"] .boosted-entry__open`), 'entry missing');

@@ -49,8 +49,17 @@ const PROBE = `new Promise((resolve) => {
  * the application has the focus: the cost of that is that a minimised window is only settled
  * once the person has left the application or minimised all of it.
  *
- * Set MM_BOOSTED_NO_UNSHOWN_GUARD=1 to switch this off.
+ * Under GNOME and KDE the guard does nothing: those compositors tell a window when it is no
+ * longer shown, so there is nothing to settle, and for a few seconds a window that is merely
+ * covered, or on another workspace, looks exactly like the case above. Minimising such a
+ * window is doing something to the person's desktop that nobody asked for (seen on Ubuntu:
+ * the Channels window, left open behind another application, was found minimised).
+ *
+ * Set MM_BOOSTED_NO_UNSHOWN_GUARD=1 to switch this off everywhere, MM_BOOSTED_UNSHOWN_GUARD=1
+ * to have it under GNOME and KDE as well.
  */
+export const compositorTellsWindows = () => (/gnome|kde|plasma/i).test(`${process.env.XDG_CURRENT_DESKTOP ?? ''} ${process.env.XDG_SESSION_DESKTOP ?? ''}`);
+
 export class UnshownGuard {
     private timer?: NodeJS.Timeout;
     private checks = 0;
@@ -59,7 +68,7 @@ export class UnshownGuard {
     private settling = false;
 
     constructor(private win: BrowserWindow) {
-        if (process.env.MM_BOOSTED_NO_UNSHOWN_GUARD === '1') {
+        if (process.env.MM_BOOSTED_NO_UNSHOWN_GUARD === '1' || (compositorTellsWindows() && process.env.MM_BOOSTED_UNSHOWN_GUARD !== '1')) {
             return;
         }
 

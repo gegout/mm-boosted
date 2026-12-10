@@ -258,6 +258,34 @@ is freed after 15 seconds (`DROPDOWN_PREPARED_DESTROY_MS`).
 Cost: opening a dropdown without first resting the pointer on its button, for example from
 a keyboard shortcut after a quiet period, still waits for the page to load (about 150 ms).
 
+### One view listens for the server (6.5.3)
+
+Found in use on a large server: with both list windows open the application used two thirds of
+a core on average and a window stopped answering after 26 minutes. On such a server events
+never stop, every event woke every Mattermost view, and every awake view works on every event.
+Reproduced on the mock server with `bench/e2e/loadprobe.mjs` (ten events a second: 35 to 45%
+of a core for each view, growing with time).
+
+- One view, the one that speaks for the server (notifications, unread counts), is woken by
+  every event as before. Any other view is kept awake by events only while somebody used it in
+  the last five minutes (`MM_BOOSTED_BACKGROUND_AFTER_MS`). After that it sleeps, and wakes on
+  input, when its window takes focus, when the application sends it somewhere, and at most
+  every three minutes (`MM_BOOSTED_FOLLOW_EVERY_MS`) when something arrives in the conversation
+  it shows in a window that is not minimised.
+- Such a view closes its connections before it sleeps (`mmBoostedHangUp`, set up by the
+  views' preload script): the web app then asks the server where things stand when it wakes,
+  as after any loss of connection, instead of working through everything sent meanwhile.
+  Measured: back in step about one second after its window is used again.
+- A window taking focus wakes the views of that window, no longer every view.
+- The background service asks the server at most every two seconds while events keep coming
+  (`MM_BOOSTED_EVENT_SYNC_GAP_MS`); before, each burst of events delayed it further.
+- `ViewWatchdog`: a view that stops responding is written to the log with its process's CPU
+  and memory, and after 45 seconds its process is ended and the view loaded again where it
+  was (`MM_BOOSTED_NO_VIEW_RECOVERY=1` to only log). What made the window stop answering on
+  the large server was not reproduced on the mock server; the log line is there to find out.
+- The unshown-window guard does nothing under GNOME and KDE, where the compositor tells a
+  window that it is no longer shown: it had minimised a window that was only covered.
+
 ### Text cursor stops blinking when idle
 
 A focused text field keeps its cursor blinking for as long as the window has focus, which

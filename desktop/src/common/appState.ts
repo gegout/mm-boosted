@@ -153,7 +153,9 @@ export class AppState extends EventEmitter {
     private emitStatusForView = (viewId: string) => {
         const view = ViewManager.getView(viewId);
         if (!view) {
-            log.warn('emitStatusForView: view not found', {viewId});
+            // A view that was just given up (the background view, a closed window) has its
+            // state cleared after it is gone: expected, and only the totals are left to tell.
+            log.debug('emitStatusForView: view not found', {viewId});
             this.emitStatus();
             return;
         }

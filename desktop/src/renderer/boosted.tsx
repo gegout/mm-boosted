@@ -56,6 +56,17 @@ function Entry({entry, selected, onChanged}: {entry: ListEntry; selected: boolea
                 </span>
                 {entry.lastPostAt > 0 && <span className='boosted-entry__time'>{timeAgo(entry.lastPostAt)}</span>}
             </button>
+            {entry.draft && (
+                <button
+                    className='boosted-entry__draft'
+                    title={entry.draft.rootId ? 'Open the thread this unsent reply was written in' : 'Open the conversation with this unsent message'}
+                    data-root-id={entry.draft.rootId ?? ''}
+                    onClick={() => window.desktop.boosted.openLink(entry.draft!.rootId ? {postId: entry.draft!.rootId} : {channelId: entry.channelId})}
+                >
+                    <span className='boosted-badge boosted-badge--draft'>{entry.draft.rootId ? 'Draft reply' : 'Draft'}</span>
+                    <span className='boosted-entry__draft-text'>{entry.draft.text}</span>
+                </button>
+            )}
             {entry.reasons.length > 0 && (
                 <div className='boosted-entry__why'>
                     <span className='boosted-entry__reason'>{entry.reasons.join(' · ')}</span>
@@ -97,6 +108,12 @@ function ListWindow() {
     }, []);
     const entries = state ? state[kind] : [];
     const favorites = state ? state.favorites[kind] : [];
+    const drafts = state ? state.drafts[kind] : [];
+    const [startNote, setStartNote] = useState('');
+    const start = async (what: 'message' | 'channel' | 'browse') => {
+        const r = await window.desktop.boosted.newConversation(kind, what);
+        setStartNote(r.ok ? '' : r.error ?? 'This could not be opened.');
+    };
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<ListEntry[] | null>(null);
     const [tick, setTick] = useState(0);
@@ -219,6 +236,50 @@ function ListWindow() {
                         <BoostedLogo size={22}/>
                         {TITLES[kind]}
                     </h1>
+                    <div
+                        className='boosted-list__new'
+                        id='boosted-new'
+                    >
+                        {kind === 'dms' ? (
+                            <button
+                                id='boosted-new-message'
+                                className='boosted-button'
+                                title='Write to one or several people'
+                                onClick={() => start('message')}
+                            >
+                                <span aria-hidden='true'>{'+ '}</span>
+                                {'New message'}
+                            </button>
+                        ) : (
+                            <>
+                                <button
+                                    id='boosted-new-channel'
+                                    className='boosted-button'
+                                    title='Create a channel'
+                                    onClick={() => start('channel')}
+                                >
+                                    <span aria-hidden='true'>{'+ '}</span>
+                                    {'New channel'}
+                                </button>
+                                <button
+                                    id='boosted-browse-channels'
+                                    className='boosted-button'
+                                    title='Find a channel and join it'
+                                    onClick={() => start('browse')}
+                                >
+                                    {'Browse'}
+                                </button>
+                            </>
+                        )}
+                    </div>
+                    {startNote && (
+                        <p
+                            className='boosted-message boosted-message--error boosted-list__new-note'
+                            role='alert'
+                        >
+                            {startNote}
+                        </p>
+                    )}
                 </header>
                 {state && (
                     <p
@@ -254,6 +315,20 @@ function ListWindow() {
                     </ul>
                 ) : (
                     <div className='boosted-entries'>
+                        {drafts.length > 0 && (
+                            <>
+                                <h2 className='boosted-list__section'>{'Drafts'}</h2>
+                                <ul id='boosted-drafts'>
+                                    {drafts.map((entry) => (
+                                        <Entry
+                                            key={entry.channelId}
+                                            entry={{...entry, reasons: [], driver: undefined}}
+                                            selected={state?.selected[kind] === entry.channelId}
+                                        />
+                                    ))}
+                                </ul>
+                            </>
+                        )}
                         {favorites.length > 0 && (
                             <>
                                 <h2 className='boosted-list__section'>{'Favourites'}</h2>
@@ -266,9 +341,9 @@ function ListWindow() {
                                         />
                                     ))}
                                 </ul>
-                                <h2 className='boosted-list__section'>{kind === 'dms' ? 'Most recent' : 'Most relevant'}</h2>
                             </>
                         )}
+                        {(favorites.length > 0 || drafts.length > 0) && <h2 className='boosted-list__section'>{kind === 'dms' ? 'Most recent' : 'Most relevant'}</h2>}
                         <ul id='boosted-entries'>
                             {entries.map((entry) => (
                                 <Entry

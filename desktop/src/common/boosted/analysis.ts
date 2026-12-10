@@ -123,6 +123,26 @@ export function cleanText(value: unknown, max: number): string {
     return cleaned.length > max ? cleaned.slice(0, max - 1) + '…' : cleaned;
 }
 
+/**
+ * A message as plain words, for a one-line quote: Markdown links keep their text, emphasis,
+ * code and heading marks go, and so do quote marks at the start of a line.
+ */
+export function plainText(value: unknown, max: number): string {
+    if (typeof value !== 'string') {
+        return '';
+    }
+    const plain = value.
+        replace(/```[a-z]*\n?/gi, ' ').
+        replace(/!\[([^\]]*)\]\([^)\s]*(?:\s+"[^"]*")?\)/g, '$1').
+        replace(/\[([^\]]+)\]\([^)\s]*(?:\s+"[^"]*")?\)/g, '$1').
+        replace(/^\s{0,3}(?:#{1,6}|>+)\s+/gm, '').
+        replace(/(\*\*|__|~~)(?=\S)(.+?)(?<=\S)\1/g, '$2').
+        replace(/(^|[\s(])([*_])(?=\S)([^*_\n]+?)(?<=\S)\2(?=[\s).,;:!?]|$)/g, '$1$3').
+        replace(/`([^`\n]+)`/g, '$1').
+        replace(/\s+/g, ' ');
+    return cleanText(plain, max);
+}
+
 export function hashString(input: string): string {
     let h1 = 0x811c9dc5;
     let h2 = 0x1b873593;

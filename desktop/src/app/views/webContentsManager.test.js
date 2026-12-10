@@ -155,6 +155,7 @@ jest.mock('app/mainWindow/modals/modalManager', () => ({
 jest.mock('./webContentEvents', () => ({
     addWebContentsEventListeners: jest.fn(),
 }));
+jest.mock('app/boosted/viewWatchdog', () => ({watchView: jest.fn()}));
 jest.mock('app/boosted/idleFreezer', () => ({
     track: jest.fn(),
 }));

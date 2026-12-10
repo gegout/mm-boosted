@@ -8,6 +8,21 @@ export const MODEL_TIMEOUT_MS = 180 * 1000;
 
 type ChatMessage = {role: 'system' | 'user'; content: string};
 
+/** What one request cost, in tokens. `estimated` when the service did not say and it was worked out from the length of the texts. */
+export type ModelUsage = {tokens: number; estimated: boolean};
+
+export function usageOf(data: any, messages: ChatMessage[], reply: string): ModelUsage {
+    const usage = data?.usage;
+    const total = Number(usage?.total_tokens) || (Number(usage?.prompt_tokens) || 0) + (Number(usage?.completion_tokens) || 0);
+    if (Number.isFinite(total) && total > 0) {
+        return {tokens: Math.round(total), estimated: false};
+    }
+
+    // About four characters a token: the usual rule of thumb, good enough for a gauge.
+    const chars = messages.reduce((n, m) => n + m.content.length, 0) + reply.length;
+    return {tokens: Math.ceil(chars / 4), estimated: true};
+}
+
 export function chatCompletionsURL(base: string): string {
     const trimmed = base.replace(/\/+$/, '');
     return trimmed.endsWith('/chat/completions') ? trimmed : `${trimmed}/chat/completions`;
@@ -47,7 +62,7 @@ function statusHint(status: number): string {
  * One chat completion on an OpenAI-compatible endpoint. Returns the reply text. Error messages
  * carry the status and the host only: never the credential, never the conversation.
  */
-export async function complete(endpoint: ModelEndpoint, key: string | undefined, messages: ChatMessage[], timeoutMs = MODEL_TIMEOUT_MS, retryWhenBusy = false): Promise<string> {
+export async function complete(endpoint: ModelEndpoint, key: string | undefined, messages: ChatMessage[], timeoutMs = MODEL_TIMEOUT_MS, retryWhenBusy = false, onUsage?: (usage: ModelUsage) => void): Promise<string> {
     const host = (() => {
         try {
             return new URL(endpoint.url).host;
@@ -92,13 +107,14 @@ export async function complete(endpoint: ModelEndpoint, key: string | undefined,
     if (typeof content !== 'string' || !content) {
         throw new Error(`${host}: the reply has no message content`);
     }
+    onUsage?.(usageOf(data, messages, content));
     return content;
 }
 
 /** Checks URL, credential and model name with one tiny request. */
-export async function testEndpoint(endpoint: ModelEndpoint, key: string | undefined): Promise<void> {
+export async function testEndpoint(endpoint: ModelEndpoint, key: string | undefined, onUsage?: (usage: ModelUsage) => void): Promise<void> {
     await complete(endpoint, key, [
         {role: 'system', content: 'Reply with JSON only.'},
         {role: 'user', content: 'Reply with {"ok": true}'},
-    ], 20 * 1000, true);
+    ], 20 * 1000, true, onUsage);
 }
