@@ -22,5 +22,7 @@ if [ -n "${SNAPCRAFT_IN:-}" ]; then
     lxc exec "$SNAPCRAFT_IN" --cwd /root/work -- snapcraft pack --destructive-mode --output /root/work/out.snap
     lxc file pull "$SNAPCRAFT_IN/root/work/out.snap" "$here/mm-boosted_${version}_amd64.snap"
 else
-    snapcraft pack --use-lxd --output "$here/mm-boosted_${version}_amd64.snap"
+    # snapcraft refuses an output outside the folder it builds in
+    snapcraft pack --use-lxd --output out.snap
+    mv out.snap "$here/mm-boosted_${version}_amd64.snap"
 fi
