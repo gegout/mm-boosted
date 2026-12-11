@@ -371,6 +371,31 @@ Electron does not report such a view as unresponsive.
   A row whose message a listed request already points at is left out.
 - Checked by `bench/e2e/mentions.mjs` (5 checks) and unit tests of `listMentioned`.
 
+### "user_updated" events are held back in the views (6.5.7)
+
+- Found on a large server with the view profiles of 6.5.6: the server sends some 130
+  `user_updated` events in ten minutes (anybody's profile or status text, to everybody), and
+  the web app answers each by working out the names of all group conversations again,
+  searching the whole list of users once per participant. Views were busy with this for
+  10 to 14 seconds at a time when catching up.
+- `wrapSockets` (`app/preload/socketWrapper.ts`, run in the page's world by the preload)
+  replaces the page's WebSocket. An update about somebody else is kept, the latest per
+  person, and all are handed to the web app's store in one action
+  (`RECEIVED_PROFILES_LIST`) every five minutes: one round of work instead of one per event.
+- The web app counts events and reconnects when a number is missing, so the held event is
+  replaced by an empty event of an unknown kind (`mm_boosted_held`) with the same number.
+- An update about the user passes untouched. So does everything when `window.store` is
+  missing or refuses the action. `MM_BOOSTED_USER_UPDATES=all` switches the filter off;
+  `MM_BOOSTED_USER_UPDATES_EVERY_MS` sets the interval.
+- Cost: another person's new name, picture or status text shows up to five minutes late in
+  a view, and a custom emoji in a status text is not fetched ahead. Online and away states
+  travel in another event and are not affected.
+- The function is handed over as text and may use nothing outside its body: no object
+  spread, which compiles into a call to an outside helper.
+- The `activity` log line gives, per view, the events held, the profiles handed over and in
+  how many rounds.
+- Checked by `bench/e2e/userupdates.mjs` against the real web app (7 checks) and unit tests.
+
 ### Text cursor stops blinking when idle
 
 A focused text field keeps its cursor blinking for as long as the window has focus, which

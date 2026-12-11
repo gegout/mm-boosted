@@ -2,7 +2,7 @@
 // See LICENSE.txt for license information.
 
 import type {IpcMainInvokeEvent} from 'electron';
-import {app, ipcMain} from 'electron';
+import {app, ipcMain, webContents} from 'electron';
 
 import {searchScript} from 'app/boosted/messageSearch';
 import {addMenuScript, DIALOG_IS_OPEN, SHORTCUT, type NewConversation} from 'app/boosted/newConversation';
@@ -50,6 +50,7 @@ import settingsStore from 'main/boosted/settingsStore';
 import IdleFreezer from './idleFreezer';
 
 const log = new Logger('BoostedWindows');
+const USER_UPDATES = 'window.mmBoostedUserUpdates ? window.mmBoostedUserUpdates() : undefined';
 const ACTIVITY_EVERY_MS = Number(process.env.MM_BOOSTED_ACTIVITY_EVERY_MS) || 10 * 60 * 1000;
 
 type ListKind = Exclude<BoostedWindowKind, 'main'>;
@@ -205,12 +206,29 @@ export class BoostedWindows {
             }
             const events = this.service.takeEventCounts();
             const metrics = app.getAppMetrics();
-            log.info('activity', {
-                minutes: Math.round(ACTIVITY_EVERY_MS / 60000),
-                events,
-                views: IdleFreezer.takeActivity(),
-                cpuPercent: Math.round(metrics.reduce((sum, m) => sum + m.cpu.percentCPUUsage, 0)),
-                memoryMiB: Math.round(metrics.reduce((sum, m) => sum + m.memory.workingSetSize, 0) / 1024),
+
+            // Each view also says how many "user_updated" events it has held back since it
+            // loaded and how many profiles it handed to the web app, in how many rounds (see
+            // wrapSockets). A sleeping view does not answer: it is not waited for.
+            const asked = (id: number) => {
+                const contents = webContents.fromId(id);
+                if (!contents || contents.isDestroyed()) {
+                    return Promise.resolve(undefined);
+                }
+                return Promise.race([
+                    contents.executeJavaScript(USER_UPDATES, true).catch(() => undefined),
+                    new Promise((resolve) => setTimeout(resolve, 1000, undefined)),
+                ]);
+            };
+            const views = IdleFreezer.takeActivity();
+            Promise.all(views.map((view) => asked(view.id))).then((userUpdates) => {
+                log.info('activity', {
+                    minutes: Math.round(ACTIVITY_EVERY_MS / 60000),
+                    events,
+                    views: views.map((view, index) => (userUpdates[index] ? {...view, userUpdates: userUpdates[index]} : view)),
+                    cpuPercent: Math.round(metrics.reduce((sum, m) => sum + m.cpu.percentCPUUsage, 0)),
+                    memoryMiB: Math.round(metrics.reduce((sum, m) => sum + m.memory.workingSetSize, 0) / 1024),
+                });
             });
         }, ACTIVITY_EVERY_MS).unref();
 

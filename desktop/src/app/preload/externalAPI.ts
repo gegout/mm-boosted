@@ -59,6 +59,10 @@ import {
 
 import type {ExternalAPI} from 'types/externalAPI';
 
+import {wrapSockets} from './socketWrapper';
+
+const USER_UPDATES_EVERY_MS = 5 * 60 * 1000;
+
 const createListener: ExternalAPI['createListener'] = (channel: string, listener: (...args: never[]) => void) => {
     const listenerWithEvent = (_: IpcRendererEvent, ...args: unknown[]) =>
         listener(...args as never[]);
@@ -295,34 +299,13 @@ setInterval(() => {
 // sleep for long (see IdleFreezer) closes its connections first; the web app then does on
 // waking what it does after any loss of connection, which is to ask the server where things
 // stand. The page's connections are only known to the page, so they are counted there.
+//
+// The same replacement of the page's WebSocket holds back the "user_updated" events about
+// other people and hands them over together (see wrapSockets).
+// MM_BOOSTED_USER_UPDATES=all lets every event through as the server sends it.
 contextBridge.executeInMainWorld({
-    func: () => {
-        const w = window as unknown as {mmBoostedHangUp?: () => number};
-        if (w.mmBoostedHangUp || typeof WebSocket === 'undefined') {
-            return;
-        }
-        const Native = WebSocket;
-        const open = new Set<WebSocket>();
-        class Counted extends Native {
-            constructor(url: string | URL, protocols?: string | string[]) {
-                super(url, protocols);
-                open.add(this);
-                this.addEventListener('close', () => open.delete(this));
-            }
-        }
-        window.WebSocket = Counted;
-        w.mmBoostedHangUp = () => {
-            const count = open.size;
-            open.forEach((socket) => {
-                try {
-                    socket.close();
-                } catch {
-                    // closed already
-                }
-            });
-            return count;
-        };
-    },
+    func: wrapSockets,
+    args: [Number(process.env.MM_BOOSTED_USER_UPDATES_EVERY_MS) || USER_UPDATES_EVERY_MS, process.env.MM_BOOSTED_USER_UPDATES !== 'all'],
 });
 
 // Do not allow window.close to be called from the renderer process
