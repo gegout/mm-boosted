@@ -97,12 +97,17 @@ describe('app/boosted/viewWatchdog', () => {
     it('writes down where a stopped page is', async () => {
         const contents = makeContents();
         watchView(contents, jest.fn());
+        await jest.advanceTimersByTimeAsync(GIVE_UP_AFTER_MS / 5); // it has answered once: the debugger is ready
+        contents.debugger.emit('message', {}, 'Debugger.scriptParsed', {scriptId: '7', url: 'https://chat.example.com/static/plugin.js'});
         contents.emit('unresponsive');
-        contents.debugger.emit('message', {}, 'Debugger.paused', {callFrames: [{functionName: 'spin', url: 'https://chat.example.com/static/main.abc.js?x=1', location: {lineNumber: 1, columnNumber: 41}}]});
+        contents.debugger.emit('message', {}, 'Debugger.paused', {callFrames: [
+            {functionName: 'spin', url: 'https://chat.example.com/static/main.abc.js?x=1', location: {lineNumber: 1, columnNumber: 41}},
+            {functionName: '', url: '', location: {scriptId: '7', lineNumber: 0, columnNumber: 0}},
+        ]});
         for (let i = 0; i < 6; i++) {
             await Promise.resolve(); // eslint-disable-line no-await-in-loop
         }
-        expect(new (require('common/log').Logger)().warn).toHaveBeenCalledWith('the view that stopped responding is in', {stack: ['spin main.abc.js:2:42']});
+        expect(new (require('common/log').Logger)().warn).toHaveBeenCalledWith('the view that stopped responding is in', expect.objectContaining({look: 1, stack: ['spin main.abc.js:2:42', '(anonymous) plugin.js:1:1']}));
         expect(contents.debugger.sendCommand).toHaveBeenCalledWith('Debugger.resume');
         contents.emit('destroyed');
     });

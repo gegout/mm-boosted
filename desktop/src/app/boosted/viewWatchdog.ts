@@ -17,6 +17,9 @@ const BEAT_MS = Math.min(5000, Math.max(250, Math.round(GIVE_UP_AFTER_MS / 9)));
 const SLOW_AFTER_MS = BEAT_MS * 2;
 const STACK_WAIT_MS = 5000;
 const STACK_DEPTH = 14;
+const STACK_LOOKS = 4;
+const STACK_EVERY_MS = Math.min(3000, BEAT_MS);
+const MAX_SCRIPTS = 5000;
 const RELOAD_GRACE_MS = 15 * 1000; // a view just loaded again is given time to start
 
 /**
@@ -83,7 +86,7 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
             dbg.sendCommand('Debugger.pause').catch(() => {});
             const params = await paused;
             return (params.callFrames ?? []).slice(0, STACK_DEPTH).map((frame: any) => {
-                const file = String(frame.url ?? '').split(/[?#]/)[0].split('/').pop() || '(page)';
+                const file = scripts.get(frame.location?.scriptId) || nameOf(frame.url) || '(page)';
                 return `${frame.functionName || '(anonymous)'} ${file}:${(frame.location?.lineNumber ?? 0) + 1}:${(frame.location?.columnNumber ?? 0) + 1}`;
             });
         } catch {
@@ -100,6 +103,8 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
     // A busy page takes one order only, to stop where it is, and only when it was told
     // beforehand that such orders may come. So it is told when it has loaded. Nothing else is
     // asked of the debugger: a page that stops for any other reason is sent on its way.
+    const scripts = new Map<string, string>();
+    const nameOf = (url: unknown) => String(url ?? '').split(/[?#]/)[0].split('/').pop()?.slice(0, 60) ?? '';
     let prepared = false;
     let listening = false;
     let pausing = false;
@@ -111,9 +116,15 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
         prepared = true;
         if (!listening) {
             listening = true;
-            dbg.on('message', (_event: unknown, method: string) => {
+            dbg.on('message', (_event: unknown, method: string, params: any) => {
                 if (method === 'Debugger.paused' && !pausing) {
                     dbg.sendCommand('Debugger.resume').catch(() => {});
+                } else if (method === 'Debugger.scriptParsed' && params?.scriptId && params.url) {
+                    // A place in a script is told by the script's number; its file is told once, here.
+                    if (scripts.size >= MAX_SCRIPTS) {
+                        scripts.clear();
+                    }
+                    scripts.set(params.scriptId, nameOf(params.url));
                 }
             });
             dbg.on('detach', () => {
@@ -126,6 +137,7 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
     };
 
     let graceUntil = 0;
+    let events = 0;
     const stopped = () => {
         if (timer || contents.isDestroyed() || isAsleep() || Date.now() < graceUntil) {
             return;
@@ -133,11 +145,29 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
         since = Date.now();
         log.warn('a view stopped responding', describe());
         if (process.env.MM_BOOSTED_NO_VIEW_STACK !== '1') {
-            whereItIs().then((stack) => {
-                if (stack?.length) {
-                    log.warn('the view that stopped responding is in', {stack});
+            // Looked at a few times, a moment apart: one place says where it is, several say
+            // whether it moves. Every other time the first look waits, to tell a page that
+            // answers by itself from one that answers because it was looked at.
+            const started = since;
+            events++;
+            const look = (n: number) => {
+                if (since !== started || contents.isDestroyed()) {
+                    return;
                 }
-            });
+                whereItIs().then((stack) => {
+                    if (stack?.length) {
+                        log.warn('the view that stopped responding is in', {look: n, afterMs: Date.now() - started, stack});
+                    }
+                    if (n < STACK_LOOKS) {
+                        setTimeout(() => look(n + 1), STACK_EVERY_MS);
+                    }
+                });
+            };
+            if (events % 2) {
+                look(1);
+            } else {
+                setTimeout(() => look(1), STACK_EVERY_MS);
+            }
         }
         timer = setTimeout(() => {
             timer = undefined;
@@ -170,7 +200,7 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
     };
     const answers = () => {
         if (timer) {
-            log.info('the view responds again', {afterSeconds: Math.round((Date.now() - since) / 1000)});
+            log.info('the view responds again', {afterMs: Date.now() - since});
         }
         settled();
     };
