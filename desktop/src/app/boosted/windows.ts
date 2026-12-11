@@ -50,6 +50,7 @@ import settingsStore from 'main/boosted/settingsStore';
 import IdleFreezer from './idleFreezer';
 
 const log = new Logger('BoostedWindows');
+const ACTIVITY_EVERY_MS = Number(process.env.MM_BOOSTED_ACTIVITY_EVERY_MS) || 10 * 60 * 1000;
 
 type ListKind = Exclude<BoostedWindowKind, 'main'>;
 type PanelKind = 'profile' | 'settings';
@@ -194,6 +195,24 @@ export class BoostedWindows {
         this.service.on('state', this.broadcast);
         this.service.on('session-ended', this.handleSessionEnded);
         this.service.on('server-event', IdleFreezer.serverEvent);
+
+        // What the application costs depends on what the server sends and on how long the
+        // views are awake for it: one line about both, now and then, tells a quiet hour from a
+        // busy one afterwards. Kinds of events and counts only.
+        setInterval(() => {
+            if (!this.service.isRunning) {
+                return;
+            }
+            const events = this.service.takeEventCounts();
+            const metrics = app.getAppMetrics();
+            log.info('activity', {
+                minutes: Math.round(ACTIVITY_EVERY_MS / 60000),
+                events,
+                views: IdleFreezer.takeActivity(),
+                cpuPercent: Math.round(metrics.reduce((sum, m) => sum + m.cpu.percentCPUUsage, 0)),
+                memoryMiB: Math.round(metrics.reduce((sum, m) => sum + m.memory.workingSetSize, 0) / 1024),
+            });
+        }, ACTIVITY_EVERY_MS).unref();
 
         // One view listens to everything the server sends: the one that speaks for the server.
         // A list view that is not it follows the conversation it shows, while it can be seen.

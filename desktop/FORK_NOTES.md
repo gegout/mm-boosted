@@ -286,6 +286,33 @@ of a core for each view, growing with time).
 - The unshown-window guard does nothing under GNOME and KDE, where the compositor tells a
   window that it is no longer shown: it had minimised a window that was only covered.
 
+### The listening view rests too (6.5.4)
+
+Found over a night on a large server with 6.5.3: nobody at the machine, one list window open,
+30% of a core and 1.25 GB for eight hours. The view that listens for the server was woken by
+every event, and on such a server events never stop, so it never slept. The same evening a
+view stopped answering for two and a half minutes and the watchdog of 6.5.3 said nothing:
+Electron does not report such a view as unresponsive.
+
+- Once nobody has used the application for five minutes (`MM_BOOSTED_BACKGROUND_AFTER_MS`),
+  the listening view is woken at once only by what the person would want to know now: a
+  message in a direct or group conversation, a message that mentions them or answers a thread
+  they follow, an event sent to them alone (`isUrgentEvent`). It is then awake for twenty
+  seconds. Everything else it catches up with every three minutes
+  (`MM_BOOSTED_FOLLOW_EVERY_MS`); its connection stays open, so nothing is lost. A
+  notification for a channel set to notify on every message can so be up to three minutes
+  late while the application is not in use. `MM_BOOSTED_LISTENER_ALWAYS=1` brings back the
+  old behaviour. Measured with `bench/e2e/loadprobe.mjs --channels-only --rate 10`: 55% of a
+  core before the view rests, 6% while it does, one half minute at 53% for each catch-up.
+- `ViewWatchdog` asks every awake view for a sign of life every five seconds. One that owes
+  an answer for ten seconds is written to the log with the place its script is in (function,
+  file, line: the debugger is enabled on each view for this, and a page that pauses for any
+  other reason is resumed at once; `MM_BOOSTED_NO_VIEW_STACK=1` switches it off). After 45
+  seconds it is loaded again as before. Checked by `bench/e2e/stuckprobe.mjs`.
+- Every ten minutes one `activity` line in the log: the kinds of events the server sent and
+  how many, the share of the time each view was awake, CPU and memory of the application
+  (`MM_BOOSTED_ACTIVITY_EVERY_MS`). No names, no text.
+
 ### Text cursor stops blinking when idle
 
 A focused text field keeps its cursor blinking for as long as the window has focus, which

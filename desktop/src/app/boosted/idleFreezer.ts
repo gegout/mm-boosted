@@ -24,6 +24,10 @@ export const BACKGROUND_AFTER_MS = Number(process.env.MM_BOOSTED_BACKGROUND_AFTE
 // window nobody uses then costs a fraction of what a view that is always awake costs.
 export const FOLLOW_EVERY_MS = Number(process.env.MM_BOOSTED_FOLLOW_EVERY_MS) || 3 * 60 * 1000;
 export const FOLLOW_FOR_MS = Math.min(20 * 1000, Math.round(FOLLOW_EVERY_MS / 3));
+
+// The listening view rests the same way while nobody uses the application, except that what
+// is urgent wakes it at once. Set MM_BOOSTED_LISTENER_ALWAYS=1 to have every event wake it.
+const LISTENER_RESTS = process.env.MM_BOOSTED_LISTENER_ALWAYS !== '1';
 const HANG_UP = '(() => { const hangUp = window.mmBoostedHangUp; return hangUp ? hangUp() : -1; })()';
 const HANG_UP_SETTLE_MS = 300;
 const POINTER_ECHO_MS = 2000;
@@ -49,6 +53,9 @@ type Entry = {
     changing: boolean;
     lastWhy?: string;
     requests: Map<string, number>; // request id -> start time
+    awakeSince: number; // for the line about activity in the log
+    awakeMs: number;
+    wakes: number;
 };
 
 /**
@@ -93,7 +100,7 @@ export class IdleFreezer {
             return;
         }
         const id = contents.id;
-        const entry: Entry = {contents, view, lastActive: Date.now(), lastUsed: Date.now(), lastFollow: 0, followPending: false, frozen: false, changedAt: 0, attached: false, changing: false, requests: new Map()};
+        const entry: Entry = {contents, view, lastActive: Date.now(), lastUsed: Date.now(), lastFollow: 0, followPending: false, frozen: false, changedAt: 0, attached: false, changing: false, requests: new Map(), awakeSince: Date.now(), awakeMs: 0, wakes: 0};
         this.entries.set(id, entry);
         contents.on('input-event', (_event, input) => {
             // Hiding and showing a page that lies under the pointer makes the browser tell it
@@ -153,12 +160,27 @@ export class IdleFreezer {
      * The server sent something. The listening view is woken for it, and so is a view somebody
      * used a moment ago; any other only when it is about the conversation it shows.
      */
-    serverEvent = (event?: unknown, channelId?: unknown) => {
+    serverEvent = (event?: unknown, channelId?: unknown, urgent?: unknown) => {
         const now = Date.now();
         const reason = typeof event === 'string' ? event : 'server event';
         for (const entry of this.entries.values()) {
-            if (this.isListener(entry.contents) || now - entry.lastUsed < BACKGROUND_AFTER_MS) {
+            if (now - entry.lastUsed < BACKGROUND_AFTER_MS) {
                 this.touch(entry, reason, false);
+            } else if (this.isListener(entry.contents)) {
+                // Nobody uses the application. What the person would want to know now (a
+                // direct message, a mention) wakes the listening view at once, for as long as
+                // telling them takes; the rest it catches up with every few minutes.
+                if (urgent || !LISTENER_RESTS) {
+                    this.touch(entry, reason, false);
+                    if (LISTENER_RESTS) {
+                        entry.followPending = false;
+                        entry.lastFollow = now;
+                        entry.lastActive = now - Math.max(0, QUIET_MS - FOLLOW_FOR_MS);
+                    }
+                } else {
+                    entry.followPending = true;
+                    this.follow(entry, now);
+                }
             } else if (typeof channelId === 'string' && channelId && this.shownChannel(entry.contents) === channelId) {
                 entry.followPending = true;
                 this.follow(entry, now);
@@ -168,6 +190,10 @@ export class IdleFreezer {
 
     private follow = (entry: Entry, now: number) => {
         if (!entry.followPending || now - entry.lastFollow < FOLLOW_EVERY_MS) {
+            return;
+        }
+        if (!entry.frozen) {
+            entry.followPending = false; // awake anyway: it hears this itself, and sleeps when its time is up
             return;
         }
         entry.followPending = false;
@@ -185,6 +211,22 @@ export class IdleFreezer {
             this.touch(entry, 'wake');
         }
     };
+
+    /** How long each view was awake since the last call, as a share of that time, and how often it was woken. */
+    takeActivity = () => {
+        const now = Date.now();
+        const span = Math.max(1, now - this.activitySince);
+        this.activitySince = now;
+        return [...this.entries.values()].map((entry) => {
+            const awake = entry.awakeMs + (entry.frozen ? 0 : now - entry.awakeSince);
+            const line = {id: entry.contents.id, listener: this.isListener(entry.contents), awakePercent: Math.min(100, Math.round((awake * 100) / span)), wakes: entry.wakes};
+            entry.awakeMs = 0;
+            entry.awakeSince = now;
+            entry.wakes = 0;
+            return line;
+        });
+    };
+    private activitySince = Date.now();
 
     isFrozen = (contents: WebContents) => Boolean(this.entries.get(contents.id)?.frozen);
 
@@ -248,6 +290,12 @@ export class IdleFreezer {
         if (contents.isDestroyed() || !entry.attached) {
             entry.frozen = false;
             return;
+        }
+        if (frozen && !entry.frozen) {
+            entry.awakeMs += Date.now() - entry.awakeSince;
+        } else if (!frozen && entry.frozen) {
+            entry.awakeSince = Date.now();
+            entry.wakes++;
         }
         entry.frozen = frozen;
         entry.changedAt = Date.now();

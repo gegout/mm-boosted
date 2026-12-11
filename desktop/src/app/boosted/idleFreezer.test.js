@@ -157,6 +157,48 @@ describe('app/boosted/idleFreezer', () => {
             listener.emit('destroyed');
         });
 
+        it('the listening view rests too once nobody uses the application, but for what is urgent', async () => {
+            const listener = makeContents();
+            freezer.isListener = (c) => c === listener;
+            freezer.track(listener);
+            listener.emit('did-finish-load');
+            const wakes = () => states(listener).filter((state) => state === 'active').length;
+
+            // In use a moment ago: every event keeps it awake.
+            for (let t = 0; t < BACKGROUND_AFTER_MS - 10000; t += 10000) {
+                jest.advanceTimersByTime(10000);
+                freezer.serverEvent('typing');
+            }
+            await flush();
+            expect(states(listener)).toEqual([]);
+
+            // Not used for a while: the same events no longer do.
+            for (let t = 0; t < QUIET_MS + 40000; t += 10000) {
+                jest.advanceTimersByTime(10000);
+                freezer.serverEvent('typing');
+                await flush(); // eslint-disable-line no-await-in-loop
+            }
+            expect(freezer.isFrozen(listener)).toBe(true);
+
+            // A mention wakes it at once, for a short while.
+            jest.advanceTimersByTime(1000);
+            const before = wakes();
+            freezer.serverEvent('posted', 'somewhere', true);
+            expect(freezer.isFrozen(listener)).toBe(false);
+            expect(wakes()).toBe(before + 1);
+            jest.advanceTimersByTime(FOLLOW_FOR_MS + 20000);
+            await flush();
+            expect(freezer.isFrozen(listener)).toBe(true);
+
+            // The rest it catches up with every few minutes.
+            freezer.serverEvent('typing');
+            expect(freezer.isFrozen(listener)).toBe(true);
+            jest.advanceTimersByTime(FOLLOW_EVERY_MS);
+            await flush();
+            expect(wakes()).toBe(before + 2);
+            listener.emit('destroyed');
+        });
+
         it('sleeps through server events, except those about the conversation it shows', async () => {
             freezer.shownChannel = () => 'shown';
             jest.advanceTimersByTime(BACKGROUND_AFTER_MS + QUIET_MS + 20000);

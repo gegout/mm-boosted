@@ -22,6 +22,7 @@ import {
     tasksByEndpoint,
     validateSettings,
     visiblePosts,
+    isUrgentEvent,
     plainText,
 } from 'common/boosted/analysis';
 
@@ -418,5 +419,27 @@ describe('extractJSON', () => {
         expect(() => extractJSON('no json here')).toThrow('did not return JSON');
         expect(() => extractJSON('{"a": 1')).toThrow('did not return JSON');
         expect(() => extractJSON('{a: 1} x')).toThrow('cannot be read');
+    });
+});
+
+describe('isUrgentEvent', () => {
+    const me = 'me00000000000000000000000a';
+    it('takes direct messages, mentions and followed threads for urgent', () => {
+        expect(isUrgentEvent({event: 'posted', data: {channel_type: 'D'}}, me)).toBe(true);
+        expect(isUrgentEvent({event: 'posted', data: {channel_type: 'G'}}, me)).toBe(true);
+        expect(isUrgentEvent({event: 'posted', data: {}}, me, 'D')).toBe(true);
+        expect(isUrgentEvent({event: 'posted', data: {channel_type: 'O', mentions: JSON.stringify(['other', me])}}, me)).toBe(true);
+        expect(isUrgentEvent({event: 'posted', data: {channel_type: 'P', followers: JSON.stringify([me])}}, me)).toBe(true);
+        expect(isUrgentEvent({event: 'direct_added', data: {}}, me)).toBe(true);
+        expect(isUrgentEvent({event: 'custom_com.mattermost.calls_call_start', data: {}, broadcast: {}}, me, 'D')).toBe(true);
+        expect(isUrgentEvent({event: 'custom_plugin_x', data: {}, broadcast: {user_id: me}}, me)).toBe(true);
+    });
+    it('takes the rest for something that can wait', () => {
+        expect(isUrgentEvent({event: 'posted', data: {channel_type: 'O', mentions: JSON.stringify(['other'])}}, me)).toBe(false);
+        expect(isUrgentEvent({event: 'posted', data: {channel_type: 'O', mentions: 'not json'}}, me)).toBe(false);
+        expect(isUrgentEvent({event: 'typing', data: {}}, me, 'D')).toBe(false);
+        expect(isUrgentEvent({event: 'user_updated', data: {}}, me)).toBe(false);
+        expect(isUrgentEvent({event: 'custom_com.mattermost.calls_user_joined', data: {}, broadcast: {}}, me, 'O')).toBe(false);
+        expect(isUrgentEvent({}, me)).toBe(false);
     });
 });

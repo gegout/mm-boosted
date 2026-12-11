@@ -936,3 +936,37 @@ export function tasksByEndpoint(settings: BoostedSettings, conversationType: str
     }
     return out;
 }
+
+/**
+ * Whether the person would want to know of an event from the server now, even while they are
+ * not using the application. `knownType` is the type of the channel when the event does not say.
+ */
+export function isUrgentEvent(message: {event?: unknown; data?: Record<string, unknown>; broadcast?: {user_id?: unknown}}, me?: string, knownType?: string): boolean {
+    const event = typeof message?.event === 'string' ? message.event : '';
+    const data = message?.data ?? {};
+    if (event === 'ephemeral_message' || event === 'open_dialog' || event === 'direct_added' || event === 'group_added') {
+        return true;
+    }
+    const channelType = typeof data.channel_type === 'string' ? data.channel_type : knownType;
+    const direct = channelType === 'D' || channelType === 'G';
+    if (event === 'posted') {
+        if (direct) {
+            return true;
+        }
+        const ids = (value: unknown): unknown[] => {
+            try {
+                const list = typeof value === 'string' ? JSON.parse(value) : value;
+                return Array.isArray(list) ? list : [];
+            } catch {
+                return [];
+            }
+        };
+        return Boolean(me && (ids(data.mentions).includes(me) || ids(data.followers).includes(me)));
+    }
+    if (event.startsWith('custom_')) {
+        // A plugin's event (a call that rings, for one): when it is about a direct
+        // conversation or sent to this person only.
+        return direct || Boolean(me && message.broadcast?.user_id === me);
+    }
+    return false;
+}

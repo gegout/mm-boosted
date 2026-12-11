@@ -5,6 +5,10 @@ import {EventEmitter} from 'events';
 
 import {GIVE_UP_AFTER_MS, watchView} from 'app/boosted/viewWatchdog';
 
+jest.mock('common/log', () => {
+    const shared = {info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn()};
+    return {Logger: jest.fn(() => shared)};
+});
 jest.mock('electron', () => ({app: {getAppMetrics: jest.fn(() => [{pid: 42, cpu: {percentCPUUsage: 116.2}, memory: {workingSetSize: 1048576}}])}}));
 
 function makeContents() {
@@ -13,6 +17,12 @@ function makeContents() {
     contents.getOSProcessId = () => 42;
     contents.getURL = () => 'https://chat.example.com/team/messages/@somebody';
     contents.forcefullyCrashRenderer = jest.fn();
+    contents.isLoading = () => false;
+    contents.isCrashed = () => false;
+    contents.executeJavaScript = jest.fn().mockResolvedValue(1);
+    contents.debugger = new EventEmitter();
+    contents.debugger.isAttached = () => true;
+    contents.debugger.sendCommand = jest.fn().mockResolvedValue({});
     return contents;
 }
 
@@ -34,7 +44,7 @@ describe('app/boosted/viewWatchdog', () => {
         expect(reload).toHaveBeenCalledWith('https://chat.example.com/team/messages/@somebody');
     });
 
-    it('leaves alone a view that answers again in time, and one that sleeps', () => {
+    it('leaves alone a view that answers again in time, and one that sleeps', async () => {
         const contents = makeContents();
         const reload = jest.fn();
         let asleep = false;
@@ -42,11 +52,58 @@ describe('app/boosted/viewWatchdog', () => {
         contents.emit('unresponsive');
         jest.advanceTimersByTime(GIVE_UP_AFTER_MS - 1000);
         contents.emit('responsive');
-        jest.advanceTimersByTime(GIVE_UP_AFTER_MS);
+        await jest.advanceTimersByTimeAsync(GIVE_UP_AFTER_MS);
         asleep = true;
         contents.emit('unresponsive');
-        jest.advanceTimersByTime(GIVE_UP_AFTER_MS * 2);
+        await jest.advanceTimersByTimeAsync(GIVE_UP_AFTER_MS * 2);
         expect(contents.forcefullyCrashRenderer).not.toHaveBeenCalled();
         expect(reload).not.toHaveBeenCalled();
+    });
+
+    it('asks the page for a sign of life, and takes one that does not come for a page that stopped', async () => {
+        const contents = makeContents();
+        const reload = jest.fn();
+        let answer;
+        contents.executeJavaScript = jest.fn(() => new Promise((resolve) => {
+            answer = resolve;
+        }));
+        watchView(contents, reload);
+        jest.advanceTimersByTime(GIVE_UP_AFTER_MS / 2);
+        expect(contents.executeJavaScript).toHaveBeenCalledTimes(1); // not asked again while one is owed
+        expect(contents.debugger.sendCommand).toHaveBeenCalledWith('Debugger.pause');
+
+        // It answers after all: nothing is done to it.
+        contents.executeJavaScript = jest.fn().mockResolvedValue(1);
+        answer(1);
+        await jest.advanceTimersByTimeAsync(GIVE_UP_AFTER_MS * 2);
+        expect(contents.forcefullyCrashRenderer).not.toHaveBeenCalled();
+        contents.emit('destroyed');
+    });
+
+    it('loads again a page that never answers, and asks nothing of one that sleeps', () => {
+        const contents = makeContents();
+        const reload = jest.fn();
+        let asleep = true;
+        contents.executeJavaScript = jest.fn(() => new Promise(() => {}));
+        watchView(contents, reload, () => asleep);
+        jest.advanceTimersByTime(GIVE_UP_AFTER_MS * 2);
+        expect(contents.executeJavaScript).not.toHaveBeenCalled();
+        asleep = false;
+        jest.advanceTimersByTime(GIVE_UP_AFTER_MS * 1.5);
+        expect(contents.forcefullyCrashRenderer).toHaveBeenCalledTimes(1);
+        contents.emit('destroyed');
+    });
+
+    it('writes down where a stopped page is', async () => {
+        const contents = makeContents();
+        watchView(contents, jest.fn());
+        contents.emit('unresponsive');
+        contents.debugger.emit('message', {}, 'Debugger.paused', {callFrames: [{functionName: 'spin', url: 'https://chat.example.com/static/main.abc.js?x=1', location: {lineNumber: 1, columnNumber: 41}}]});
+        for (let i = 0; i < 6; i++) {
+            await Promise.resolve(); // eslint-disable-line no-await-in-loop
+        }
+        expect(new (require('common/log').Logger)().warn).toHaveBeenCalledWith('the view that stopped responding is in', {stack: ['spin main.abc.js:2:42']});
+        expect(contents.debugger.sendCommand).toHaveBeenCalledWith('Debugger.resume');
+        contents.emit('destroyed');
     });
 });

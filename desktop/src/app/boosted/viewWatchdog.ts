@@ -11,6 +11,14 @@ const log = new Logger('ViewWatchdog');
 // A page that stays unresponsive this long is not coming back by itself.
 export const GIVE_UP_AFTER_MS = Number(process.env.MM_BOOSTED_UNRESPONSIVE_MS) || 45 * 1000;
 
+// A page is asked for a sign of life this often, and has stopped responding when one takes
+// longer than this. A page that sleeps is not asked.
+const BEAT_MS = Math.min(5000, Math.max(250, Math.round(GIVE_UP_AFTER_MS / 9)));
+const SLOW_AFTER_MS = BEAT_MS * 2;
+const STACK_WAIT_MS = 5000;
+const STACK_DEPTH = 14;
+const RELOAD_GRACE_MS = 15 * 1000; // a view just loaded again is given time to start
+
 /**
  * Watches a Mattermost view for a page that stops answering (a script that never ends, or a
  * page out of memory): the window then shows the conversation and ignores every click.
@@ -53,12 +61,84 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
         since = 0;
     };
 
-    contents.on('unresponsive', () => {
-        if (timer || contents.isDestroyed() || isAsleep()) {
+    // Where the page's script is at this moment. The debugging interface can stop a script
+    // that never returns and say where it stands, which is the one thing that names the cause.
+    const whereItIs = async (): Promise<string[] | undefined> => {
+        const dbg = contents.debugger;
+        if (!dbg.isAttached()) {
+            return undefined;
+        }
+        let onMessage: ((event: unknown, method: string, params: any) => void) | undefined;
+        try {
+            const paused = new Promise<any>((resolve, reject) => {
+                onMessage = (_event, method, params) => {
+                    if (method === 'Debugger.paused') {
+                        resolve(params);
+                    }
+                };
+                dbg.on('message', onMessage);
+                setTimeout(() => reject(new Error('no answer')), STACK_WAIT_MS);
+            });
+            pausing = true;
+            dbg.sendCommand('Debugger.pause').catch(() => {});
+            const params = await paused;
+            return (params.callFrames ?? []).slice(0, STACK_DEPTH).map((frame: any) => {
+                const file = String(frame.url ?? '').split(/[?#]/)[0].split('/').pop() || '(page)';
+                return `${frame.functionName || '(anonymous)'} ${file}:${(frame.location?.lineNumber ?? 0) + 1}:${(frame.location?.columnNumber ?? 0) + 1}`;
+            });
+        } catch {
+            return undefined;
+        } finally {
+            if (onMessage) {
+                dbg.removeListener('message', onMessage);
+            }
+            pausing = false;
+            dbg.sendCommand('Debugger.resume').catch(() => {});
+        }
+    };
+
+    // A busy page takes one order only, to stop where it is, and only when it was told
+    // beforehand that such orders may come. So it is told when it has loaded. Nothing else is
+    // asked of the debugger: a page that stops for any other reason is sent on its way.
+    let prepared = false;
+    let listening = false;
+    let pausing = false;
+    const prepare = () => {
+        const dbg = contents.debugger;
+        if (prepared || process.env.MM_BOOSTED_NO_VIEW_STACK === '1' || contents.isDestroyed() || !dbg.isAttached()) {
+            return;
+        }
+        prepared = true;
+        if (!listening) {
+            listening = true;
+            dbg.on('message', (_event: unknown, method: string) => {
+                if (method === 'Debugger.paused' && !pausing) {
+                    dbg.sendCommand('Debugger.resume').catch(() => {});
+                }
+            });
+            dbg.on('detach', () => {
+                prepared = false;
+            });
+        }
+        dbg.sendCommand('Debugger.enable').catch(() => {
+            prepared = false;
+        });
+    };
+
+    let graceUntil = 0;
+    const stopped = () => {
+        if (timer || contents.isDestroyed() || isAsleep() || Date.now() < graceUntil) {
             return;
         }
         since = Date.now();
         log.warn('a view stopped responding', describe());
+        if (process.env.MM_BOOSTED_NO_VIEW_STACK !== '1') {
+            whereItIs().then((stack) => {
+                if (stack?.length) {
+                    log.warn('the view that stopped responding is in', {stack});
+                }
+            });
+        }
         timer = setTimeout(() => {
             timer = undefined;
             if (contents.isDestroyed()) {
@@ -77,18 +157,55 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
             } catch (error) {
                 log.warn('could not end the process of a view', {message: (error as Error).message});
             }
+            since = 0;
+            asked = 0;
+            prepared = false; // a new process knows nothing of it
+            graceUntil = Date.now() + RELOAD_GRACE_MS;
             setTimeout(() => {
                 if (!contents.isDestroyed()) {
                     reload(url);
                 }
             }, 500);
         }, GIVE_UP_AFTER_MS);
-    });
-    contents.on('responsive', () => {
+    };
+    const answers = () => {
         if (timer) {
             log.info('the view responds again', {afterSeconds: Math.round((Date.now() - since) / 1000)});
         }
         settled();
-    });
+    };
+    contents.on('unresponsive', stopped);
+    contents.on('responsive', answers);
+
+    // The browser only says a page is unresponsive when input waits for it, and not for every
+    // kind of view. So the page is also asked, every few seconds, to answer: a page whose
+    // script is busy cannot.
+    let asked = 0;
+    const beat = setInterval(() => {
+        if (contents.isDestroyed()) {
+            return;
+        }
+        if (isAsleep() || contents.isLoading() || contents.isCrashed()) {
+            asked = 0; // a sleeping or loading page owes no answer
+            return;
+        }
+        if (asked) {
+            if (Date.now() - asked > SLOW_AFTER_MS) {
+                stopped();
+            }
+            return;
+        }
+        asked = Date.now();
+        contents.executeJavaScript('1', true).then(() => {
+            asked = 0;
+            prepare();
+            if (since) {
+                answers();
+            }
+        }).catch(() => {
+            asked = 0;
+        });
+    }, BEAT_MS);
+    contents.once('destroyed', () => clearInterval(beat));
     contents.once('destroyed', settled);
 }

@@ -2,7 +2,8 @@
 // thread open with a draft in its box, and messages, typing and reactions arriving all the time.
 // Prints CPU by process every half minute, how long each Mattermost view takes to answer, and
 // at the end what each view's JavaScript spent its time in.
-//   node bench/e2e/loadprobe.mjs [--minutes 6] [--rate 4] [--variant dev] [--no-thread]
+//   node bench/e2e/loadprobe.mjs [--minutes 6] [--rate 4] [--variant dev] [--no-thread] [--channels-only]
+// --channels-only: nothing that concerns the person directly arrives (no direct message, no mention).
 import {FIXTURES} from '../lib/app.mjs';
 import {buildFixture, cleanup} from './fixture.mjs';
 import {startProxy} from './proxy.mjs';
@@ -12,6 +13,7 @@ import {Session, sleep} from './lib.mjs';
 const arg = (n, d) => (process.argv.includes('--' + n) ? (process.argv[process.argv.indexOf('--' + n) + 1] ?? true) : d);
 const MINUTES = Number(arg('minutes', 6));
 const RATE = Number(arg('rate', 4)); // events a second
+const CHANNELS_ONLY = process.argv.includes('--channels-only');
 const server = FIXTURES.light.servers[0];
 const u = new URL(server.url);
 const fx = await buildFixture({url: server.url.replace(/\/+$/, ''), container: server.container});
@@ -57,7 +59,7 @@ try {
     const load = (async () => {
         while (!stop) {
             const who = people[sent % people.length];
-            const dmOf = fx.dms[who]?.id;
+            const dmOf = CHANNELS_ONLY ? undefined : fx.dms[who]?.id;
             const roll = sent % 10;
             try {
                 if (roll < 5) {
@@ -68,6 +70,9 @@ try {
                     await fx.api(who, 'POST', '/posts', {channel_id: dmOf, message: `LOAD direct ${sent}`, root_id: who === 'alice' && sent % 20 === 5 ? root.id : ''});
                 } else if (dmOf) {
                     await fx.api(who, 'POST', '/users/me/typing', {channel_id: roll === 7 ? dmOf : places[sent % places.length]});
+                } else {
+                    const place = Object.values(fx.channels)[sent % Object.keys(fx.channels).length].id;
+                    await fx.api(who, 'POST', roll < 7 ? '/posts' : '/users/me/typing', roll < 7 ? {channel_id: place, message: `LOAD more ${sent}`} : {channel_id: place});
                 }
             } catch { /* the load goes on */ }
             sent++;

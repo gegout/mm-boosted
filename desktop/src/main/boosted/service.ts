@@ -17,6 +17,7 @@ import {
     coveredPosts,
     onlyAged,
     displayName,
+    isUrgentEvent,
     isDirect,
     listDirectMessages,
     listSentiments,
@@ -671,7 +672,8 @@ export class BoostedService extends EventEmitter {
         }
         if (WAKING_EVENTS.has(message.event) || message.event.startsWith('custom_')) {
             // The views hear the same event on their own connection: they must be awake for it.
-            this.emit('server-event', message.event, isMattermostId(channelId) ? channelId : undefined);
+            this.countEvent(message.event);
+            this.emit('server-event', message.event, isMattermostId(channelId) ? channelId : undefined, this.isUrgent(message, channelId));
         }
         const relevant = ['posted', 'post_edited', 'post_deleted', 'channel_viewed', 'multiple_channels_viewed', 'post_unread', 'user_added', 'user_removed', 'channel_created', 'channel_deleted', 'channel_updated', 'direct_added', 'group_added', 'thread_updated', 'thread_read_changed', 'channel_member_updated', 'channel_converted', 'channel_restored', 'leave_team', 'added_to_team', 'user_updated'];
         if (message.event === 'draft_created' || message.event === 'draft_updated' || message.event === 'draft_deleted') {
@@ -686,6 +688,24 @@ export class BoostedService extends EventEmitter {
             this.dirty.add(channelId);
         }
         this.scheduleSyncForEvent();
+    };
+
+    /**
+     * Whether the person would want to know of this event now even while they are not using the
+     * application: a message in a direct conversation, a message that mentions them or answers
+     * a thread they follow, something addressed to them alone, a new direct conversation.
+     */
+    private isUrgent = (message: any, channelId: unknown): boolean => isUrgentEvent(message, this.me?.id, isMattermostId(channelId) ? this.channels.get(channelId)?.type : undefined);
+
+    // What the server sent, by kind, since the last line about it in the log.
+    private eventCounts = new Map<string, number>();
+    private countEvent = (event: string) => this.eventCounts.set(event, (this.eventCounts.get(event) ?? 0) + 1);
+
+    /** The events heard since the last call, most frequent first, and forgets them. */
+    takeEventCounts = (): Record<string, number> => {
+        const counts = Object.fromEntries([...this.eventCounts].sort((a, b) => b[1] - a[1]).slice(0, 8));
+        this.eventCounts.clear();
+        return counts;
     };
 
     // ---- model analysis -----------------------------------------------------
