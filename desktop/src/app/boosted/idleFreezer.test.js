@@ -6,6 +6,7 @@ import {EventEmitter} from 'events';
 import {BACKGROUND_AFTER_MS, FOLLOW_EVERY_MS, FOLLOW_FOR_MS, IdleFreezer, QUIET_MS} from 'app/boosted/idleFreezer';
 
 jest.mock('electron', () => ({app: {on: jest.fn()}}));
+jest.mock('app/boosted/viewProfiler', () => ({profileView: jest.fn()}));
 
 let nextId = 1;
 function makeContents() {

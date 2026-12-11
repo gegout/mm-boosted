@@ -335,6 +335,12 @@ Electron does not report such a view as unresponsive.
   answer is now asked through the debugger first (with what the freezer knows of it in the
   log), then told again that it is awake (`IdleFreezer.reassert`), then looked at, a moment
   apart; a view the debugger gets no answer from is at work and is looked at straight away.
+- `ViewProfiler`: when the resting view wakes to catch up, at most every twenty minutes, what
+  its script spends the next seconds in goes to the log: functions, files, and a short piece
+  of the code at the first few places (code of the page, never what it shows). On the large
+  server a catch-up keeps the view busy for ten to twenty seconds at more than a full core,
+  which makes resting worth little there; this is to find what the work is.
+  `MM_BOOSTED_NO_VIEW_PROFILE=1` switches it off.
 
 ### Text cursor stops blinking when idle
 

@@ -9,6 +9,8 @@ import {app} from 'electron';
 
 import {Logger} from 'common/log';
 
+import {profileView} from './viewProfiler';
+
 const log = new Logger('IdleFreezer');
 
 export const QUIET_MS = Number(process.env.MM_BOOSTED_FREEZE_AFTER_MS) || 60 * 1000;
@@ -199,6 +201,10 @@ export class IdleFreezer {
         entry.followPending = false;
         entry.lastFollow = now;
         this.touch(entry, 'its conversation', false);
+        if (this.isListener(entry.contents)) {
+            // What catching up costs is what the resting of this view is worth: looked at now and then.
+            profileView(entry.contents, Math.max(1000, FOLLOW_FOR_MS - 3000), 'catching up');
+        }
 
         // Awake long enough to catch up, not for the usual quiet minute.
         entry.lastActive = now - Math.max(0, QUIET_MS - FOLLOW_FOR_MS);
