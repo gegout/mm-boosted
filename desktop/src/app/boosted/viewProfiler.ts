@@ -12,7 +12,8 @@ const TOP = 12;
 const EXTRACTS = 4;
 const EXTRACT_BEFORE = 40;
 const EXTRACT_AFTER = 120;
-const last = new Map<number, number>();
+const last = new Map<string, number>();
+const running = new Set<number>();
 
 type Node = {id: number; callFrame: {functionName: string; scriptId: string; url: string; lineNumber: number; columnNumber: number}};
 type Profile = {nodes: Node[]; samples?: number[]; timeDeltas?: number[]};
@@ -58,11 +59,16 @@ export function profileView(contents: WebContents, forMs: number, why: string) {
         return;
     }
     const now = Date.now();
-    if (now - (last.get(contents.id) ?? 0) < EVERY_MS) {
+    const key = `${contents.id} ${why}`;
+    if (now - (last.get(key) ?? 0) < EVERY_MS || running.has(contents.id)) {
         return;
     }
-    last.set(contents.id, now);
-    contents.once('destroyed', () => last.delete(contents.id));
+    last.set(key, now);
+    running.add(contents.id);
+    contents.once('destroyed', () => {
+        last.delete(key);
+        running.delete(contents.id);
+    });
     const dbg = contents.debugger;
     const send = (method: string, params?: Record<string, unknown>) => dbg.sendCommand(method, params);
     (async () => {
@@ -88,5 +94,5 @@ export function profileView(contents: WebContents, forMs: number, why: string) {
             }
         }
         log.info('what a view spent its time in', {why, seconds: Math.round(forMs / 1000), ...summary, code: extracts});
-    })().catch((error) => log.debug('could not profile a view', {message: (error as Error).message}));
+    })().catch((error) => log.debug('could not profile a view', {message: (error as Error).message})).finally(() => running.delete(contents.id));
 }

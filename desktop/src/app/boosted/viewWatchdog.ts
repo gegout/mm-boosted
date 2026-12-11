@@ -6,6 +6,8 @@ import {app} from 'electron';
 
 import {Logger} from 'common/log';
 
+import {profileView} from './viewProfiler';
+
 const log = new Logger('ViewWatchdog');
 
 // A page that stays unresponsive this long is not coming back by itself.
@@ -20,6 +22,11 @@ const STACK_DEPTH = 14;
 const STACK_LOOKS = 4;
 const STACK_EVERY_MS = Math.min(3000, BEAT_MS);
 const MAX_SCRIPTS = 5000;
+
+// A view that has just loaded is not loaded again for being busy: the web app is starting.
+const STARTING_MS = Number(process.env.MM_BOOSTED_STARTING_MS) || 4 * 60 * 1000;
+const START_PROFILE_MS = 30 * 1000;
+const RELOAD_AGAIN_AFTER_MS = Number(process.env.MM_BOOSTED_RELOAD_AGAIN_MS) || 10 * 60 * 1000;
 const RELOAD_GRACE_MS = 15 * 1000; // a view just loaded again is given time to start
 
 /**
@@ -137,6 +144,8 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
     };
 
     let graceUntil = 0;
+    let reloadedAt = 0;
+    let startedAt = 0;
     const stopped = () => {
         if (timer || contents.isDestroyed() || isAsleep() || Date.now() < graceUntil) {
             return;
@@ -186,16 +195,30 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
                 look(1);
             })().catch(() => {});
         }
-        timer = setTimeout(() => {
+        const giveUp = () => {
             timer = undefined;
             if (contents.isDestroyed()) {
                 return;
             }
             const state = describe();
+            if (Date.now() - startedAt < STARTING_MS && process.env.MM_BOOSTED_NO_VIEW_RECOVERY !== '1') {
+                // The web app has much to do when it starts, minutes of it on a large account:
+                // loading it again would only make it start over. Looked at again later.
+                log.warn('a view is still not responding, shortly after it loaded: it is given more time', {...state, sinceLoadSeconds: Math.round((Date.now() - startedAt) / 1000)});
+                timer = setTimeout(giveUp, GIVE_UP_AFTER_MS);
+                return;
+            }
             if (process.env.MM_BOOSTED_NO_VIEW_RECOVERY === '1') {
                 log.error('a view is still not responding', state);
                 return;
             }
+            if (Date.now() - reloadedAt < RELOAD_AGAIN_AFTER_MS) {
+                // Loading it again did not help a moment ago (a page that is slow to start on
+                // a large account, for one): doing it over and over would never let it finish.
+                log.error('a view is still not responding, and was loaded again not long ago: it is left to itself', state);
+                return;
+            }
+            reloadedAt = Date.now();
             log.error('a view is still not responding: it is loaded again', state);
             let url: string | undefined;
             try {
@@ -213,7 +236,8 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
                     reload(url);
                 }
             }, 500);
-        }, GIVE_UP_AFTER_MS);
+        };
+        timer = setTimeout(giveUp, GIVE_UP_AFTER_MS);
     };
     const answers = () => {
         if (timer) {
@@ -254,5 +278,12 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
         });
     }, BEAT_MS);
     contents.once('destroyed', () => clearInterval(beat));
+
+    // A page can get stuck before it has answered once: it is prepared as soon as it has loaded.
+    contents.on('did-finish-load', () => {
+        startedAt = Date.now();
+        setTimeout(prepare, 0);
+        setTimeout(() => profileView(contents, START_PROFILE_MS, 'starting'), 0);
+    });
     contents.once('destroyed', settled);
 }

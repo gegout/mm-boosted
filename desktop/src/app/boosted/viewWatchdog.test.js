@@ -9,6 +9,7 @@ jest.mock('common/log', () => {
     const shared = {info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn()};
     return {Logger: jest.fn(() => shared)};
 });
+jest.mock('app/boosted/viewProfiler', () => ({profileView: jest.fn()}));
 jest.mock('electron', () => ({app: {getAppMetrics: jest.fn(() => [{pid: 42, cpu: {percentCPUUsage: 116.2}, memory: {workingSetSize: 1048576}}])}}));
 
 function makeContents() {
@@ -92,6 +93,30 @@ describe('app/boosted/viewWatchdog', () => {
         asleep = false;
         jest.advanceTimersByTime(GIVE_UP_AFTER_MS * 1.5);
         expect(contents.forcefullyCrashRenderer).toHaveBeenCalledTimes(1);
+        contents.emit('destroyed');
+    });
+
+    it('gives a view that has just loaded the time to start', () => {
+        const contents = makeContents();
+        contents.executeJavaScript = jest.fn(() => new Promise(() => {}));
+        watchView(contents, jest.fn());
+        contents.emit('did-finish-load');
+        jest.advanceTimersByTime(3.5 * 60 * 1000);
+        expect(contents.forcefullyCrashRenderer).not.toHaveBeenCalled();
+        jest.advanceTimersByTime((60 * 1000) + GIVE_UP_AFTER_MS);
+        expect(contents.forcefullyCrashRenderer).toHaveBeenCalledTimes(1);
+        contents.emit('destroyed');
+    });
+
+    it('does not load the same view again and again', () => {
+        const contents = makeContents();
+        const reload = jest.fn();
+        contents.executeJavaScript = jest.fn(() => new Promise(() => {}));
+        watchView(contents, reload);
+        jest.advanceTimersByTime(GIVE_UP_AFTER_MS * 6);
+        expect(contents.forcefullyCrashRenderer).toHaveBeenCalledTimes(1);
+        jest.advanceTimersByTime(10 * 60 * 1000);
+        expect(contents.forcefullyCrashRenderer).toHaveBeenCalledTimes(2);
         contents.emit('destroyed');
     });
 

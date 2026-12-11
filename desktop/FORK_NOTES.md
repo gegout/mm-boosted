@@ -340,7 +340,13 @@ Electron does not report such a view as unresponsive.
   of the code at the first few places (code of the page, never what it shows). On the large
   server a catch-up keeps the view busy for ten to twenty seconds at more than a full core,
   which makes resting worth little there; this is to find what the work is.
-  `MM_BOOSTED_NO_VIEW_PROFILE=1` switches it off.
+  `MM_BOOSTED_NO_VIEW_PROFILE=1` switches it off. The first half minute after a view has
+  loaded is looked at the same way.
+- Seen on the large server: a list window just opened sat on "Loading…" at 140% of a core,
+  the watchdog loaded it again after 45 seconds, and it started over. A view is now given
+  four minutes after it has loaded before it may be loaded again (`MM_BOOSTED_STARTING_MS`),
+  and is loaded again at most once in ten minutes (`MM_BOOSTED_RELOAD_AGAIN_MS`). The
+  debugger is made ready when the page has loaded, not when it first answers.
 
 ### Text cursor stops blinking when idle
 

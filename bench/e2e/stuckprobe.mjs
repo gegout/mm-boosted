@@ -11,6 +11,7 @@ import {startStub} from '../redesign/stub.mjs';
 import {Session, sleep} from './lib.mjs';
 
 process.env.MM_BOOSTED_UNRESPONSIVE_MS ||= '20000';
+process.env.MM_BOOSTED_STARTING_MS ||= '5000'; // the view under test has only just loaded
 const GIVE_UP = Number(process.env.MM_BOOSTED_UNRESPONSIVE_MS);
 const arg = (n, d) => (process.argv.includes('--' + n) ? (process.argv[process.argv.indexOf('--' + n) + 1] ?? true) : d);
 const server = FIXTURES.light.servers[0];
