@@ -131,6 +131,23 @@ export type ActionItem = {
     quote?: string;
 };
 
+/**
+ * A conversation in which the server counts unread mentions of the user (the red "@N" badge of
+ * the sidebar). In a direct or group conversation every unread message counts as one.
+ */
+export type MentionEntry = {
+    channelId: string;
+    name: string;
+    direct: boolean;
+    mentions: number;
+    at: number;
+    postId?: string; // the latest unread message that mentions the user, when the service holds it
+    thread?: boolean;
+    authorId?: string;
+    author?: string;
+    quote?: string;
+};
+
 export type Importance = {
     score: number; // 0..100
     reason: string;
@@ -242,6 +259,7 @@ export type BoostedState = {
     usage: TokenUsage;
     topics: Topic[];
     actions: ActionItem[];
+    mentioned: MentionEntry[]; // conversations with unread mentions of the user, latest first
     sentiments: SentimentEntry[]; // most unhappy first
     tone: {dms: ToneEntry[]; channels: ToneEntry[]}; // the most recently active of each kind, most negative first
     analysis: AnalysisStatus;

@@ -39,13 +39,13 @@ function SourceLink({source, children, className = ''}: {source: SourceRef | und
     );
 }
 
-function ConversationLink({channelId, children}: {channelId: string | undefined; children: React.ReactNode}) {
+function ConversationLink({channelId, children, className}: {channelId: string | undefined; children: React.ReactNode; className?: string}) {
     if (!channelId) {
         return <span>{children}</span>;
     }
     return (
         <button
-            className='boosted-go boosted-conversation'
+            className={`boosted-go boosted-conversation${className ? ` ${className}` : ''}`}
             data-channel-id={channelId}
             onClick={() => openConversation(channelId)}
         >
@@ -281,6 +281,13 @@ function Dashboard({state}: {state: BoostedState}) {
     const openActions = state.actions.filter((a) => a.status === 'open');
     const waiting = openActions.filter((a) => a.owner && a.owner !== me);
     const mine = openActions.filter((a) => !a.owner || a.owner === me);
+
+    // Conversations with unread mentions come first: they are what the server notified the
+    // user of. One whose message a listed request already points at is shown once, as the request.
+    const requested = new Set(mine.flatMap((a) => a.sources.map((s) => s.postId)));
+    // They take half of the rubric at most while requests are there to fill the other half.
+    const mentioned = state.mentioned.filter((m) => !m.postId || !requested.has(m.postId)).slice(0, Math.max(MAX_ITEMS / 2, MAX_ITEMS - mine.length));
+    const mineShown = mine.slice(0, MAX_ITEMS - mentioned.length);
     const changed = state.topics.filter((t) => !review || t.at > review);
 
     // Open requests by topic: the open requests in the conversations a topic was raised in.
@@ -390,14 +397,72 @@ function Dashboard({state}: {state: BoostedState}) {
                     <section className='boosted-dashboard__reply'>
                         <h2>
                             {'Needs my reply'}
-                            <span className='boosted-count'>{Math.min(mine.length, MAX_ITEMS)}</span>
+                            <span className='boosted-count'>{mentioned.length + mineShown.length}</span>
                         </h2>
-                        {mine.length === 0 && <p className='boosted-empty'>{'Nothing is waiting for your reply.'}</p>}
+                        {mentioned.length + mineShown.length === 0 && <p className='boosted-empty'>{'Nothing is waiting for your reply.'}</p>}
+                        <ul
+                            id='boosted-mentions'
+                            hidden={mentioned.length === 0}
+                        >
+                            {mentioned.map((entry, index) => (
+                                <li
+                                    key={entry.channelId}
+                                    className={`boosted-item boosted-action boosted-request boosted-mention${index === 0 ? ' boosted-request--first' : ''}`}
+                                    data-channel-id={entry.channelId}
+                                >
+                                    <Icon kind={entry.direct ? 'message' : 'people'}/>
+                                    <div className='boosted-request__text'>
+                                        <div
+                                            className='boosted-item__title'
+                                            title={entry.name}
+                                        >
+                                            {entry.name}
+                                            <span
+                                                className='boosted-mention__badge'
+                                                title={entry.direct ? `${entry.mentions} unread` : `${entry.mentions} unread mention${entry.mentions === 1 ? '' : 's'}`}
+                                            >
+                                                {`@${entry.mentions}`}
+                                            </span>
+                                        </div>
+                                        <div className='boosted-item__meta'>
+                                            {entry.quote && (
+                                                <span
+                                                    className='boosted-request__quote'
+                                                    title={entry.quote}
+                                                >
+                                                    {`“${entry.quote}”`}
+                                                </span>
+                                            )}
+                                            {entry.author && <span>{`${entry.author} · `}</span>}
+                                            <ConversationLink channelId={entry.channelId}>{entry.direct ? 'DM' : where(entry.name)}</ConversationLink>
+                                            {entry.at > 0 && <span>{` · ${timeAgo(entry.at)}`}</span>}
+                                        </div>
+                                    </div>
+                                    {entry.postId ? (
+                                        <SourceLink
+                                            source={{postId: entry.postId, channelId: entry.channelId}}
+                                            className='boosted-go--open'
+                                        >
+                                            {entry.thread ? 'Open thread' : 'Open message'}
+                                            <span aria-hidden='true'>{' →'}</span>
+                                        </SourceLink>
+                                    ) : (
+                                        <ConversationLink
+                                            channelId={entry.channelId}
+                                            className='boosted-go--open'
+                                        >
+                                            {'Open conversation'}
+                                            <span aria-hidden='true'>{' →'}</span>
+                                        </ConversationLink>
+                                    )}
+                                </li>
+                            ))}
+                        </ul>
                         <ul id='boosted-actions'>
-                            {mine.slice(0, MAX_ITEMS).map((action, index) => (
+                            {mineShown.map((action, index) => (
                                 <li
                                     key={action.id}
-                                    className={`boosted-item boosted-action boosted-request${index === 0 ? ' boosted-request--first' : ''}`}
+                                    className={`boosted-item boosted-action boosted-request${index === 0 && mentioned.length === 0 ? ' boosted-request--first' : ''}`}
                                     data-action-id={action.id}
                                 >
                                     <Icon kind={action.due ? 'calendar' : iconFor(`${action.task} ${action.conversation}`, action.direct ? 'message' : 'people')}/>

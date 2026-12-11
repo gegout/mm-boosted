@@ -148,6 +148,20 @@
 
 .boosted .boosted-button--large { display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; font-size: 13px; border-color: var(--b-soft); border-radius: 2px; }
 .boosted-count { margin-left: 8px; color: var(--b-orange-ink); }
+
+// The server's own count of unread mentions, as the red badge of the Mattermost sidebar.
+.boosted-mention__badge {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 0 7px;
+    border-radius: 10px;
+    background: #b3261e;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 18px;
+    vertical-align: middle;
+}
 .boosted-icon { flex: none; }
 
 // Tokens per hour today: a bar for each hour so far, and the average.

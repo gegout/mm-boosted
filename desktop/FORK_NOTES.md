@@ -356,6 +356,21 @@ Electron does not report such a view as unresponsive.
   Checked by `bench/e2e/updates.mjs`; the other checks run without the limit
   (`MM_BOOSTED_UPDATES_PER_HOUR=0`, set by the harness).
 
+### Conversations that notified the user, under "Needs my reply" (6.5.7)
+
+- `listMentioned` (`common/boosted/analysis.ts`) lists the conversations whose membership
+  carries `mention_count > 0`: the server's own count, the red "@N" badge of the sidebar.
+  In a direct or group conversation every unread message counts. No model is involved and
+  the update limit does not apply: the rows follow the server live and leave once the
+  conversation is read.
+- Each row names the conversation, shows the badge, and quotes the latest unread message
+  that mentions the user when the service holds it (else the latest unread message of
+  someone else); it opens that message, or the conversation when no message is held.
+- The rows come first in the rubric (`#boosted-mentions`, above `#boosted-actions`). They
+  take half of the ten places at most while requests found by a model fill the other half.
+  A row whose message a listed request already points at is left out.
+- Checked by `bench/e2e/mentions.mjs` (5 checks) and unit tests of `listMentioned`.
+
 ### Text cursor stops blinking when idle
 
 A focused text field keeps its cursor blinking for as long as the window has focus, which

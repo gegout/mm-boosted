@@ -14,6 +14,7 @@ import type {
     ConversationAnalysis,
     Importance,
     ListEntry,
+    MentionEntry,
     MMChannel,
     MMMember,
     MMPost,
@@ -609,6 +610,41 @@ function understoodRequests(items: RequestItem[] | null | undefined, posts: MMPo
     return out;
 }
 
+/** Matches "@username" of the user as a whole word. */
+function mentionPattern(me: MMUser): RegExp {
+    return new RegExp(`(^|[^a-z0-9_.-])@${me.username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_-])`, 'i');
+}
+
+/**
+ * The conversations in which the server counts unread mentions of the user, the latest first.
+ * These are facts from the server, not a model's reading: they are current at any moment.
+ * Each entry points at the latest unread message that mentions the user when one is held, else
+ * at the latest unread message of someone else.
+ */
+export function listMentioned(inputs: ConversationInput[], me: MMUser): MentionEntry[] {
+    const mention = mentionPattern(me);
+    const entries: MentionEntry[] = [];
+    for (const input of inputs) {
+        const mentions = Math.max(0, input.member?.mention_count ?? 0);
+        if (!mentions || input.channel.delete_at) {
+            continue;
+        }
+        const direct = isDirect(input.channel);
+        const unread = input.posts.filter((p) => p.user_id !== me.id && !p.delete_at && p.create_at > (input.member?.last_viewed_at ?? 0));
+        const naming = direct ? [] : unread.filter((p) => mention.test(p.message));
+        const post = (naming.length ? naming : unread).reduce<MMPost | undefined>((latest, p) => (latest && latest.create_at >= p.create_at ? latest : p), undefined);
+        entries.push({
+            channelId: input.channel.id,
+            name: input.name,
+            direct,
+            mentions,
+            at: post?.create_at ?? input.channel.last_post_at ?? 0,
+            ...(post ? {postId: post.id, thread: Boolean(post.root_id), authorId: post.user_id, quote: plainText(post.message, 140)} : {}),
+        });
+    }
+    return entries.sort((a, b) => (b.at - a.at) || a.channelId.localeCompare(b.channelId));
+}
+
 /**
  * Scores one channel from facts only: mentions of the user, explicit requests and deadlines in
  * messages addressed to the user or in threads the user takes part in, unread messages, the
@@ -622,7 +658,7 @@ function understoodRequests(items: RequestItem[] | null | undefined, posts: MMPo
 export function channelFeatures(channel: MMChannel, member: MMMember | undefined, posts: MMPost[], me: MMUser, now: number, understood?: {requests?: RequestItem[] | null; requestsAt?: number}): Features {
     const fromModel = Array.isArray(understood?.requests);
     const readUntil = fromModel ? (understood?.requestsAt ?? 0) : -1;
-    const mention = new RegExp(`(^|[^a-z0-9_.-])@${me.username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-z0-9_-])`, 'i');
+    const mention = mentionPattern(me);
     const myThreads = new Set(posts.filter((p) => p.user_id === me.id).map((p) => p.root_id || p.id));
     let mentions = 0;
     let requests = 0;

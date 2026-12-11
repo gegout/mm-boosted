@@ -17,6 +17,8 @@ runtime.
   them: a draft appears once you have left its conversation).
 - **A dashboard on one screen.** Ten entries a rubric at most, all visible without scrolling
   the page, and next to *Refresh* the tokens the models used per hour today.
+  *Needs my reply* starts with the conversations in which the server counts unread mentions
+  of you (the red badge of the sidebar), with or without a model.
 - **One top bar in every window.** The list windows carry the same bar and header row as
   the main window (Dashboard, Settings, Direct messages, Channels, your account), with a
   search field that searches every conversation or only the one shown. Results open in
@@ -70,7 +72,7 @@ Desktop profile: add your server and sign in once in mm-boosted.
 
 ## Status
 
-Version 6.5.6. Developed and tested on Ubuntu only (Wayland, GNOME). Phases 1 to 3 of the
+Version 6.5.7. Developed and tested on Ubuntu only (Wayland, GNOME). Phases 1 to 3 of the
 plan are done: the three-window design, single server, model analysis, and the Phase 3
 performance work (42 of 42 campaign cases on the final build).
 

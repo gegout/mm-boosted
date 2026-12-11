@@ -20,6 +20,7 @@ import {
     isUrgentEvent,
     isDirect,
     listDirectMessages,
+    listMentioned,
     listSentiments,
     listTone,
     parseBatchReply,
@@ -1094,6 +1095,7 @@ export class BoostedService extends EventEmitter {
             usage: {...this.usageToday(), hours: [...this.usage.hours]},
             topics: [],
             actions: [],
+            mentioned: [],
             sentiments: [],
             tone: {dms: [], channels: []},
             analysis: {
@@ -1152,6 +1154,7 @@ export class BoostedService extends EventEmitter {
         base.dms = allDms.filter((e) => !favDms.has(e.channelId) && e.lastPostAt > 0).slice(0, settings.dmCount);
         base.channels = allChannels.filter((e) => !favChannels.has(e.channelId)).slice(0, settings.channelCount);
         const dashboard = buildDashboard(inputs, (postId) => this.posts.get(this.postChannel.get(postId) ?? '')?.get(postId)?.create_at ?? 0, this.me, DASHBOARD_POOL);
+        base.mentioned = listMentioned(inputs, this.me).map((entry) => (entry.authorId ? {...entry, author: displayName(this.users.get(entry.authorId))} : entry));
         base.sentiments = listSentiments(inputs);
         base.tone = listTone(inputs);
         const byUsername = new Map([...this.users.values()].map((u) => [u.username, u]));

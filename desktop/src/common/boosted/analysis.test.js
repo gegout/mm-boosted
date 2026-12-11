@@ -12,6 +12,7 @@ import {
     groupActions,
     groupTopics,
     listDirectMessages,
+    listMentioned,
     listSentiments,
     listTone,
     onlyAged,
@@ -48,6 +49,31 @@ describe('common/boosted/analysis', () => {
         });
         it('drops a task assignment that points at no endpoint', () => {
             expect(validateSettings({tasks: {topics: 'gone', actions: null, importance: null}}).tasks.topics).toBeNull();
+        });
+    });
+
+    describe('listMentioned', () => {
+        const member = (id, mentions, viewed = NOW - (2 * HOUR)) => ({channel_id: id, msg_count: 0, mention_count: mentions, last_viewed_at: viewed});
+        it('lists only the conversations with unread mentions, the latest first', () => {
+            const quiet = input(channel('quiet'), [post('hello @rita')]);
+            const early = post('@rita can you look?', {channel_id: 'pub'});
+            const pub = input(channel('pub'), [early, post('unrelated', {channel_id: 'pub'})], member('pub', 1));
+            const dm = input(channel('dm', {type: 'D'}), [post('ping', {channel_id: 'dm'})], member('dm', 1));
+            const list = listMentioned([quiet, pub, dm], me);
+            expect(list.map((e) => e.channelId)).toEqual(['dm', 'pub']);
+            expect(list[1]).toMatchObject({direct: false, mentions: 1, postId: early.id, authorId: bob.id, quote: '@rita can you look?', thread: false});
+            expect(list[0]).toMatchObject({direct: true, quote: 'ping'});
+        });
+        it('points at an unread message of someone else, never at a read or an own one', () => {
+            const read = post('@rita old', {create_at: NOW - (3 * HOUR)});
+            const own = post('@rita note to self', {user_id: me.id});
+            const list = listMentioned([input(channel('pub'), [read, own], member('pub', 2))], me);
+            expect(list).toHaveLength(1);
+            expect(list[0].postId).toBeUndefined();
+            expect(list[0]).toMatchObject({mentions: 2, at: NOW - HOUR});
+        });
+        it('leaves out an archived conversation', () => {
+            expect(listMentioned([input(channel('gone', {delete_at: 5}), [], member('gone', 3))], me)).toEqual([]);
         });
     });
 
