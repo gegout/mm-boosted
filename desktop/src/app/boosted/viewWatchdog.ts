@@ -25,7 +25,8 @@ const MAX_SCRIPTS = 5000;
 
 // A view that has just loaded is not loaded again for being busy: the web app is starting.
 const STARTING_MS = Number(process.env.MM_BOOSTED_STARTING_MS) || 4 * 60 * 1000;
-const START_PROFILE_MS = 30 * 1000;
+const START_PROFILE_MS = 20 * 1000;
+const PREPARE_AFTER_MS = Number(process.env.MM_BOOSTED_PREPARE_AFTER_MS) || 30 * 1000;
 const RELOAD_AGAIN_AFTER_MS = Number(process.env.MM_BOOSTED_RELOAD_AGAIN_MS) || 10 * 60 * 1000;
 const RELOAD_GRACE_MS = 15 * 1000; // a view just loaded again is given time to start
 
@@ -117,7 +118,10 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
     let pausing = false;
     const prepare = () => {
         const dbg = contents.debugger;
-        if (prepared || process.env.MM_BOOSTED_NO_VIEW_STACK === '1' || contents.isDestroyed() || !dbg.isAttached()) {
+
+        // Not while the page starts: a debugger switched on then slows the start down, enough
+        // to make the web app miss what is asked of it in its first seconds.
+        if (prepared || Date.now() - startedAt < PREPARE_AFTER_MS || process.env.MM_BOOSTED_NO_VIEW_STACK === '1' || contents.isDestroyed() || !dbg.isAttached()) {
             return;
         }
         prepared = true;
@@ -279,11 +283,13 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
     }, BEAT_MS);
     contents.once('destroyed', () => clearInterval(beat));
 
-    // A page can get stuck before it has answered once: it is prepared as soon as it has loaded.
     contents.on('did-finish-load', () => {
         startedAt = Date.now();
-        setTimeout(prepare, 0);
-        setTimeout(() => profileView(contents, START_PROFILE_MS, 'starting'), 0);
+        prepared = false;
+        if (!(/\/login\b/).test(contents.getURL())) {
+            // The first start of the web app in a run is looked at: what it does, not what it shows.
+            setTimeout(() => profileView(contents, START_PROFILE_MS, 'starting', true), 0);
+        }
     });
     contents.once('destroyed', settled);
 }

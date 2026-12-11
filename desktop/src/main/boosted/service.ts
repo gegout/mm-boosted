@@ -72,6 +72,14 @@ const EDIT_SWEEP_INTERVAL_MS = 5 * 60 * 1000;
 // after that the server is asked at most this often, however many events arrive.
 const EVENT_SYNC_GAP_MS = Number(process.env.MM_BOOSTED_EVENT_SYNC_GAP_MS) || 2000;
 const DRAFTS_INTERVAL_MS = 5 * 60 * 1000;
+
+// How long the models are left alone between two updates. MM_BOOSTED_UPDATES_PER_HOUR, for
+// tests, replaces the setting (0: no limit).
+const updateGapMs = (perHour: number) => {
+    const forced = process.env.MM_BOOSTED_UPDATES_PER_HOUR;
+    const value = forced === undefined || forced === '' ? perHour : Number(forced);
+    return value > 0 ? Math.round(3600000 / value) : 0;
+};
 const MAX_ACTIVE_CONVERSATIONS = 150;
 const MAX_ANALYSED_CONVERSATIONS = 60;
 const MODEL_CONCURRENCY = 2;
@@ -233,6 +241,10 @@ export class BoostedService extends EventEmitter {
         this.seenLastPostAt.clear();
         this.dirty.clear();
         this.queue = [];
+        clearTimeout(this.analysisTimer);
+        this.nextAnalysisAt = 0;
+        this.analysisNow = true;
+        this.waitingJobs = 0;
         this.analyses.clear();
         this.failed.clear();
         this.pausedUntil.clear();
@@ -270,12 +282,15 @@ export class BoostedService extends EventEmitter {
 
     // The user asked for fresh results: a model that was paused after a failure is asked now.
     refresh = () => {
+        this.analysisNow = true;
         this.pausedUntil.clear();
         this.failed.clear();
         this.scheduleSync(0);
     };
 
     settingsChanged = () => {
+        this.analysisNow = true;
+
         // The analysis window may have grown: fetch again from its start.
         this.syncedTo.clear();
         this.seenLastPostAt.clear();
@@ -765,13 +780,22 @@ export class BoostedService extends EventEmitter {
         if (!ends.length) {
             return;
         }
-        this.resumeTimer = setTimeout(() => this.running && this.planAnalysis(), Math.max(1000, (Math.min(...ends) - now) + 500));
+        this.resumeTimer = setTimeout(() => this.running && this.planAnalysis(true), Math.max(1000, (Math.min(...ends) - now) + 500));
     };
 
-    private planAnalysis = () => {
+    // The models are asked by themselves only so many times an hour (a setting): between two
+    // updates what changed waits. Refresh, a change of settings and the first reading after
+    // the start do not wait.
+    private nextAnalysisAt = 0;
+    private analysisNow = true;
+    private analysisTimer?: NodeJS.Timeout;
+    private waitingJobs = 0;
+
+    private planAnalysis = (atOnce = false) => {
         const settings = settingsStore.get();
         if (!settings.analysisEnabled || !this.me) {
             this.queue = [];
+            this.waitingJobs = 0;
             return;
         }
         const candidates = [...this.channels.values()].
@@ -813,6 +837,22 @@ export class BoostedService extends EventEmitter {
             }
         }
 
+        clearTimeout(this.analysisTimer);
+        if (jobs.length && !atOnce && !this.analysisNow && now < this.nextAnalysisAt) {
+            // Not yet: what is already under way goes on, the rest waits for its time.
+            this.waitingJobs = jobs.length;
+            this.analysisTimer = setTimeout(() => this.running && this.planAnalysis(), (this.nextAnalysisAt - now) + 50);
+            if (waiting) {
+                this.resumeAfterPause();
+            }
+            return;
+        }
+        this.waitingJobs = 0;
+        if (jobs.length) {
+            this.analysisNow = false;
+            this.nextAnalysisAt = now + updateGapMs(settings.updatesPerHour);
+        }
+
         // Conversations that need the same tasks from the same model travel together, up to
         // the batch size the user chose and a bound on the number of messages per request.
         const batches: Batch[] = [];
@@ -849,6 +889,9 @@ export class BoostedService extends EventEmitter {
             this.runBatch(batch).finally(() => {
                 batch.jobs.forEach((job) => this.inFlight.delete(job.key));
                 this.activeRequests--;
+                if (!this.activeRequests && !this.queue.length && this.running) {
+                    this.planAnalysis(); // what changed meanwhile waits: say how much, and until when
+                }
                 this.emitState();
                 this.pump();
             });
@@ -1059,6 +1102,8 @@ export class BoostedService extends EventEmitter {
                 lastSuccessAt: this.lastSuccessAt,
                 lastError: this.lastError,
                 pending: this.queue.reduce((n, batch) => n + batch.jobs.length, 0) + this.inFlight.size,
+                waiting: this.waitingJobs,
+                nextAt: this.waitingJobs ? this.nextAnalysisAt : null,
                 blocked: null,
             },
             selected: {...this.selected},

@@ -10,6 +10,7 @@ const log = new Logger('ViewProfiler');
 const EVERY_MS = Number(process.env.MM_BOOSTED_PROFILE_EVERY_MS) || 20 * 60 * 1000;
 const TOP = 12;
 const EXTRACTS = 4;
+const ANSWER_MS = 8000;
 const EXTRACT_BEFORE = 40;
 const EXTRACT_AFTER = 120;
 const last = new Map<string, number>();
@@ -54,30 +55,45 @@ export function summarise(profile: Profile, top = TOP) {
  * what the page shows. At most once in a while for each view.
  * Set MM_BOOSTED_NO_VIEW_PROFILE=1 to switch this off.
  */
-export function profileView(contents: WebContents, forMs: number, why: string) {
-    if (process.env.MM_BOOSTED_NO_VIEW_PROFILE === '1' || contents.isDestroyed() || !contents.debugger.isAttached()) {
+export function profileView(contents: WebContents, forMs: number, why: string, once = false) {
+    if (process.env.MM_BOOSTED_NO_VIEW_PROFILE === '1' || contents.isDestroyed()) {
+        return;
+    }
+    if (!contents.debugger.isAttached()) {
+        log.info('could not profile a view', {why, message: 'no debugger'});
         return;
     }
     const now = Date.now();
-    const key = `${contents.id} ${why}`;
+    const key = once ? why : `${contents.id} ${why}`; // once: for the application as a whole, not for each view
     if (now - (last.get(key) ?? 0) < EVERY_MS || running.has(contents.id)) {
         return;
     }
     last.set(key, now);
     running.add(contents.id);
     contents.once('destroyed', () => {
-        last.delete(key);
+        if (!once) {
+            last.delete(key);
+        }
         running.delete(contents.id);
     });
     const dbg = contents.debugger;
-    const send = (method: string, params?: Record<string, unknown>) => dbg.sendCommand(method, params);
+
+    // A page that is replaced while it is asked never answers: no order waits for long.
+    const send = (method: string, params?: Record<string, unknown>) => Promise.race([
+        dbg.sendCommand(method, params),
+        new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error(`${method}: no answer`)), ANSWER_MS)),
+    ]);
+    const startUrl = contents.getURL();
     (async () => {
         await send('Profiler.enable');
-        await send('Profiler.setSamplingInterval', {interval: 1000});
+        await send('Profiler.setSamplingInterval', {interval: 2000});
         await send('Profiler.start');
         await new Promise((resolve) => setTimeout(resolve, forMs));
         if (contents.isDestroyed() || !dbg.isAttached()) {
-            return;
+            throw new Error('the view is gone');
+        }
+        if (new URL(contents.getURL()).origin !== new URL(startUrl).origin) {
+            throw new Error('the view went elsewhere');
         }
         const {profile} = await send('Profiler.stop') as {profile: Profile};
         send('Profiler.disable').catch(() => {});
@@ -94,5 +110,8 @@ export function profileView(contents: WebContents, forMs: number, why: string) {
             }
         }
         log.info('what a view spent its time in', {why, seconds: Math.round(forMs / 1000), ...summary, code: extracts});
-    })().catch((error) => log.debug('could not profile a view', {message: (error as Error).message})).finally(() => running.delete(contents.id));
+    })().catch((error) => {
+        last.delete(key); // another try, on this view or the next
+        log.info('could not profile a view', {why, message: (error as Error).message});
+    }).finally(() => running.delete(contents.id));
 }

@@ -481,6 +481,7 @@ export async function launch({variant, runDir, slot = 0, mode = 'packaged', debu
     args.push(...extraArgs);
     const env = {...process.env, XDG_CONFIG_HOME: path.join(runDir, 'config'), XDG_CACHE_HOME: path.join(runDir, 'cache')};
     delete env.DISPLAY;
+    env.MM_BOOSTED_UPDATES_PER_HOUR ??= '0'; // the checks expect an analysis right after a change; updates.mjs sets a limit
     if (display === 'weston' || display === 'desktop') { // silent on the real desktop as well
         env.PIPEWIRE_RUNTIME_DIR = '/nonexistent';
         env.PULSE_SERVER = 'unix:/nonexistent/pulse';

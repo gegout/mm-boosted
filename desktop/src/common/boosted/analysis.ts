@@ -52,6 +52,7 @@ const settingsSchema = Joi.object({
     analysisEnabled: Joi.boolean().default(false),
     analysisWindowHours: Joi.number().integer().min(1).max(24 * 30).default(DEFAULT_SETTINGS.analysisWindowHours),
     batchSize: Joi.number().integer().min(1).max(20).default(DEFAULT_SETTINGS.batchSize),
+    updatesPerHour: Joi.number().integer().min(1).max(60).default(DEFAULT_SETTINGS.updatesPerHour),
     endpoints: Joi.array().items(endpointSchema).max(20).unique('id').default([]),
     tasks: Joi.object({
         topics: Joi.string().allow(null).default(null),

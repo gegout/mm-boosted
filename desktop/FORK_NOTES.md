@@ -345,8 +345,16 @@ Electron does not report such a view as unresponsive.
 - Seen on the large server: a list window just opened sat on "Loading…" at 140% of a core,
   the watchdog loaded it again after 45 seconds, and it started over. A view is now given
   four minutes after it has loaded before it may be loaded again (`MM_BOOSTED_STARTING_MS`),
-  and is loaded again at most once in ten minutes (`MM_BOOSTED_RELOAD_AGAIN_MS`). The
-  debugger is made ready when the page has loaded, not when it first answers.
+  and is loaded again at most once in ten minutes (`MM_BOOSTED_RELOAD_AGAIN_MS`).
+  The debugger is made ready once a page has been up for half a minute
+  (`MM_BOOSTED_PREPARE_AFTER_MS`): switched on while the web app starts, it slowed the start
+  enough for the app to miss what was asked of it (the "Browse" check failed every other run).
+- Dashboard updates per hour (Settings, two by default, 1 to 60): the models are asked by
+  themselves at most that often. What changes in between waits, the dashboard says how much
+  and until when, and Refresh, a change of settings and the first reading after the start do
+  not wait. Lists and unread counts are not concerned: they follow the server as before.
+  Checked by `bench/e2e/updates.mjs`; the other checks run without the limit
+  (`MM_BOOSTED_UPDATES_PER_HOUR=0`, set by the harness).
 
 ### Text cursor stops blinking when idle
 

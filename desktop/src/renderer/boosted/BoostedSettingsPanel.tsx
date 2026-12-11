@@ -150,6 +150,8 @@ export default function BoostedSettingsPanel({settings}: {settings: SettingsView
             <small>{'Off by default. When on, message text is sent to the endpoints you configure, limited to what you allow for each one. Without it, lists are ordered by mentions, unread activity and recency only.'}</small>
             {number('boosted-setting-window', 'Analysis window (hours)', 'Only messages newer than this are analysed and ranked.', draft.analysisWindowHours, 1, 720, (analysisWindowHours) => change({analysisWindowHours}))}
 
+            {number('boosted-setting-updates-per-hour', 'Dashboard updates per hour', 'How often, at most, the models are asked about what changed, by themselves. 2 means every half hour. Refresh on the dashboard updates at once, whatever this says.', draft.updatesPerHour, 1, 60, (updatesPerHour) => change({updatesPerHour}))}
+
             {number('boosted-setting-batch-size', 'Conversations per model request', 'Several conversations are sent together to make fewer calls. 1 sends each one separately. A request never holds more than 200 messages.', draft.batchSize, 1, 20, (batchSize) => change({batchSize}))}
 
             <h2>{'Model endpoints'}</h2>

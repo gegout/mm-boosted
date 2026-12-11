@@ -25,6 +25,7 @@ export type BoostedSettings = {
     analysisEnabled: boolean;
     analysisWindowHours: number;
     batchSize: number; // conversations sent to a model in one request
+    updatesPerHour: number; // how often, at most, the models are asked by themselves
     endpoints: ModelEndpoint[];
     tasks: Record<AnalysisTask, string | null>; // task -> endpoint id
 
@@ -221,6 +222,10 @@ export type AnalysisStatus = {
     lastError: string | null;
     pending: number;
 
+    // Conversations that changed and wait for the next update, and when that will be.
+    waiting: number;
+    nextAt: number | null;
+
     // Why nothing can be analysed although analysis is on: no model assigned to any task, or
     // no assigned model allowed to receive channels or direct messages.
     blocked: 'no-model' | 'no-permission' | null;
@@ -276,6 +281,7 @@ export const DEFAULT_SETTINGS: BoostedSettings = {
     analysisEnabled: false,
     analysisWindowHours: 72,
     batchSize: 5,
+    updatesPerHour: 2,
     endpoints: [],
     tasks: {topics: null, actions: null, importance: null, sentiment: null, requests: null},
     favorites: {dms: [], channels: []},

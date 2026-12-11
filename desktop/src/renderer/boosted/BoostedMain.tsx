@@ -301,6 +301,8 @@ function Dashboard({state}: {state: BoostedState}) {
         status = `Analysing ${analysis.pending} conversation${analysis.pending === 1 ? '' : 's'}…`;
     } else if (analysis.state === 'error') {
         status = `The last analysis failed (${analysis.lastError}). Showing the last results.`;
+    } else if (analysis.waiting > 0 && analysis.nextAt) {
+        status = `${analysis.waiting} conversation${analysis.waiting === 1 ? ' has' : 's have'} changed. Next update at ${new Date(analysis.nextAt).toLocaleTimeString(undefined, {hour: '2-digit', minute: '2-digit'})}; Refresh updates now.`;
     }
     const updated = `Last updated: ${analysis.lastSuccessAt ? `${clock(analysis.lastSuccessAt)} (${timeAgo(analysis.lastSuccessAt)})` : 'never'}`;
 
