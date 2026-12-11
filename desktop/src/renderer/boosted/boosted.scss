@@ -161,6 +161,7 @@
     color: var(--b-soft);
 
     strong { font-size: 14px; color: var(--b-fg); font-variant-numeric: tabular-nums; }
+    &__value--rate { padding-left: 8px; border-left: 1px solid var(--b-line); }
     &__bars { display: inline-flex; align-items: flex-end; gap: 1px; height: 18px; padding-bottom: 1px; border-bottom: 1px solid var(--b-line); }
     &__bar { display: block; width: 3px; min-height: 1px; background: #b5aca6; }
     &__bar--now { background: var(--b-orange); }
@@ -269,11 +270,21 @@
     &__list { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 0 12px; border-left: 1px solid var(--b-line); }
     &__list:first-child { padding-left: 0; border-left: 0; }
     &__list:last-child { padding-right: 0; }
-    &__row { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; border-bottom: 1px solid var(--b-line); font-size: 13px; line-height: 18px; }
+    &__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 2px 0; border-bottom: 1px solid var(--b-line); font-size: 13px; line-height: 18px; }
+    &__row .boosted-go { flex: 1 1 auto; min-width: 0; white-space: nowrap; text-align: left; }
+
+    // The tone as a bar from the middle: to the left when negative, to the right when positive.
+    &__bar { position: relative; flex: 0 0 42%; max-width: 200px; height: 9px; background: #d9d4d0; }
+    &__bar::after { content: ''; position: absolute; left: 50%; top: -5px; bottom: -5px; width: 2px; margin-left: -1px; background: #4a4441; }
+    &__bar--unread { background: repeating-linear-gradient(90deg, #d9d4d0 0 4px, transparent 4px 7px); }
+    &__fill { position: absolute; top: 0; bottom: 0; background: var(--b-orange); }
+    &__key { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; background: var(--b-orange); }
+    &__key--neutral { background: #d9d4d0; }
     &__row:last-child { border-bottom: 0; }
     &__row .boosted-go { overflow: hidden; text-overflow: ellipsis; }
-    &__score { font-variant-numeric: tabular-nums; white-space: nowrap; }
-    &__legend { flex: none; margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--b-line); text-align: center; font-size: 12px; color: var(--b-soft); }
+    &__score { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } // read out, and shown as the bar
+    &__legend { flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; margin: 8px 0 0; padding: 6px 12px; border: 1px solid var(--b-line); border-radius: 4px; font-size: 12px; line-height: 16px; color: var(--b-fg); }
+    &__legend span { white-space: nowrap; }
 }
 
 .boosted-changes .boosted-topic {

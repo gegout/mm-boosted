@@ -313,6 +313,17 @@ Electron does not report such a view as unresponsive.
   how many, the share of the time each view was awake, CPU and memory of the application
   (`MM_BOOSTED_ACTIVITY_EVERY_MS`). No names, no text.
 
+### Tone as bars, tokens of the day (6.5.5)
+
+- Conversation tone: each conversation's score is drawn as a bar from a middle line, to the
+  left when negative and to the right when positive, with a legend under the two lists. The
+  number is in the row's tooltip and read out by screen readers. A conversation no model has
+  read yet has a dashed track.
+- The gauge beside Refresh shows the tokens used today as well as the average per hour.
+- `ViewWatchdog`: frames carry the file of their script, a stuck view is looked at up to four
+  times, and every other time the first look waits a few seconds (on the large server every
+  stall ended within a second of the look: this tells whether the look ends it).
+
 ### Text cursor stops blinking when idle
 
 A focused text field keeps its cursor blinking for as long as the window has focus, which

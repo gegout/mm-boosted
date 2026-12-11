@@ -180,9 +180,20 @@ function ToneList({id, title, entries, direct}: {id: string; title: string; entr
                         className='boosted-tone__row'
                         data-channel-id={entry.channelId}
                         data-score={entry.score ?? ''}
-                        title={entry.score === null ? 'Not read by a model yet' : [entry.label, entry.reason].filter(Boolean).join(' — ')}
+                        title={entry.score === null ? 'Not read by a model yet' : [toneScore(entry.score), entry.label, entry.reason].filter(Boolean).join(' — ')}
                     >
                         <ConversationLink channelId={entry.channelId}>{where(entry.name, direct)}</ConversationLink>
+                        <span
+                            className={`boosted-tone__bar${entry.score === null ? ' boosted-tone__bar--unread' : ''}`}
+                            aria-hidden='true'
+                        >
+                            {entry.score !== null && entry.score !== 0 && (
+                                <span
+                                    className='boosted-tone__fill'
+                                    style={entry.score > 0 ? {left: '50%', width: `${Math.min(1, entry.score) * 50}%`} : {right: '50%', width: `${Math.min(1, -entry.score) * 50}%`}}
+                                />
+                            )}
+                        </span>
                         <span className='boosted-tone__score'>{toneScore(entry.score)}</span>
                     </li>
                 ))}
@@ -243,9 +254,16 @@ function TokenGauge({usage}: {usage: TokenUsage}) {
                     />
                 ))}
             </span>
-            <span className='boosted-gauge__value'>
+            <span
+                className='boosted-gauge__value'
+                id='boosted-token-total'
+            >
+                <strong>{compact(total)}</strong>
+                {' tokens today'}
+            </span>
+            <span className='boosted-gauge__value boosted-gauge__value--rate'>
                 <strong>{compact(perHour)}</strong>
-                {' tokens/h'}
+                {'/h'}
             </span>
         </div>
     );
@@ -449,7 +467,27 @@ function Dashboard({state}: {state: BoostedState}) {
                                 direct={false}
                             />
                         </div>
-                        <p className='boosted-tone__legend'>{'−1 negative · 0 neutral · +1 positive'}</p>
+                        <p
+                            className='boosted-tone__legend'
+                            id='boosted-tone-legend'
+                        >
+                            <span>
+                                <strong>{'Conversation tone'}</strong>
+                                {' (score)'}
+                            </span>
+                            <span>
+                                <i className='boosted-tone__key boosted-tone__key--negative'/>
+                                {'Negative (−1.0 … −0.01)'}
+                            </span>
+                            <span>
+                                <i className='boosted-tone__key boosted-tone__key--neutral'/>
+                                {'Neutral (0.0)'}
+                            </span>
+                            <span>
+                                <i className='boosted-tone__key boosted-tone__key--positive'/>
+                                {'Positive (+0.01 … +1.0)'}
+                            </span>
+                        </p>
                         {[...state.tone.dms, ...state.tone.channels].every((e) => e.score === null) && (
                             <p
                                 className='boosted-empty'
