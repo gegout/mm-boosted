@@ -129,7 +129,10 @@ export class WebContentsManager {
             this.focusedWebContentsView = undefined;
         });
         IdleFreezer.track(webContentsView.getWebContentsView().webContents, webContentsView.getWebContentsView());
-        watchView(webContentsView.getWebContentsView().webContents, (url) => webContentsView.reload(url), () => IdleFreezer.isFrozen(webContentsView.getWebContentsView().webContents));
+        watchView(webContentsView.getWebContentsView().webContents, (url) => webContentsView.reload(url), () => IdleFreezer.isFrozen(webContentsView.getWebContentsView().webContents), {
+            context: () => IdleFreezer.describe(webContentsView.getWebContentsView().webContents),
+            reassert: () => IdleFreezer.reassert(webContentsView.getWebContentsView().webContents),
+        });
 
         // The web app's product menu (the grid button with the Mattermost name and edition at the
         // top left, and the panel it opens) and the back and forward arrows next to it are not

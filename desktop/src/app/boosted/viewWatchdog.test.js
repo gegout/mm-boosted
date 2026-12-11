@@ -68,8 +68,9 @@ describe('app/boosted/viewWatchdog', () => {
             answer = resolve;
         }));
         watchView(contents, reload);
-        jest.advanceTimersByTime(GIVE_UP_AFTER_MS / 2);
+        await jest.advanceTimersByTimeAsync(GIVE_UP_AFTER_MS * 0.6);
         expect(contents.executeJavaScript).toHaveBeenCalledTimes(1); // not asked again while one is owed
+        expect(contents.debugger.sendCommand).toHaveBeenCalledWith('Runtime.evaluate', expect.anything());
         expect(contents.debugger.sendCommand).toHaveBeenCalledWith('Debugger.pause');
 
         // It answers after all: nothing is done to it.
@@ -99,7 +100,9 @@ describe('app/boosted/viewWatchdog', () => {
         watchView(contents, jest.fn());
         await jest.advanceTimersByTimeAsync(GIVE_UP_AFTER_MS / 5); // it has answered once: the debugger is ready
         contents.debugger.emit('message', {}, 'Debugger.scriptParsed', {scriptId: '7', url: 'https://chat.example.com/static/plugin.js'});
+        contents.executeJavaScript = jest.fn(() => new Promise(() => {}));
         contents.emit('unresponsive');
+        await jest.advanceTimersByTimeAsync(4000); // asked through the debugger first, then looked at
         contents.debugger.emit('message', {}, 'Debugger.paused', {callFrames: [
             {functionName: 'spin', url: 'https://chat.example.com/static/main.abc.js?x=1', location: {lineNumber: 1, columnNumber: 41}},
             {functionName: '', url: '', location: {scriptId: '7', lineNumber: 0, columnNumber: 0}},

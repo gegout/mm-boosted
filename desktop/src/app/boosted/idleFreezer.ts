@@ -228,6 +228,32 @@ export class IdleFreezer {
     };
     private activitySince = Date.now();
 
+    /** What is known of a view's sleep, for the log. */
+    describe = (contents: WebContents) => {
+        const entry = this.entries.get(contents.id);
+        const now = Date.now();
+        return entry && {
+            frozen: entry.frozen,
+            attached: entry.attached,
+            listener: this.isListener(contents),
+            lastChangeMsAgo: entry.changedAt ? now - entry.changedAt : null,
+            lastActiveMsAgo: now - entry.lastActive,
+            lastUsedMsAgo: now - entry.lastUsed,
+            lastWhy: entry.lastWhy,
+            wakes: entry.wakes,
+            requests: entry.requests.size,
+        };
+    };
+
+    /** Tells a view that should be awake that it is, once more, and puts it back on screen. */
+    reassert = (contents: WebContents) => {
+        const entry = this.entries.get(contents.id);
+        if (!entry || entry.frozen || !entry.attached || contents.isDestroyed()) {
+            return;
+        }
+        contents.debugger.sendCommand('Page.setWebLifecycleState', {state: 'active'}).then(() => this.show(entry)).catch(() => {});
+    };
+
     isFrozen = (contents: WebContents) => Boolean(this.entries.get(contents.id)?.frozen);
 
     private touch = (entry: Entry, why = '', used = true) => {

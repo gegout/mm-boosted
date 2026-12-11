@@ -324,6 +324,18 @@ Electron does not report such a view as unresponsive.
   times, and every other time the first look waits a few seconds (on the large server every
   stall ended within a second of the look: this tells whether the look ends it).
 
+### Refresh says what it does; a silent view is probed in steps (6.5.6)
+
+- Refresh reads the server again and asks the models only about what changed, so often
+  nothing on the page moves. The button now reads "Refreshing…" until the server was read and
+  the analysis is done, and the header shows when the server was last read.
+- On the large server the views the watchdog reported were not at work: each answered within
+  a second of being looked at, whether the look came at once or three seconds later, and they
+  come every three minutes, when the resting view wakes to catch up. A view that owes an
+  answer is now asked through the debugger first (with what the freezer knows of it in the
+  log), then told again that it is awake (`IdleFreezer.reassert`), then looked at, a moment
+  apart; a view the debugger gets no answer from is at work and is looked at straight away.
+
 ### Text cursor stops blinking when idle
 
 A focused text field keeps its cursor blinking for as long as the window has focus, which

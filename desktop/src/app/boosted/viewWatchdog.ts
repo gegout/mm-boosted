@@ -32,7 +32,7 @@ const RELOAD_GRACE_MS = 15 * 1000; // a view just loaded again is given time to 
  * messages as drafts, and a window that works again is worth more than one that might.
  * Set MM_BOOSTED_NO_VIEW_RECOVERY=1 to only write to the log.
  */
-export function watchView(contents: WebContents, reload: (url?: string) => void, isAsleep: () => boolean = () => false) {
+export function watchView(contents: WebContents, reload: (url?: string) => void, isAsleep: () => boolean = () => false, owner: {context?: () => unknown; reassert?: () => void} = {}) {
     let timer: NodeJS.Timeout | undefined;
     let since = 0;
 
@@ -137,7 +137,6 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
     };
 
     let graceUntil = 0;
-    let events = 0;
     const stopped = () => {
         if (timer || contents.isDestroyed() || isAsleep() || Date.now() < graceUntil) {
             return;
@@ -145,13 +144,15 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
         since = Date.now();
         log.warn('a view stopped responding', describe());
         if (process.env.MM_BOOSTED_NO_VIEW_STACK !== '1') {
-            // Looked at a few times, a moment apart: one place says where it is, several say
-            // whether it moves. Every other time the first look waits, to tell a page that
-            // answers by itself from one that answers because it was looked at.
+            // On a large server views were found that did not answer and yet were not at work:
+            // they answered as soon as they were looked at. So a silent view is first asked
+            // through the debugger, then told again that it is awake, then looked at, a moment
+            // apart: the time it takes to answer says which of the three brought it back.
             const started = since;
-            events++;
+            const alive = () => since === started && !contents.isDestroyed();
+            const pause = () => new Promise<void>((resolve) => setTimeout(resolve, STACK_EVERY_MS));
             const look = (n: number) => {
-                if (since !== started || contents.isDestroyed()) {
+                if (!alive()) {
                     return;
                 }
                 whereItIs().then((stack) => {
@@ -163,11 +164,27 @@ export function watchView(contents: WebContents, reload: (url?: string) => void,
                     }
                 });
             };
-            if (events % 2) {
+            (async () => {
+                const dbg = contents.debugger;
+                if (dbg.isAttached()) {
+                    const answer = await Promise.race([
+                        dbg.sendCommand('Runtime.evaluate', {expression: 'document.visibilityState', returnByValue: true}).then((r: any) => r?.result?.value ?? 'nothing').catch(() => 'refused'),
+                        new Promise((resolve) => setTimeout(() => resolve('no answer'), STACK_EVERY_MS)),
+                    ]);
+                    log.warn('the view that stopped responding was asked through the debugger', {afterMs: Date.now() - started, answer, state: owner.context?.()});
+                    if (answer === 'no answer') {
+                        look(1); // at work: where?
+                        return;
+                    }
+                    await pause();
+                }
+                if (alive() && owner.reassert) {
+                    owner.reassert();
+                    log.warn('the view that stopped responding was told again that it is awake', {afterMs: Date.now() - started});
+                    await pause();
+                }
                 look(1);
-            } else {
-                setTimeout(() => look(1), STACK_EVERY_MS);
-            }
+            })().catch(() => {});
         }
         timer = setTimeout(() => {
             timer = undefined;

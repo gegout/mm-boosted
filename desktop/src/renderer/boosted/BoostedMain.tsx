@@ -303,6 +303,27 @@ function Dashboard({state}: {state: BoostedState}) {
         status = `The last analysis failed (${analysis.lastError}). Showing the last results.`;
     }
     const updated = `Last updated: ${analysis.lastSuccessAt ? `${clock(analysis.lastSuccessAt)} (${timeAgo(analysis.lastSuccessAt)})` : 'never'}`;
+
+    // Refresh reads the server again and asks the models only about what changed: often
+    // nothing on the page moves. So the button says that it is at work, and the header when
+    // the server was last read.
+    const [refreshing, setRefreshing] = useState<number | null>(null);
+    useEffect(() => {
+        if (refreshing === null) {
+            return undefined;
+        }
+        if ((state.syncedAt ?? 0) > refreshing && analysis.state !== 'running') {
+            setRefreshing(null);
+            return undefined;
+        }
+        const timer = setTimeout(() => setRefreshing(null), 60 * 1000);
+        return () => clearTimeout(timer);
+    }, [refreshing, state.syncedAt, analysis.state]);
+    const refresh = () => {
+        setRefreshing(Date.now());
+        window.desktop.boosted.refresh();
+    };
+    const checked = state.syncedAt ? ` · Server read: ${clock(state.syncedAt)} (${timeAgo(state.syncedAt)})` : '';
     return (
         <div
             className='boosted-section boosted-dashboard'
@@ -323,6 +344,7 @@ function Dashboard({state}: {state: BoostedState}) {
                             id='boosted-last-update'
                         >
                             {updated}
+                            <span id='boosted-last-check'>{checked}</span>
                         </span>
                     </p>
                 </div>
@@ -343,10 +365,12 @@ function Dashboard({state}: {state: BoostedState}) {
                     <button
                         id='boosted-refresh'
                         className='boosted-button boosted-button--large'
-                        onClick={() => window.desktop.boosted.refresh()}
+                        onClick={refresh}
+                        disabled={refreshing !== null}
+                        aria-busy={refreshing !== null}
                     >
                         <span aria-hidden='true'>{'↻ '}</span>
-                        {'Refresh'}
+                        {refreshing === null ? 'Refresh' : 'Refreshing…'}
                     </button>
                 </div>
             </div>
