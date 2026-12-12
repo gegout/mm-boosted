@@ -1,7 +1,7 @@
 {
   "name": "mm-boosted",
   "productName": "mm-boosted",
-  "version": "6.5.7",
+  "version": "6.5.8",
   "description": "mm-boosted, a lighter Mattermost desktop client",
   "main": "dist/index.js",
   "author": "Mattermost, Inc. <feedback@mattermost.com>",

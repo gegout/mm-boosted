@@ -396,6 +396,19 @@ Electron does not report such a view as unresponsive.
   how many rounds.
 - Checked by `bench/e2e/userupdates.mjs` against the real web app (7 checks) and unit tests.
 
+### A new group conversation stays in the Direct messages window (6.5.8)
+
+- The web app shows a group conversation the user has just created at
+  `/team/channels/<its name>` before moving on to `/team/messages/...`. The windows told the
+  kind of a conversation from that one word of the address, so the Direct messages window
+  was sent back and the Channels window was opened on the group.
+- `listOfPath` (`common/boosted/analysis.ts`) now also looks at the name: forty hexadecimal
+  digits is a group, two user ids joined by two underscores a direct conversation. Both
+  belong to the Direct messages window whatever the address says.
+- The `activity` log line gives the views' filter counters as text (they were printed as
+  `[Object]`).
+- Checked by `bench/e2e/newgroup.mjs` (4 checks; it fails 3 of them on 6.5.7).
+
 ### Text cursor stops blinking when idle
 
 A focused text field keeps its cursor blinking for as long as the window has focus, which

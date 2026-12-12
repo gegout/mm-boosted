@@ -13,6 +13,7 @@ import {
     groupTopics,
     listDirectMessages,
     listMentioned,
+    listOfPath,
     listSentiments,
     listTone,
     onlyAged,
@@ -49,6 +50,20 @@ describe('common/boosted/analysis', () => {
         });
         it('drops a task assignment that points at no endpoint', () => {
             expect(validateSettings({tasks: {topics: 'gone', actions: null, importance: null}}).tasks.topics).toBeNull();
+        });
+    });
+
+    describe('listOfPath', () => {
+        it('tells the list from the address', () => {
+            expect(listOfPath('/team/messages/@bob')).toBe('dms');
+            expect(listOfPath('/team/channels/town-square')).toBe('channels');
+            expect(listOfPath('/team/pl/abc')).toBeNull();
+            expect(listOfPath('/team/threads')).toBeNull();
+        });
+        it('takes a direct or group conversation reached as a channel for what it is', () => {
+            expect(listOfPath('/team/channels/0123456789abcdef0123456789abcdef01234567')).toBe('dms');
+            expect(listOfPath(`/team/channels/${'a'.repeat(26)}__${'b'.repeat(26)}`)).toBe('dms');
+            expect(listOfPath('/team/channels/0123456789abcdef')).toBe('channels');
         });
     });
 

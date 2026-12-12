@@ -72,7 +72,7 @@ Desktop profile: add your server and sign in once in mm-boosted.
 
 ## Status
 
-Version 6.5.7. Developed and tested on Ubuntu only (Wayland, GNOME). Phases 1 to 3 of the
+Version 6.5.8. Developed and tested on Ubuntu only (Wayland, GNOME). Phases 1 to 3 of the
 plan are done: the three-window design, single server, model analysis, and the Phase 3
 performance work (42 of 42 campaign cases on the final build).
 

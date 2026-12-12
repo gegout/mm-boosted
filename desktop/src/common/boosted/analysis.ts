@@ -166,6 +166,26 @@ export function displayName(user: MMUser | undefined): string {
 
 export const isDirect = (channel: Pick<MMChannel, 'type'>) => channel.type === 'D' || channel.type === 'G';
 
+/**
+ * Which list a conversation of the web app belongs to, told from its address: "dms" for
+ * `/team/messages/...`, "channels" for `/team/channels/...`, null for anything else.
+ *
+ * A direct or group conversation is also reachable as `/team/channels/<its name>`, and that
+ * is where the web app goes first when the user has just created one; it moves on to
+ * `/messages/` by itself. Such names are told by their shape: forty hexadecimal digits for a
+ * group, two user ids joined by two underscores for a direct conversation.
+ */
+export function listOfPath(pathname: string): 'dms' | 'channels' | null {
+    const parts = pathname.split('/');
+    if (parts[2] === 'messages') {
+        return 'dms';
+    }
+    if (parts[2] !== 'channels') {
+        return null;
+    }
+    return (/^[0-9a-f]{40}$/).test(parts[3] ?? '') || (/^[a-z0-9]{26}__[a-z0-9]{26}$/).test(parts[3] ?? '') ? 'dms' : 'channels';
+}
+
 /** Posts that count as conversation: not deleted, not system messages. Oldest first. */
 export function visiblePosts(posts: MMPost[], since: number): MMPost[] {
     return posts.

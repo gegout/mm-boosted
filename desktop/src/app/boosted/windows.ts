@@ -10,6 +10,7 @@ import MainWindow from 'app/mainWindow/mainWindow';
 import type {MattermostWebContentsView} from 'app/views/MattermostWebContentsView';
 import WebContentsManager from 'app/views/webContentsManager';
 import PopoutManager from 'app/windows/popoutManager';
+import {listOfPath} from 'common/boosted/analysis';
 import type {BoostedState, BoostedWindowKind, Result} from 'common/boosted/types';
 import {
     BOOSTED_GET_PROFILE,
@@ -209,7 +210,8 @@ export class BoostedWindows {
 
             // Each view also says how many "user_updated" events it has held back since it
             // loaded and how many profiles it handed to the web app, in how many rounds (see
-            // wrapSockets). A sleeping view does not answer: it is not waited for.
+            // wrapSockets). A sleeping view does not answer: it is not waited for. Given as
+            // text: the log does not print what lies that deep in an object.
             const asked = (id: number) => {
                 const contents = webContents.fromId(id);
                 if (!contents || contents.isDestroyed()) {
@@ -225,7 +227,7 @@ export class BoostedWindows {
                 log.info('activity', {
                     minutes: Math.round(ACTIVITY_EVERY_MS / 60000),
                     events,
-                    views: views.map((view, index) => (userUpdates[index] ? {...view, userUpdates: userUpdates[index]} : view)),
+                    views: views.map((view, index) => (userUpdates[index] ? {...view, userUpdates: JSON.stringify(userUpdates[index])} : view)),
                     cpuPercent: Math.round(metrics.reduce((sum, m) => sum + m.cpu.percentCPUUsage, 0)),
                     memoryMiB: Math.round(metrics.reduce((sum, m) => sum + m.memory.workingSetSize, 0) / 1024),
                 });
@@ -620,12 +622,7 @@ export class BoostedWindows {
             return;
         }
         const parts = pathname.split('/');
-        let shown: ListKind | null = null;
-        if (parts[2] === 'messages') {
-            shown = 'dms';
-        } else if (parts[2] === 'channels') {
-            shown = 'channels';
-        }
+        const shown: ListKind | null = listOfPath(pathname);
         if (!shown) {
             return; // a permalink, a thread, a system page: it settles on a conversation next
         }
@@ -721,7 +718,7 @@ export class BoostedWindows {
         if (parts[2] === 'pl' && parts[3]) {
             return this.openLink({postId: parts[3]});
         }
-        const kind: ListKind = parts[2] === 'messages' ? 'dms' : 'channels';
+        const kind: ListKind = listOfPath(parts.join('/')) ?? 'channels';
         const channelId = this.service.channelIdForPath(parts.slice(0, 4).join('/'));
         if (channelId) {
             this.service.setSelected(kind, channelId);
